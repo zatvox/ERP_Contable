@@ -392,11 +392,12 @@ async function _pintarAjustes() {
     ${_ajustes.map(a => {
       const [et, col] = ESTADOS_AJ[a.estado] || ESTADOS_AJ.pendiente
       const envia = a.estado === 'pagada' && !a.enviada_costeo
-      return `<tr><td>${esc(MOTIVOS[a.motivo] || a.motivo)}</td><td>${esc(a.numero)}</td><td>${a.fecha_notificacion ? fechaDMY(a.fecha_notificacion) : '—'}</td><td>${a.fecha_pago ? fechaDMY(a.fecha_pago) : '—'}</td>
-        <td style="text-align:right;">${n0(a.valor_adicional_usd) ? '+ $ ' + n2(a.valor_adicional_usd) : '—'}</td><td style="text-align:right;"><b>$ ${n2(tot(a))}</b></td>
+      return `<tr><td>${esc(MOTIVOS[a.motivo] || a.motivo)}</td><td>${esc(a.numero)}${a.cda ? `<br><small style="color:var(--text-secondary);">CDA ${esc(a.cda)}</small>` : ''}</td><td>${a.fecha_notificacion ? fechaDMY(a.fecha_notificacion) : '—'}</td><td>${a.fecha_pago ? fechaDMY(a.fecha_pago) : '—'}</td>
+        <td style="text-align:right;">${n0(a.valor_adicional_usd) ? '+ $ ' + n2(a.valor_adicional_usd) : '—'}</td><td style="text-align:right;"><b>$ ${n2(tot(a))}</b>${n0(a.percepcion_pen) ? `<br><small style="color:var(--text-secondary);">+ percep. S/ ${n2(a.percepcion_pen)}</small>` : ''}${n0(a.total_orden_usd) && Math.abs(n0(a.total_orden_usd) - tot(a)) > 0.005 ? `<br><small style="color:var(--color-warning,#b45309);">orden $ ${n2(a.total_orden_usd)}</small>` : ''}</td>
         <td><span class="cr-chip" style="--c:${col};">${et}</span>${a.enviada_costeo ? ' <span class="cr-chip" style="--c:#3b82f6;">En costeo</span>' : ''}</td>
         <td style="white-space:nowrap;"><button type="button" class="btn btn-secondary btn-small" onclick="window.abrirAjusteValor(${a.id})">👁 Ver</button>
-          ${envia ? `<button type="button" class="btn btn-primary btn-small" onclick="window.enviarAjusteCosteo(${a.id})">➡ Enviar al costeo</button>` : ''}</td></tr>`
+          ${envia ? `<button type="button" class="btn btn-primary btn-small" onclick="window.enviarAjusteCosteo(${a.id})">➡ Enviar al costeo</button>` : ''}
+          <button type="button" class="btn btn-danger btn-small" ${a.enviada_costeo ? 'disabled title="Ya está en el costeo: no se puede eliminar"' : 'title="Eliminar este ajuste"'} onclick="window.eliminarAjusteLista(${a.id})">🗑</button></td></tr>`
     }).join('')}</tbody></table></div>`
 }
 
@@ -562,6 +563,15 @@ function _asegurarModalAjuste() {
           <div class="form-group"><label>Total pagado USD</label><input type="number" id="ajTotal" step="0.01" data-siempre-lectura></div>
         </div>
         <div id="ajDestino" class="dm-nota"></div>
+        <div id="ajVariacion" class="dm-nota" style="display:none;"></div>
+
+        <strong class="mod-sec">Percepción y CDA <small style="text-transform:none; letter-spacing:0; font-weight:400;">(SUNAT busca y cobra por CDA)</small></strong>
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
+          <div class="form-group"><label>Percepción IGV S/</label><input type="number" id="ajPercep" step="0.01" oninput="window.ajRecalcular(true)"></div>
+          <div class="form-group"><label>N° L/C de la percepción</label><input type="text" id="ajLiqPercep" maxlength="40" placeholder="118-421192-26"></div>
+          <div class="form-group"><label>CDA de los tributos</label><input type="text" id="ajCDA" maxlength="40" placeholder="118-26-10-557806-99-6-03"></div>
+          <div class="form-group"><label>CDA de la percepción</label><input type="text" id="ajCDAPercep" maxlength="40" placeholder="118-26-10-557806-25-2-02"></div>
+        </div>
 
         <strong class="mod-sec">Garantía y estado</strong>
         <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
@@ -588,12 +598,13 @@ function _asegurarModalAjuste() {
 }
 
 const CAMPOS_AJ = [
+  ['ajCDA', 'cda'], ['ajPercep', 'percepcion_pen'], ['ajLiqPercep', 'liquidacion_percepcion'], ['ajCDAPercep', 'cda_percepcion'],
   ['ajMotivo', 'motivo'], ['ajNotif', 'numero_notificacion'], ['ajFechaNotif', 'fecha_notificacion'], ['ajNumero', 'numero'], ['ajFecha', 'fecha'],
   ['ajFechaPago', 'fecha_pago'], ['ajTC', 'tipo_cambio'], ['ajIndicador', 'indicador_precio'], ['ajFobDecl', 'fob_unitario_declarado'],
   ['ajFobRef', 'fob_unitario_referencia'], ['ajValorAdic', 'valor_adicional_usd'], ['ajAdv', 'ad_valorem_usd'], ['ajIPM', 'ipm_usd'], ['ajIGV', 'igv_usd'],
   ['ajInt', 'intereses_usd'], ['ajGarTipo', 'garantia_tipo'], ['ajGarMonto', 'garantia_monto'], ['ajEstado', 'estado'], ['ajObs', 'observaciones']
 ]
-const NUEVAS_AJ = ['numero_notificacion', 'fecha_notificacion', 'fecha_pago', 'indicador_precio', 'fob_unitario_declarado', 'fob_unitario_referencia', 'valor_adicional_usd']
+const NUEVAS_AJ = ['cda', 'percepcion_pen', 'liquidacion_percepcion', 'cda_percepcion', 'total_orden_usd', 'percepcion_orden_pen', 'numero_notificacion', 'fecha_notificacion', 'fecha_pago', 'indicador_precio', 'fob_unitario_declarado', 'fob_unitario_referencia', 'valor_adicional_usd']
 
 function _volcarAjuste(a) {
   for (const [id, col] of CAMPOS_AJ) { const el = $(id); if (el) el.value = a?.[col] ?? (id === 'ajMotivo' ? 'duda_razonable' : id === 'ajEstado' ? 'pendiente' : '') }
@@ -608,6 +619,20 @@ function _volcarAjuste(a) {
   window.ajRecalcular()
 }
 
+function _pintarVariacionAj() {
+  const h = $('ajVariacion'); if (!h) return
+  if (!_aj?.id || !n0(_aj.total_orden_usd)) { h.style.display = 'none'; return }
+  const tot = n0(_aj.ad_valorem_usd) + n0(_aj.ipm_usd) + n0(_aj.igv_usd) + n0(_aj.intereses_usd)
+  const ap = (window.hcUltimo?.d?.apps || []).filter(a => a.doc_tipo === 'ajuste_valor' && a.doc_id === _aj.id)
+  const pagado = ap.reduce((t, a) => t + n0(a.monto_doc), 0)
+  const dOrden = tot - n0(_aj.total_orden_usd)
+  const partes = []
+  if (Math.abs(dOrden) > 0.005) partes.push(`Lo pagado/registrado (<b>$ ${n2(tot)}</b>) difiere de la orden (<b>$ ${n2(_aj.total_orden_usd)}</b>): <b>${dOrden > 0 ? '+' : ''}${n2(dOrden)}</b>.`)
+  if (ap.some(a => /\[cierra: pagado/.test(a.concepto || ''))) partes.push('Se cerró con un pago menor a la orden (queda como aviso en la carpeta).')
+  h.style.display = partes.length ? '' : 'none'
+  h.innerHTML = partes.join(' ')
+}
+
 window.ajRecalcular = function (manual) {
   if (manual !== true) {   // al cambiar los FOB unitarios se recalcula el valor adicional
     const kg = n0(_dam?.peso_neto_kg) || n0(_ref.ci?.cantidad_total_neto)
@@ -616,7 +641,8 @@ window.ajRecalcular = function (manual) {
   }
   const tot = n0(v('ajAdv')) + n0(v('ajIPM')) + n0(v('ajIGV')) + n0(v('ajInt'))
   $('ajTotal').value = tot ? tot.toFixed(2) : ''
-  $('ajDestino').innerHTML = tot ? `Al enviarlo al costeo: ad valorem <b>$ ${n2(v('ajAdv'))}</b> → costo de la mercadería (NIC 2) · IGV + IPM <b>$ ${n2(n0(v('ajIGV')) + n0(v('ajIPM')))}</b> → crédito fiscal · intereses <b>$ ${n2(v('ajInt'))}</b> → gasto financiero. El valor adicional (<b>$ ${n2(v('ajValorAdic'))}</b>) solo es base de tributos: no se le paga al proveedor.` : ''
+  _pintarVariacionAj()
+  $('ajDestino').innerHTML = tot ? `Al enviarlo al costeo: ad valorem <b>$ ${n2(v('ajAdv'))}</b> → costo de la mercadería (NIC 2) · IGV + IPM <b>$ ${n2(n0(v('ajIGV')) + n0(v('ajIPM')))}</b> → crédito fiscal · intereses <b>$ ${n2(v('ajInt'))}</b> → gasto financiero.${n0(v('ajPercep')) ? ` Percepción <b>S/ ${n2(v('ajPercep'))}</b> → crédito fiscal.` : ''} El valor adicional (<b>$ ${n2(v('ajValorAdic'))}</b>) solo es base de tributos: no se le paga al proveedor.` : ''
 }
 
 window.ajEstimarTributos = function () {
@@ -644,7 +670,7 @@ window.ajTC = async function (forzar) {
 
 function _pintarPagosAjuste() {
   const h = $('ajPagosHost'); if (!h) return
-  h.innerHTML = _aj?.id ? window.pagosBloqueHtml?.('ajuste_valor', _aj.id, 'Pago del ajuste de valor') : '<div class="dm-nota">Guarda el ajuste para registrar su pago.</div>'
+  h.innerHTML = _aj?.id ? window.pagosBloqueHtml?.('ajuste_valor', _aj.id, 'Pago del ajuste de valor') + (n0(_aj.percepcion_pen) > 0 ? window.pagosBloqueHtml?.('ajuste_percepcion', _aj.id, 'Pago de la percepción del ajuste') : '') : '<div class="dm-nota">Guarda el ajuste para registrar su pago.</div>'
 }
 /** Abre la declaración de la DAM (Hoja A) encima del ajuste: ahí está el FOB declarado del que sale el unitario. */
 window.ajVerFuenteFOB = async function () {
@@ -695,16 +721,34 @@ window.guardarAjusteValor = async function () {
     const fila = { dam_id: _dam.id }
     for (const [id, col] of CAMPOS_AJ) {
       const val = v(id)
-      fila[col] = val === '' ? null : (/^(tipo_cambio|ad_valorem|ipm|igv|intereses|valor_adicional|fob_unitario|garantia_monto)/.test(col) ? num(val) : val)
+      fila[col] = val === '' ? null : (/^(tipo_cambio|ad_valorem|ipm|igv|intereses|valor_adicional|fob_unitario|garantia_monto|percepcion_pen)/.test(col) ? num(val) : val)
     }
-    for (const k of ['ad_valorem_usd', 'ipm_usd', 'igv_usd', 'intereses_usd', 'valor_adicional_usd']) if (fila[k] == null) fila[k] = 0
+    for (const k of ['ad_valorem_usd', 'ipm_usd', 'igv_usd', 'intereses_usd', 'valor_adicional_usd', 'percepcion_pen']) if (fila[k] == null) fila[k] = 0
+    // Lo que decía la orden queda fijo la primera vez; lo pagado puede variar y se ve contra esto
+    fila.total_orden_usd = _aj?.total_orden_usd ?? (fila.ad_valorem_usd + fila.ipm_usd + fila.igv_usd + fila.intereses_usd)
+    fila.percepcion_orden_pen = _aj?.percepcion_orden_pen ?? fila.percepcion_pen
     if (!fila.garantia_tipo) { fila.garantia_tipo = null; fila.garantia_monto = 0 }
     const { res, quitadas, error } = await _guardarTolerante('dam_autoliquidaciones', _aj?.id, fila)
     if (!res) throw new Error(/duplicate|unique/i.test(error || '') ? 'Ya existe un ajuste con ese N° de liquidación en esta DAM' : (error || 'No se pudo guardar el ajuste'))
-    if (quitadas.some(c => NUEVAS_AJ.includes(c))) showToast('Ajuste guardado SIN algunos campos: falta correr assets/sql/104_dam_levante_ajustes_declaracion.sql', 'warning')
+    if (quitadas.some(c => NUEVAS_AJ.includes(c))) showToast('Ajuste guardado SIN algunos campos: falta correr assets/sql/104_dam_levante_ajustes_declaracion.sql y 188_ajuste_valor_percepcion_cda.sql', 'warning')
     else showToast('Ajuste guardado', 'success')
     await window.cerrarAjusteValor()
   } catch (e) { showToast(e.message || 'No se pudo guardar el ajuste', 'danger') }
+}
+
+window.eliminarAjusteLista = async function (id) {
+  try {
+    const a = ((await query('dam_autoliquidaciones', { id })) || [])[0]
+    if (!a) { showToast('Ajuste no encontrado', 'warning'); return }
+    if (a.enviada_costeo) { showToast('Ya está en el costeo: para quitarlo elimina primero sus líneas en el ledger de costos', 'warning'); return }
+    const apps = ((await query('importacion_pago_aplicaciones', { carpeta_importacion_id: carpeta()?.id })) || []).filter(x => ['ajuste_valor', 'ajuste_percepcion'].includes(x.doc_tipo) && x.doc_id === id)
+    if (apps.length) { showToast('Este ajuste tiene pagos aplicados: elimina o reasigna primero esos pagos (Pagos de la carpeta)', 'warning'); return }
+    if (!confirm(`¿Eliminar el ajuste ${a.numero || a.numero_notificacion || '#' + a.id}${a.cda ? ' (CDA ' + a.cda + ')' : ''}?\n\nLa DAM original no se toca. No se puede deshacer.`)) return
+    const ok = await deleteRecord('dam_autoliquidaciones', id)
+    if (!ok) { showToast('No se pudo eliminar el ajuste', 'danger'); return }
+    showToast('Ajuste eliminado', 'success')
+    await _pintarAjustes(); window.renderHojaCosteo?.()
+  } catch (e) { console.error('eliminarAjusteLista:', e); showToast(e.message || 'No se pudo eliminar', 'danger') }
 }
 
 window.eliminarAjusteValor = async function () {
@@ -729,11 +773,12 @@ window.enviarAjusteCosteo = async function (ajusteId) {
       ['ad_valorem_adic', 'Ad Valorem adicional (' + (MOTIVOS[a.motivo] || 'ajuste') + ')', 'tributos', 'inventario', n0(a.ad_valorem_usd)],
       ['igv', 'IGV adicional (' + (MOTIVOS[a.motivo] || 'ajuste') + ')', 'tributos', 'credito_fiscal', n0(a.igv_usd)],
       ['ipm', 'IPM adicional (' + (MOTIVOS[a.motivo] || 'ajuste') + ')', 'tributos', 'credito_fiscal', n0(a.ipm_usd)],
-      ['interes', 'Intereses de la liquidación ' + a.numero, 'financiero', 'gasto_financiero', n0(a.intereses_usd)]
+      ['interes', 'Intereses de la liquidación ' + a.numero, 'financiero', 'gasto_financiero', n0(a.intereses_usd)],
+      ['percepcion', 'Percepción IGV del ajuste ' + (a.liquidacion_percepcion || a.numero || ''), 'tributos', 'percepcion', n0(a.percepcion_pen), 'PEN']
     ].filter(l => l[4] > 0)
     if (!lineas.length) throw new Error('El ajuste no tiene montos que enviar')
-    const total = lineas.reduce((t, l) => t + l[4], 0)
-    const lista = lineas.map(l => `  · ${l[1]}: $ ${n2(l[4])}`).join('\n')
+    const total = lineas.filter(l => l[5] !== 'PEN').reduce((t, l) => t + l[4], 0)
+    const lista = lineas.map(l => `  · ${l[1]}: ${l[5] === 'PEN' ? 'S/' : '$'} ${n2(l[4])}`).join('\n')
     if (!confirm(`Se crearán ${lineas.length} línea(s) en el costeo de la carpeta ${c.numero_carpeta}:\n${lista}\n\nTotal $ ${n2(total)} · T.C. ${tc}. ¿Continuar?`)) return
     const user = await getCurrentUser()
     const fechaDoc = a.fecha_pago || a.fecha
@@ -744,10 +789,10 @@ window.enviarAjusteCosteo = async function (ajusteId) {
       empresa_id: c.empresa_id ?? undefined
     }
     let documentoId = null
-    for (const [cod, nombre, grupo, clasif, monto] of lineas) {
+    for (const [cod, nombre, grupo, clasif, monto, mon] of lineas) {
       const linea = {
         carpeta_importacion_id: c.id, grupo, concepto: nombre, concepto_codigo: cod, clasificacion: clasif,
-        moneda: 'USD', tipo_cambio: tc, monto_moneda: monto, igv_monto: 0, base_prorrateo: 'valor_fob',
+        moneda: mon || 'USD', tipo_cambio: tc, monto_moneda: monto, igv_monto: 0, base_prorrateo: 'valor_fob',
         es_provisional: false, observaciones: 'Generado desde el ajuste de valor de la DAM'
       }
       const r = await crearLineaCosto(documentoId ? { id: documentoId } : doc, linea, user?.db_id)

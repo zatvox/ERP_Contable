@@ -129,6 +129,8 @@ export async function renderSeriesConfig(containerId) {
               <td style="text-align:center;">${s.activo ? 'Sí' : 'No'}</td>
               <td style="white-space:nowrap;">
                 <button class="btn btn-small btn-secondary" onclick="window.abrirModalSerie(${s.id})">Editar</button>
+                ${(s.tipo_documento === '01' || s.tipo_documento === '03') ? `<button class="btn btn-small" title="Crear la serie de Nota de Crédito para ${_esc(s.serie)}" onclick="window.nuevaSerieNota(${s.id},'07')">＋ NC</button>
+                <button class="btn btn-small" title="Crear la serie de Nota de Débito para ${_esc(s.serie)}" onclick="window.nuevaSerieNota(${s.id},'08')">＋ ND</button>` : ''}
                 <button class="btn btn-small btn-danger" onclick="window.eliminarSerie(${s.id})">✕</button>
               </td>
             </tr>`
@@ -268,7 +270,7 @@ window._onCambiarTipoSerie = function () {
   if (!dniOk) chkDni.checked = false
 }
 
-window.abrirModalSerie = async function (id = null) {
+window.abrirModalSerie = async function (id = null, pre = null) {
   _asegurarModalSerie()
   const s = id ? (await getSeries()).find(x => x.id === id) : null
   const set = (k, v) => { const el = document.getElementById(k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '' }
@@ -293,6 +295,10 @@ window.abrirModalSerie = async function (id = null) {
   set('serieTipoIGV', s?.tipo_igv_defecto || '')
   set('serieDefault', s?.por_defecto || false)
   set('serieActivo', s ? s.activo : true)
+  if (!s && pre) {   // atajo "＋ NC/ND" desde la fila de una serie de Factura/Boleta/NV
+    set('serieTipo', pre.tipo); set('serieSerie', pre.serie); set('serieDescripcion', pre.descripcion)
+    set('serieAplicaA', pre.aplica_a); set('serieCPE', pre.es_cpe); set('serieDefault', true)
+  }
   // Selectores de guía (para 01/03) y destino (para 09)
   const guias = (await getSeries()).filter(x => x.tipo_documento === '09' && x.activo)
   document.getElementById('serieGuia').innerHTML = '<option value="">— (la guía por defecto) —</option>' +
@@ -309,6 +315,15 @@ window.abrirModalSerie = async function (id = null) {
   window._onCambiarTipoSerie()
   window._previewSerie()
   window.openModal('modal-serie-doc')
+}
+
+/** Atajo: crea la serie NC (07) o ND (08) de una serie de Factura/Boleta/Nota de Venta, heredando electrónica/física. */
+window.nuevaSerieNota = async function (id, tipo) {
+  const s = (await getSeries()).find(x => x.id === id); if (!s) return
+  const fisica = s.es_cpe === false, pref = tipo === '07' ? 'NC' : 'ND'
+  const sug = fisica ? pref + (String(s.serie).replace(/\D/g, '').slice(-2).padStart(2, '0'))      // NV01 → NC01 / ND01 (interna, sin SUNAT)
+                     : (s.tipo_documento === '03' ? 'B' : 'F') + (tipo === '07' ? 'C' : 'D') + '01'  // SUNAT: misma letra que el comprobante
+  window.abrirModalSerie(null, { tipo, serie: sug, descripcion: `${tipo === '07' ? 'Nota de Crédito' : 'Nota de Débito'} de ${s.serie}${fisica ? ' (física)' : ''}`, aplica_a: s.tipo_documento, es_cpe: !fisica })
 }
 
 window.guardarSerie = async function () {
@@ -356,7 +371,7 @@ window.guardarSerie = async function () {
     }
     // Una sola por defecto por tipo (+aplica_a): se desmarca la anterior primero (índice único en BD).
     if (datos.por_defecto) {
-      const otras = (await getSeries(true)).filter(x => x.id !== id && x.por_defecto && x.tipo_documento === tipo && (x.aplica_a || null) === datos.aplica_a)
+      const otras = (await getSeries(true)).filter(x => x.id !== id && x.por_defecto && x.tipo_documento === tipo && (x.aplica_a || null) === datos.aplica_a && (x.es_cpe !== false) === (datos.es_cpe !== false))   // 169: una por defecto electrónica y otra física
       for (const o of otras) await updateSerie(o.id, { por_defecto: false })
     }
     const r = id ? await updateSerie(id, datos) : await addSerie(datos)

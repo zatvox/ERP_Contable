@@ -99,9 +99,14 @@ async function _cargarComprasSelectGuia() {
   S._guiaComprasCache = (compras || []).filter(c => (c.tipo_compra === 'mercaderia' || c.tipo_compra === 'importacion') && tienePendiente(c.id))
 
   select.innerHTML = '<option value="">-- Selecciona una compra registrada --</option>' +
-    S._guiaComprasCache.map(c =>
-      `<option value="${c.id}">${c.referencia} — ${c.proveedor_nombre} (${fechaDMY(c.fecha_emision)})</option>`
-    ).join('')
+    S._guiaComprasCache.map(c => {
+      // 2026-11-28: marcar las que ya tienen recepción parcial (% recibido)
+      const dets = detallesPorCompra.get(c.id) || []
+      const comp = dets.reduce((a, d) => a + (parseFloat(d.cantidad) || 0), 0)
+      const rec = dets.reduce((a, d) => a + Math.min(parseFloat(d.cantidad) || 0, recibidoPorDetalle.get(d.id) || 0), 0)
+      const parcial = rec > 0.0001 ? ` · ⏳ PARCIAL ${Math.floor(rec / comp * 100)}% recibido` : ''
+      return `<option value="${c.id}">${c.referencia} — ${c.proveedor_nombre} (${fechaDMY(c.fecha_emision)})${parcial}</option>`
+    }).join('')
   refrescarBuscador(select)
 }
 

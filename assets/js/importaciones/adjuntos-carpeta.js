@@ -446,6 +446,7 @@ window.abrirAdjuntosCarpeta = async function (foco) {
   if (tit) tit.textContent = `Documentos de la carpeta ${_carpetaNombre}`
 
   await _pintarLista()
+  { const m = document.getElementById('modal-adjuntos-carpeta'); if (m) { document.body.appendChild(m); m.style.zIndex = 2500 } }   // por encima del ajuste de valor, la DAM y los pagos
   window.openModal('modal-adjuntos-carpeta')
   // Si se abrió desde un icono sin registro propio, enfoca esa tarjeta
   if (typeof foco === 'string' && foco) setTimeout(() => {

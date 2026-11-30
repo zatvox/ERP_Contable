@@ -48,8 +48,11 @@ async function _logDecolecta(tipo, numero, exitosa, mensajeError) {
 }
 
 /** Llama a la Edge Function decolecta-proxy. Lanza si la función no responde (red/no desplegada). */
-async function _invocarDecolectaProxy(tipo, numero) {
-  const { data, error } = await supabase.functions.invoke('decolecta-proxy', { body: { tipo, numero } })
+/** Módulo desde donde se consulta (para el historial de Decolecta). */
+const _origen = () => (location.pathname.split('/').pop() || '').replace('.html', '') || null
+
+async function _invocarDecolectaProxy(tipo, numero, { forzar = false } = {}) {
+  const { data, error } = await supabase.functions.invoke('decolecta-proxy', { body: { tipo, numero, forzar, origen: _origen() } })
   if (error) {
     // FunctionsHttpError trae la Response real en error.context — la leemos
     // para ver el status/body exactos en consola en vez de un mensaje genérico.
@@ -67,15 +70,17 @@ async function _invocarDecolectaProxy(tipo, numero) {
  * Consulta RUC vía Decolecta (fuente principal, a través del proxy). Retorna
  * el mismo shape que la consulta por APIs.pe para que ambas sean intercambiables.
  */
-async function _consultarRUCDecolecta(ruc) {
+async function _consultarRUCDecolecta(ruc, opts = {}) {
   try {
-    const data = await _invocarDecolectaProxy('ruc', ruc)
+    const data = await _invocarDecolectaProxy('ruc', ruc, opts)
+    // Proxy v2 (SQL 177) ya registra en el servidor (incluye caché): no se duplica aquí
+    const yaRegistrado = !!data?._genko
 
     if (data?.error) {
-      await _logDecolecta('ruc', ruc, true, data.error)
+      if (!yaRegistrado) await _logDecolecta('ruc', ruc, true, data.error)
       return { error: data.error }
     }
-    await _logDecolecta('ruc', ruc, true, null)
+    if (!yaRegistrado) await _logDecolecta('ruc', ruc, true, null)
 
     return {
       ruc:              data.numero_documento || ruc,
@@ -93,7 +98,8 @@ async function _consultarRUCDecolecta(ruc) {
       // Solo Decolecta trae estos dos — APIs.pe (respaldo) no los tiene, por
       // eso quedan undefined en ese caso (la UI muestra '—' si no llegan).
       esAgenteRetencion:   typeof data.es_agente_retencion === 'boolean' ? data.es_agente_retencion : undefined,
-      esBuenContribuyente: typeof data.es_buen_contribuyente === 'boolean' ? data.es_buen_contribuyente : undefined
+      esBuenContribuyente: typeof data.es_buen_contribuyente === 'boolean' ? data.es_buen_contribuyente : undefined,
+      _fuente: data?._genko?.fuente || 'api', _consultadoAt: data?._genko?.consultado_at || null
     }
   } catch (err) {
     // El proxy no respondió (no desplegado aún, sin red, etc.) — no se loguea
@@ -104,22 +110,24 @@ async function _consultarRUCDecolecta(ruc) {
 }
 
 /** Consulta DNI vía Decolecta (fuente principal, a través del proxy). */
-async function _consultarDNIDecolecta(dni) {
+async function _consultarDNIDecolecta(dni, opts = {}) {
   try {
-    const data = await _invocarDecolectaProxy('dni', dni)
+    const data = await _invocarDecolectaProxy('dni', dni, opts)
+    const yaRegistrado = !!data?._genko
 
     if (data?.error) {
-      await _logDecolecta('dni', dni, true, data.error)
+      if (!yaRegistrado) await _logDecolecta('dni', dni, true, data.error)
       return { error: data.error }
     }
-    await _logDecolecta('dni', dni, true, null)
+    if (!yaRegistrado) await _logDecolecta('dni', dni, true, null)
 
     return {
       dni:             data.document_number || dni,
       nombres:         data.first_name || '',
       apellidoPaterno: data.first_last_name || '',
       apellidoMaterno: data.second_last_name || '',
-      nombreCompleto:  data.full_name || `${data.first_name || ''} ${data.first_last_name || ''} ${data.second_last_name || ''}`.trim()
+      nombreCompleto:  data.full_name || `${data.first_name || ''} ${data.first_last_name || ''} ${data.second_last_name || ''}`.trim(),
+      _fuente: data?._genko?.fuente || 'api', _consultadoAt: data?._genko?.consultado_at || null
     }
   } catch (err) {
     console.warn('decolecta-proxy no disponible para DNI, se usará respaldo:', err)
@@ -165,12 +173,12 @@ function apispeHeaders() {
  * automático si Decolecta no está configurado o falla (red, cuota agotada,
  * error del servicio). Transparente para quien llama — mismo shape siempre.
  */
-export async function consultarRUC(ruc) {
+export async function consultarRUC(ruc, opts = {}) {
   if (!ruc || String(ruc).length !== 11) {
     return { error: 'El RUC debe tener 11 dígitos' }
   }
 
-  const porDecolecta = await _consultarRUCDecolecta(ruc)
+  const porDecolecta = await _consultarRUCDecolecta(ruc, opts)
   if (!porDecolecta.error) return porDecolecta
 
   console.warn('Decolecta falló para RUC, cayendo a APIs.pe:', porDecolecta.error)
@@ -224,12 +232,12 @@ async function _consultarRUCApisPe(ruc) {
  * Consulta DNI: Decolecta primero (fuente principal), APIs.pe como respaldo
  * automático si Decolecta no está configurado o falla.
  */
-export async function consultarDNI(dni) {
+export async function consultarDNI(dni, opts = {}) {
   if (!dni || String(dni).length !== 8) {
     return { error: 'El DNI debe tener 8 dígitos' }
   }
 
-  const porDecolecta = await _consultarDNIDecolecta(dni)
+  const porDecolecta = await _consultarDNIDecolecta(dni, opts)
   if (!porDecolecta.error) return porDecolecta
 
   console.warn('Decolecta falló para DNI, cayendo a APIs.pe:', porDecolecta.error)
@@ -288,8 +296,9 @@ async function _consultarDNIApisPe(dni) {
  * @returns {{ compra, venta, fecha, fechaPublicacion, origen, desdeCache }|{ error, sinCache? }}
  */
 export async function getTipoCambioDia(fecha = null, { permitirApi = true } = {}) {
-  const f = fecha || new Date().toISOString().split('T')[0]
-  // 1) Caché
+  // Fecha de HOY en Lima (antes era UTC: desde las 7 pm pedía el T.C. de MAÑANA y gastaba 1 crédito)
+  const f = fecha || new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
+  // 1) Caché global (SQL 186: tipos_cambio es UNO para todo el sistema, por encima de los tenants)
   try {
     const { data } = await supabase.from('tipos_cambio').select('*').eq('fecha', f).limit(1)
     const row = data?.[0]
@@ -302,12 +311,22 @@ export async function getTipoCambioDia(fecha = null, { permitirApi = true } = {}
     }
   } catch (e) { console.warn('tipos_cambio no disponible (¿falta correr el SQL 64?):', e) }
 
+  // 1b) Caché del servidor (decolecta_cache): otro usuario ya lo consultó → gratis
+  try {
+    const { data: c } = await supabase.from('decolecta_cache').select('respuesta, status_http').eq('tipo', 'tc').eq('clave', f).limit(1)
+    const d = c?.[0]?.respuesta || {}
+    if (c?.[0]?.status_http >= 200 && c[0].status_http < 300 && parseFloat(d.sell_price) > 0) {
+      return { compra: parseFloat(d.buy_price), venta: parseFloat(d.sell_price), fecha: f, fechaPublicacion: d.date || f,
+               origen: 'SUNAT (guardado)', desdeCache: true }
+    }
+  } catch { /* sin caché: sigue al servidor */ }
+
   if (!permitirApi) return { error: 'Sin TC guardado para esta fecha — pulsa Consultar', sinCache: true }
 
   // 2) Decolecta (consume 1 crédito)
   let data
   try {
-    const { data: d, error } = await supabase.functions.invoke('decolecta-proxy', { body: { tipo: 'tc', fecha: f } })
+    const { data: d, error } = await supabase.functions.invoke('decolecta-proxy', { body: { tipo: 'tc', fecha: f, origen: _origen() } })
     if (error) throw error
     data = d
   } catch (err) {
@@ -316,22 +335,17 @@ export async function getTipoCambioDia(fecha = null, { permitirApi = true } = {}
   }
   const compra = parseFloat(data?.buy_price || 0)
   const venta  = parseFloat(data?.sell_price || 0)
+  const yaRegistrado = !!data?._genko   // proxy v2: el servidor ya lo anotó (y no reintenta un T.C. sin publicar por 3 h)
   if (data?.error || !compra || !venta) {
-    await _logDecolecta('tc', f, true, data?.error || 'Respuesta sin TC')
+    if (!yaRegistrado) await _logDecolecta('tc', f, true, data?.error || 'Respuesta sin TC')
     return { error: data?.error || `SUNAT no tiene TC para ${f}` }
   }
-  await _logDecolecta('tc', f, true, null)
+  if (!yaRegistrado) await _logDecolecta('tc', f, true, null)
 
-  // 3) Guardar en caché (upsert por fecha)
-  try {
-    const user = await getCurrentUser()
-    await supabase.from('tipos_cambio').upsert({
-      fecha: f, compra, venta, fecha_publicacion: data.date || f,
-      moneda: data.base_currency || 'USD', fuente: 'decolecta-sunat', created_by: user?.db_id || null
-    }, { onConflict: 'tenant_id,fecha' })   // 165: único por tenant
-  } catch (e) { console.warn('No se pudo guardar el TC en caché:', e) }
-
-  return { compra, venta, fecha: f, fechaPublicacion: data.date || f, origen: 'SUNAT', desdeCache: false }
+  // 3) Ya NO se guarda desde el navegador: el servidor lo deja en decolecta_cache y un trigger lo copia
+  //    a tipos_cambio (SQL 186) para TODOS los tenants. Si el servidor lo sacó de su caché, no gastó crédito.
+  const gratis = data?._genko?.fuente === 'cache'
+  return { compra, venta, fecha: f, fechaPublicacion: data.date || f, origen: gratis ? 'SUNAT (guardado)' : 'SUNAT', desdeCache: gratis }
 }
 
 /** Texto corto para el aviso debajo del T.C. */
@@ -598,7 +612,11 @@ export function attachRucAutocomplete(rucInputId, nombreId, direccionId = null, 
       const spinner = document.getElementById(`${rucInputId}-spinner`)
       if (spinner) spinner.style.display = 'inline-block'
 
-      const datos = await consultarRUC(ruc)
+      const existente = await _contactoConDocumento(ruc)
+      const datos = existente
+        ? { razonSocial: existente.nombre, direccion: existente.direccion || '', estado: existente.estado || '', condicion: existente.condicion || '' }
+        : await consultarRUC(ruc)
+      if (existente) _registrarAhorro('ruc', ruc, existente.nombre)
 
       if (spinner) spinner.style.display = 'none'
 
@@ -663,6 +681,39 @@ export function pintarBadgeSunat(el, texto, tono) {
   el.classList.add(tono === 'success' ? 'badge-success' : tono === 'danger' ? 'badge-danger' : 'badge-secondary')
 }
 
+let _ultimoIntento = { numero: null, t: 0 }
+
+/** Contacto del tenant con ese N° de documento (excepto el que se está editando). */
+async function _contactoConDocumento(numero, excluirId = null) {
+  try {
+    const { data } = await supabase.from('contacts')
+      .select('id, nombre, direccion, distrito, estado, condicion, es_buen_contribuyente, es_agente_retencion_sunat')
+      .eq('nro_documento', numero).limit(3)
+    return (data || []).find(c => c.id !== excluirId) || null
+  } catch { return null }
+}
+
+function _rellenarDesdeContacto(o, tipoDoc, c) {
+  const set = (id, v) => { const el = id && document.getElementById(id); if (el && v != null && v !== '') el.value = v }
+  set(o.nombreId, c.nombre)
+  if (tipoDoc === 'RUC') {
+    set(o.direccionId, c.direccion); set(o.distritoId, c.distrito)
+    if (o.estadoId && c.estado) pintarBadgeSunat(document.getElementById(o.estadoId), c.estado, c.estado === 'ACTIVO' ? 'success' : 'danger')
+    if (o.condicionId && c.condicion) pintarBadgeSunat(document.getElementById(o.condicionId), c.condicion, c.condicion === 'HABIDO' ? 'success' : 'danger')
+  }
+  const pais = o.paisId && document.getElementById(o.paisId)
+  if (pais && !pais.value) pais.value = 'Perú'
+}
+
+/** Deja constancia en el historial de una consulta resuelta sin gastar crédito. */
+async function _registrarAhorro(tipo, numero, resultado) {
+  try {
+    const user = await getCurrentUser()
+    await supabase.from('decolecta_consultas_log').insert([{ tipo, numero, exitosa: true, fuente: 'contacto', consumio: false,
+      resultado, origen_modulo: _origen(), created_by: user?.db_id || null }])
+  } catch { /* informativo */ }
+}
+
 export function attachConsultaDocumento(o) {
   const btn = document.getElementById(o.btnId)
   const tipoDocSelect = document.getElementById(o.tipoDocId)
@@ -700,7 +751,21 @@ export function attachConsultaDocumento(o) {
     btn.textContent = 'Consultando...'
 
     try {
-      const datos = tipoDoc === 'RUC' ? await consultarRUC(numero) : await consultarDNI(numero)
+      // 0 créditos: si el documento ya es de un contacto registrado, se usan sus datos.
+      // Pulsar "Consultar" otra vez dentro de 15 s fuerza la consulta a SUNAT/RENIEC.
+      const forzar = _ultimoIntento.numero === numero && Date.now() - _ultimoIntento.t < 15000
+      _ultimoIntento = { numero, t: Date.now() }
+      if (!forzar) {
+        const existente = await _contactoConDocumento(numero, o.idActual?.())
+        if (existente) {
+          _rellenarDesdeContacto(o, tipoDoc, existente)
+          _registrarAhorro(tipoDoc === 'RUC' ? 'ruc' : 'dni', numero, existente.nombre)
+          showToast(`«${existente.nombre}» ya está registrado con este ${tipoDoc}: se usaron sus datos guardados (0 créditos). `
+            + 'Para traer datos frescos de SUNAT, pulsa Consultar otra vez.', 'warning', 9000)
+          return
+        }
+      }
+      const datos = tipoDoc === 'RUC' ? await consultarRUC(numero, { forzar }) : await consultarDNI(numero, { forzar })
 
       if (datos.error) {
         showToast(`No se pudo consultar: ${datos.error}`, 'danger')
@@ -758,7 +823,9 @@ export function attachConsultaDocumento(o) {
         }
       }
 
-      showToast('Datos encontrados y autocompletados.', 'success')
+      showToast(datos._fuente === 'cache'
+        ? `Datos autocompletados desde la consulta guardada del ${new Date(datos._consultadoAt).toLocaleDateString('es-PE')} (0 créditos). Pulsa Consultar otra vez para actualizar.`
+        : 'Datos encontrados y autocompletados (1 crédito Decolecta).', 'success', 6000)
     } finally {
       btn.disabled = false
       btn.textContent = textoOriginal

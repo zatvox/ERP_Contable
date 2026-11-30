@@ -17,6 +17,7 @@ import { attachConsultaDocumento, pintarBadgeSunat } from '../sunat-api.js'
 import { showToast } from '../helpers.js'
 import { ultimoErrorInsert, ultimoErrorUpdate } from '../supabase-client.js'
 import { catalogoDetraccion, tasaDe } from './detraccion.js'
+import { crearBuscador } from './buscador-vivo.js'
 
 /** Sección Detracción del perfil: llena el selector con el catálogo SUNAT y carga los valores del contacto. */
 async function _poblarDetraccion(c) {
@@ -131,6 +132,23 @@ function _asegurarModal() {
           <input type="text" id="ctNombre" placeholder="Se completa solo con Consultar (RUC/DNI)">
         </div>
 
+        <div class="form-group" id="ctAsocGrupo">
+          <label>👤 Contacto asociado <small style="color:var(--text-secondary);">— la persona por la que lo conoces (opcional)</small></label>
+          <div id="ctAsocHost"></div>
+          <a href="#" id="ctAsocNuevoLnk" style="font-size:0.82rem;" onclick="window._ctAsocNuevo(event)">＋ Crear contacto nuevo (cliente)</a>
+          <div id="ctAsocMini" style="display:none; margin-top:8px; padding:10px; border:1px dashed var(--border-color); border-radius:var(--radius-md);">
+            <div class="ct-grid">
+              <div class="form-group"><label>Nombre *</label><input type="text" id="ctAsocNombre" autocomplete="off"></div>
+              <div class="form-group"><label>Teléfono</label><input type="text" id="ctAsocTel" autocomplete="off"></div>
+              <div class="form-group"><label>Documento *</label>
+                <select id="ctAsocTipoDoc"><option value="DNI">DNI</option><option value="CE">Carné ext.</option><option value="pasaporte">Pasaporte</option><option value="RUC">RUC</option></select></div>
+              <div class="form-group"><label>N° documento *</label><input type="text" id="ctAsocNro" autocomplete="off" maxlength="20"></div>
+            </div>
+            <button type="button" class="btn btn-small btn-primary" onclick="window._ctAsocCrear()">Crear y asociar</button>
+            <button type="button" class="btn btn-small" onclick="window._ctAsocNuevo(event)">Cancelar</button>
+          </div>
+        </div>
+
         <div id="ctSunat" class="ct-sunat" style="display:none;">
           <div class="ct-sunat-t">🛡️ Verificado en SUNAT</div>
           <div class="ct-sunat-g">
@@ -212,7 +230,8 @@ function _asegurarModal() {
     nombreId: 'ctNombre', direccionId: 'ctDireccion', distritoId: 'ctDistrito', paisId: 'ctPais',
     sunatSectionId: 'ctSunat', estadoId: 'ctEstadoSunat', condicionId: 'ctCondicionSunat',
     buenContribuyenteId: 'ctBuenContribSunat', agenteRetencionId: 'ctRetencion',
-    agenteRetencionBadgeId: 'ctAgenteRetSunat'
+    agenteRetencionBadgeId: 'ctAgenteRetSunat',
+    idActual: () => _editId   // al editar, su propio documento no cuenta como "ya existe"
   })
   $('ctTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) window._ctIr(Number(t.dataset.ct)) })
   const _ref = () => window._ctRefrescar()
@@ -230,6 +249,47 @@ function _pintarRoles() {
   document.querySelectorAll('#ctRoles [data-rol]').forEach(b => b.classList.toggle('on', _rolesSel.has(b.dataset.rol)))
   window._ctRefrescar && window._ctRefrescar()
 }
+// ─── Contacto asociado (SQL 169) ─────────────────────────────────────────────
+let _asocBv = null
+let _tieneAsoc = false
+async function _asocOpciones() {
+  const todos = (await getContacts(true).catch(() => [])) || []
+  _tieneAsoc = todos.some(x => 'contacto_asociado_id' in x)
+  return todos.filter(x => x.activo !== false && x.id !== _editId && tiposDeContacto(x).includes('cliente'))
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || '')))
+    .map(x => ({ v: x.id, l: x.nombre || ('Contacto ' + x.id), sub: [x.tipo_documento, x.nro_documento].filter(Boolean).join(' ') }))
+}
+async function _asocPintar(valor) {
+  $('ctAsocMini').style.display = 'none'
+  _asocBv = crearBuscador($('ctAsocHost'), { opciones: await _asocOpciones(), valor: valor ?? '', placeholder: 'Sin contacto asociado — busca por nombre o documento…', flotante: true })
+  $('ctAsocHost').classList.add('bv-block')
+}
+window._ctAsocNuevo = (ev) => {
+  ev?.preventDefault?.()
+  const m = $('ctAsocMini'); const abrir = m.style.display === 'none'
+  m.style.display = abrir ? '' : 'none'
+  if (abrir) { ['ctAsocNombre', 'ctAsocTel', 'ctAsocNro'].forEach(i => $(i).value = ''); $('ctAsocTipoDoc').value = 'DNI'; setTimeout(() => $('ctAsocNombre').focus(), 30) }
+}
+window._ctAsocCrear = async () => {
+  const nombre = ($('ctAsocNombre').value || '').trim(), tipo = $('ctAsocTipoDoc').value, nro = ($('ctAsocNro').value || '').trim().toUpperCase(), tel = ($('ctAsocTel').value || '').trim()
+  if (!nombre) return showToast('Escribe el nombre del contacto', 'warning')
+  if (!nro) return showToast('Escribe su N° de documento', 'warning')
+  if (tipo === 'DNI' && !/^\d{8}$/.test(nro)) return showToast('El DNI debe tener 8 dígitos', 'warning')
+  if (tipo === 'RUC' && !/^\d{11}$/.test(nro)) return showToast('El RUC debe tener 11 dígitos', 'warning')
+  const todos = (await getContacts().catch(() => [])) || []
+  const dup = todos.find(c => String(c.nro_documento) === nro)
+  if (dup) {   // ya existe: se asocia ese (y se le suma el rol cliente si no lo tenía)
+    if (!tiposDeContacto(dup).includes('cliente')) await updateContact(dup.id, { tipo_contacto: [...tiposDeContacto(dup), 'cliente'] })
+    await _asocPintar(dup.id); showToast(`${dup.nombre} ya existía: queda como contacto asociado`, 'info'); return
+  }
+  try {
+    const r = await addContact({ nombre, tipo_documento: tipo, nro_documento: nro, telefono: tel || null, numero: tel || '0', direccion: '', distrito: '', pais: 'Perú', activo: true, tipo_contacto: ['cliente'] })
+    if (!r || !r.id) { const er = ultimoErrorInsert(); return showToast('No se pudo crear: ' + (er?.mensaje || 'error'), 'danger', 7000) }
+    await _asocPintar(r.id); showToast('Contacto creado como cliente y asociado', 'success')
+    window.dispatchEvent(new CustomEvent('contacto-guardado', { detail: { contacto: r, nuevo: true } }))
+  } catch (e) { showToast(e.message, 'danger', 7000) }
+}
+
 window._ctToggleRol = (rol) => {
   _rolesSel.has(rol) ? _rolesSel.delete(rol) : _rolesSel.add(rol)
   _pintarRoles()
@@ -386,6 +446,7 @@ export async function abrirModalContacto({ id = null, roles = [] } = {}) {
   _tieneDetr = !!c && 'detraccion_codigo' in c
   _poblarDetraccion(c)
   $('ctActivo').checked = c ? c.activo !== false : true
+  _asocPintar(c?.contacto_asociado_id || '')
   _pintarSunat(c || {})
   $('ctTipoDoc').dispatchEvent(new Event('change'))   // visibilidad bloque SUNAT + placeholder
   window._ctOnMaps()
@@ -450,6 +511,7 @@ window._ctGuardar = async () => {
     ubicacion_maps: maps || null,
     sujeto_retencion: !!$('ctRetencion').checked && tipo === 'RUC',
     activo: !!$('ctActivo').checked,
+    ...((_tieneAsoc || _asocBv?.get()) ? { contacto_asociado_id: _asocBv?.get() ? Number(_asocBv.get()) : null } : {}),
     tipo_contacto: roles,
     estado: _sunatVal('ctEstadoSunat'),
     condicion: _sunatVal('ctCondicionSunat'),

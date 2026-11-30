@@ -296,6 +296,10 @@ function _pintar(containerId) {
   const suma = parseFloat(e.cuotas.reduce((s, c) => s + (parseFloat(c.monto) || 0), 0).toFixed(2))
   const dif = parseFloat((e.total - suma).toFixed(2))
   const cuadra = Math.abs(dif) < 0.02
+  // 2026-11-28: al CONTADO (término "Contado" o 1 cuota a 0 días) la tabla de cuotas no aporta: se oculta
+  const tSel = e.terminos.find(t => t.id === e.terminoId)
+  const esContado = !e.personalizado && e.cuotas.length <= 1 &&
+    (/contado/i.test(tSel?.nombre || '') || (tSel && (!tSel.cuotas?.length || (tSel.cuotas.length === 1 && !(parseInt(tSel.cuotas[0].dias) > 0)))))
 
   cont.innerHTML = `
     <div class="cronograma">
@@ -314,6 +318,7 @@ function _pintar(containerId) {
           </div>` : ''}
       </div>
 
+      <div class="cronograma-cuerpo" ${esContado ? 'hidden' : ''}>
       <div class="table-container">
         <table class="cronograma-tabla">
           <thead>
@@ -365,6 +370,7 @@ function _pintar(containerId) {
           <button type="button" class="btn btn-small btn-secondary" data-crono="reestablecer">↺ Volver al término</button>
           <button type="button" class="btn btn-small btn-secondary" data-crono="prorratear">= Prorratear al total</button>
         </div>`}
+      </div>
     </div>`
 
   _bind(containerId)

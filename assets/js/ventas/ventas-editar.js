@@ -154,7 +154,7 @@ window.editarVenta = async function (id) {
     if (!S._vendedores || S._vendedores.length === 0) { S._vendedores = await getContactsByType('vendedor'); _poblarSelectVendedores() }
     _valEv('evVendedor', v.vendedor_id || '')
 
-    convertirEnBuscador('evContactId', { placeholder: 'Escribe el nombre o RUC...', sinResultados: 'Ningún cliente coincide' })
+    convertirEnBuscador('evContactId', { contactos: true, placeholder: 'Escribe el nombre o RUC...', sinResultados: 'Ningún cliente coincide' })
     convertirEnBuscador('evVendedor', { placeholder: 'Sin asignar — escribe para buscar...' })
     refrescarBuscador('evContactId')
     refrescarBuscador('evVendedor')

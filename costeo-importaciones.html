@@ -46,33 +46,29 @@
 
         <nav class="module-nav" id="costeoTabs">
           <!-- Etapas reales del ciclo (ver areas/importaciones-ciclo): cada etapa abre sus pestañas internas -->
+          <button type="button" class="module-nav-group-toggle tab-btn" data-tab="consolidado">📊 Consolidado</button>
           <div class="module-nav-group">
             <button type="button" class="module-nav-group-toggle">1. Compra y anticipo</button>
             <div class="module-nav-dropdown">
               <button type="button" class="tab-btn active" data-tab="cabecera">Hoja de costeo (PI y CI)</button>
-              <button type="button" class="tab-btn" data-tab="pagos">Pagos y CxP</button>
             </div>
           </div>
           <div class="module-nav-group">
             <button type="button" class="module-nav-group-toggle">2. Embarque y saldo</button>
             <div class="module-nav-dropdown">
-              <button type="button" class="tab-btn" data-tab="billoflading">Bill of Lading</button>
-              <button type="button" class="tab-btn" data-tab="pagos">Pagos y CxP</button>
+              <button type="button" class="tab-btn" data-tab="billoflading">Bill of Lading y DAM</button>
             </div>
           </div>
           <div class="module-nav-group">
             <button type="button" class="module-nav-group-toggle">3. Nacionalización</button>
             <div class="module-nav-dropdown">
-              <button type="button" class="tab-btn" data-tab="dam">DAM</button>
               <button type="button" class="tab-btn" data-tab="costos">Costos y gastos</button>
-              <button type="button" class="tab-btn" data-tab="guia-remision">Guía de remisión</button>
             </div>
           </div>
           <div class="module-nav-group">
             <button type="button" class="module-nav-group-toggle">4. Liquidación y cierre</button>
             <div class="module-nav-dropdown">
               <button type="button" class="tab-btn" data-tab="resumen">Resumen final</button>
-              <button type="button" class="tab-btn" data-tab="pagos">Pagos y CxP</button>
             </div>
           </div>
         </nav>
@@ -93,11 +89,20 @@
               <option value="">-- Selecciona una Importación --</option>
             </select>
           </div>
+          <span id="costeoAlertasChip" style="display:inline-flex; gap:6px; align-items:center;" title="Avisos de la carpeta"></span>
           <button class="btn btn-primary btn-small" onclick="window.abrirModalNuevaCarpeta()">+ Nueva carpeta</button>
           <button class="btn btn-secondary btn-small" onclick="exportarPDF()" id="btnExportar" style="display:none;">📥 PDF</button>
         </div>
 
         <!-- TAB 1: CI y PO -->
+        <!-- CONSOLIDADO: 1 fila por B/L (contenedores en camino) -->
+        <div id="tab-consolidado" class="tab-content">
+          <div class="card">
+            <div class="card-header"><h3 class="card-title">Consolidado de contenedores en camino</h3></div>
+            <div id="contenido-consolidado"></div>
+          </div>
+        </div>
+
         <div id="tab-cabecera" class="tab-content active">
           <div id="hoja-costeo"></div>
           <!-- Card antiguo "Datos de la Importación": se reemplazó por la Hoja de costeo (👁 PI / 👁 CI).
@@ -225,10 +230,6 @@
               <p style="text-align: center; color: var(--text-secondary); padding: 20px;">Sin documentos</p>
             </div>
           </div>
-        </div>
-
-        <!-- TAB 3: DAM (Declaración Aduanal de Mercancías) -->
-        <div id="tab-dam" class="tab-content">
           <div class="card">
             <div class="card-header">
               <h3 class="card-title">Datos de la DAM</h3>
@@ -327,7 +328,7 @@
     ============================================================================ -->
 
   <div id="modal-nueva-importacion" class="modal">
-    <div class="modal-content" style="max-width: 900px;">
+    <div class="modal-content" style="width:min(96vw, 900px); max-width:min(96vw, 900px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva Importación</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-importacion')">✕</button>
@@ -478,7 +479,7 @@
   </div>
   
   <div id="modal-confirmacion-fob" class="modal">
-    <div class="modal-content" style="max-width: 600px;">
+    <div class="modal-content" style="width:min(96vw, 620px); max-width:min(96vw, 620px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">⚠️ Inconsistencia en Cálculo FOB</h3>
         <button class="modal-close" onclick="cancelarFOBTeorico()">✕</button>
@@ -543,7 +544,7 @@
 
   <!-- MODAL EDITAR IMPORTACIÓN -->
   <div id="modal-editar-importacion" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="editCITitulo">Editar Commercial Invoice</h3>
         <button class="modal-close" onclick="closeModal('modal-editar-importacion')">✕</button>
@@ -657,7 +658,7 @@
   <!-- ============================================================================
   <-------------------- MODAL NUEVO BL ------------------------->
   <div id="modal-nuevo-BL" class="modal">
-    <div class="modal-content" style="max-width: 600px;">
+    <div class="modal-content" style="width:min(96vw, 620px); max-width:min(96vw, 620px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Bill of Lading</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-BL')">✕</button>
@@ -719,7 +720,7 @@
 
   <!-- MODAL EDITAR BL -->
   <div id="modal-editar-BL" class="modal">
-    <div class="modal-content" style="max-width: 500px;">
+    <div class="modal-content" style="width:min(96vw, 620px); max-width:min(96vw, 620px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Editar Bill of Lading</h3>
         <button class="modal-close" onclick="cancelarEditarBL()">✕</button>
@@ -759,7 +760,7 @@
 
   <!-- MODAL NUEVO PROVEEDOR -->
   <div id="modal-nuevo-proveedor" class="modal" data-level="2">
-    <div class="modal-content" style="max-width: 500px;">
+    <div class="modal-content" style="width:min(96vw, 620px); max-width:min(96vw, 620px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Proveedor</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-proveedor')">✕</button>
@@ -816,7 +817,7 @@
 
   <!-- MODAL: NUEVA DAM ----------------------->
   <div id="modal-nuevo-dam" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva DAM</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-dam')">✕</button>
@@ -912,7 +913,7 @@
 
   <!-- MODAL: EDITAR DAM -->
   <div id="modal-editar-dam" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Editar DAM</h3>
         <button class="modal-close" onclick="cancelarEditarDAM()">✕</button>
@@ -1000,7 +1001,7 @@
   <!------------------------------------------->
   <!-- MODAL: NUEVA GUÍA DE REMISIÓN -->
   <div id="modal-nueva-guia" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva Guía de Remisión</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-guia')">✕</button>
@@ -1084,7 +1085,7 @@
 
   <!-- MODAL: NUEVO PAGO -->
   <div id="modal-nuevo-pago" class="modal">
-    <div class="modal-content" style="max-width: 700px;">
+    <div class="modal-content" style="width:min(96vw, 700px); max-width:min(96vw, 700px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Pago</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-pago')">✕</button>
@@ -1169,7 +1170,7 @@
       ============================================================================ -->
   
   <div id="modal-nuevo-detalle-ci" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="tituloModalDetalle">Agregar Producto</h3>
         <button class="modal-close" onclick="cerrarModalDetalleCI()">✕</button>
@@ -1235,7 +1236,7 @@
   </div>
   
   <div id="modal-editar-detalle-ci" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Editar Línea de Detalle</h3>
         <button class="modal-close" onclick="closeModal('modal-editar-detalle-ci')">✕</button>

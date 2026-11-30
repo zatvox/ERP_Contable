@@ -18,7 +18,7 @@ const _vinculos = new Map()
 function _fechaPlausible(f) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '')) return false
   const y = parseInt(f.slice(0, 4))
-  return y >= 2000 && f <= new Date().toISOString().slice(0, 10)   // SUNAT no publica TC futuro
+  return y >= 2000 && f <= new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // SUNAT no publica TC futuro (fecha de Lima, no UTC)
 }
 
 export function vincularTCEnVivo({ idFecha, idMoneda, idTC, idAviso = null, tipo = 'venta', onCambio = null }) {

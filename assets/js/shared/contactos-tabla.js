@@ -23,6 +23,7 @@ const ROL_COLOR = { cliente: 'info', proveedor: 'warning', vendedor: 'success', 
 
 const COLS = [
   { key: 'nombre',    label: 'Nombre / Razón social' },
+  { key: 'asociado',  label: 'Contacto asociado' },
   { key: 'tipo_doc',  label: 'Tipo doc.', oculta: true },
   { key: 'nro_doc',   label: 'N° documento' },
   { key: 'roles',     label: 'Rol' },
@@ -39,9 +40,13 @@ const COLS = [
   { key: 'acciones',  label: 'Acciones' }
 ]
 
+/** Nombre del contacto asociado (SQL 169), vía el mapa que arma getContacts(). */
+function _asoc(c) { return window.__asocContactos?.get(String(c.id)) || '' }
+
 function _valor(c, key) {
   switch (key) {
     case 'nombre':    return (c.nombre || '').trim().toLowerCase()
+    case 'asociado':  return _asoc(c).toLowerCase()
     case 'tipo_doc':  return c.tipo_documento || ''
     case 'nro_doc':   return c.nro_documento || ''
     case 'roles':     return tiposDeContacto(c).join(',')
@@ -62,6 +67,7 @@ function _valor(c, key) {
 function _texto(c, key) {
   switch (key) {
     case 'nombre':    return c.nombre || ''
+    case 'asociado':  return _asoc(c)
     case 'tipo_doc':  return c.tipo_documento || ''
     case 'nro_doc':   return c.nro_documento || ''
     case 'roles':     return tiposDeContacto(c).join(', ')
@@ -82,6 +88,7 @@ function _texto(c, key) {
 function _celda(c, key) {
   switch (key) {
     case 'nombre':    return `<strong>${_esc(c.nombre || '—')}</strong>`
+    case 'asociado':  return _asoc(c) ? `<span title="Contacto asociado">👤 ${_esc(_asoc(c))}</span>` : GUION
     case 'tipo_doc':  return _esc(c.tipo_documento || '—')
     case 'nro_doc':   return `<span style="font-variant-numeric:tabular-nums;">${_esc(c.nro_documento || '—')}</span>`
     case 'roles':     return tiposDeContacto(c).map(r => {
@@ -177,7 +184,7 @@ function _filtrados(id) {
     if (f.estado === 'inactivo' && c.activo !== false) return false
     if (f.ubic === 'con' && !c.ubicacion_maps) return false
     if (f.ubic === 'sin' && c.ubicacion_maps) return false
-    if (q && !`${c.nombre || ''} ${c.nro_documento || ''} ${telefonoDe(c)} ${c.email || ''} ${c.distrito || ''} ${c.direccion || ''}`.toLowerCase().includes(q)) return false
+    if (q && !`${c.nombre || ''} ${c.nro_documento || ''} ${telefonoDe(c)} ${c.email || ''} ${c.distrito || ''} ${c.direccion || ''} ${_asoc(c)}`.toLowerCase().includes(q)) return false
     return true
   })
   const dir = sort.dir === 'asc' ? 1 : -1

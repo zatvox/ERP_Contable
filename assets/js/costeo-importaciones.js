@@ -1,6 +1,7 @@
 import { ultimoErrorInsert, query, update } from './supabase-client.js'
 import { llenarSelectorLote, leerSelectorLote, validarLoteCI, esAviso } from './shared/lote-selector.js'
 import { renderResumenFinal } from './importaciones/resumen-analisis.js'
+import { renderConsolidado } from './importaciones/consolidado.js'
 import { renderCostosLedger } from './importaciones/costos-ledger.js'
 import { fechaDMY } from './helpers.js'
 import { initModuleNavDropdowns } from './main.js'
@@ -201,7 +202,8 @@ function initTabsCosteo() {
       
       if (tab === 'cabecera') await cargarCabecera()
       if (tab === 'detalle-ci') await renderDetalleCI()
-      if (tab === 'billoflading') await renderBillOfLadings()
+      if (tab === 'consolidado') await renderConsolidado()
+      if (tab === 'billoflading') { await renderBillOfLadings(); await renderDAM() }
       if (tab === 'dam') await renderDAM()
       if (tab === 'productos') await cargarContenedoresEnSelect('productoContenedor')
       if (tab === 'guia-remision') await renderGuiaRemision()

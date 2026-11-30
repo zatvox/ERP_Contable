@@ -565,7 +565,10 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
             <label>Consultas RUC/DNI/T.C. este mes (Decolecta)</label>
             <div class="cfg-hint">Decolecta es la fuente principal; si falla o se acaba la cuota, cae automáticamente a APIs.pe. Los T.C. ya consultados se guardan (tabla tipos_cambio) y no vuelven a consumir. Decolecta no expone un endpoint de cuota oficial — este conteo lo lleva el ERP.</div>
           </div>
-          <div id="decolecta-usage-${modulo}" style="min-width:180px; text-align:right; color:var(--text-secondary);">Cargando…</div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+            <div id="decolecta-usage-${modulo}" style="min-width:180px; text-align:right; color:var(--text-secondary);">Cargando…</div>
+            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
+          </div>
         </div>
       </div>
     </div>
@@ -615,7 +618,9 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
     const el = document.getElementById(`decolecta-usage-${modulo}`)
     if (!el) return
     const color = u.porcentaje >= 90 ? 'var(--color-danger)' : (u.porcentaje >= 70 ? 'var(--color-warning)' : 'var(--color-success)')
-    el.innerHTML = `<strong style="color:${color};">${u.usadas} / ${u.limite}</strong> usadas · ${u.restantes} restantes (${u.periodo})`
+    const f = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) : ''
+    el.innerHTML = `<strong style="color:${color};">${u.usadas} / ${u.limite}</strong> usadas · ${u.restantes} restantes`
+      + (u.desde ? `<br><small>Ciclo ${f(u.desde)} – ${f(u.hasta)}${u.ahorradas ? ` · ${u.ahorradas} sin gastar (caché/contactos)` : ''}</small>` : ` (${u.periodo})`)
   }).catch(e => {
     const el = document.getElementById(`decolecta-usage-${modulo}`)
     if (el) el.textContent = 'No se pudo cargar el consumo.'

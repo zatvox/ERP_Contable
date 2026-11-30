@@ -47,6 +47,7 @@
           <button type="button" class="tab-btn" data-tab="ordenes">OC</button>
           <button type="button" class="tab-btn active" data-tab="compras">Compras</button>
           <button type="button" class="tab-btn" data-tab="guias">Guía de Remisión</button>
+          <button type="button" class="tab-btn" data-tab="servicios">Órdenes de Servicio</button>
           <button type="button" class="tab-btn" data-tab="proveedores">Proveedores</button>
           <button type="button" class="tab-btn" data-tab="reportes">📊 Reportes</button>
           <button type="button" class="tab-btn module-nav-config" data-tab="configuracion">⚙️ Configuración</button>
@@ -74,6 +75,17 @@
             <div id="tabla-oc" class="table-container">
               <p style="text-align: center; color: var(--text-secondary);">Cargando...</p>
             </div>
+          </div>
+        </div>
+
+        <!-- Órdenes de Servicio (transformación: estampado) · 2026-11-26 · SQL 178 -->
+        <div id="tab-servicios" class="tab-content">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Órdenes de Servicio (estampado / transformación)</h3>
+              <button class="btn btn-primary btn-small" onclick="window.osNueva()">+ Nueva Orden de Servicio</button>
+            </div>
+            <div id="tabla-os" class="table-container"><p style="text-align:center;color:var(--text-secondary);">Cargando...</p></div>
           </div>
         </div>
 
@@ -113,6 +125,7 @@
 
         <!-- TAB GUÍA DE REMISIÓN -->
         <div id="tab-guias" class="tab-content">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button type="button" class="btn btn-secondary btn-small" onclick="window.osIngresoServicio()">🧵 Ingreso de servicio (OS)</button></div>
           <div class="card" id="card-devoluciones-pendientes" style="display:none; margin-bottom:16px;">
             <div class="card-header">
               <h3 class="card-title">↩️ Devoluciones a Proveedor pendientes</h3>
@@ -502,7 +515,7 @@
        muestra la sección de detalle correspondiente (nunca se mezclan tipos
        en un mismo comprobante). Decisión confirmada con Luis 2026-09-07. -->
   <div id="modal-nueva-compra-mercaderia" class="modal">
-    <div class="modal-content" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 900px); max-width:min(96vw, 900px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="ncTituloModal">Nuevo Registro</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-compra-mercaderia')">✕</button>
@@ -634,6 +647,20 @@
             <label>Descripción *</label>
             <input type="text" id="csDescripcion" placeholder="Ej: Servicio de transporte">
           </div>
+          <!-- Orden de servicio (transformación): opcional · SQL 178 -->
+          <div class="form-group" style="border:1px dashed var(--border-color);border-radius:8px;padding:10px 12px;">
+            <label>🧵 Orden de servicio (estampado) — opcional</label>
+            <select id="csOS" onmousedown="window._csOSCargar && window._csOSCargar()" onchange="window._csOSCambio()"><option value="">— No es de una orden de servicio —</option></select>
+            <div id="csOSBox" style="display:none;margin-top:8px;">
+              <div id="csOSInfo" style="margin-bottom:8px;padding:8px 10px;border-radius:6px;background:var(--bg-secondary);font-size:.85rem;"></div>
+              <div class="grid grid-3">
+                <div class="form-group"><label>Metros facturados *</label><input type="number" id="csOSMetros" step="0.01" min="0" oninput="window._csOSCalc()"></div>
+                <div class="form-group"><label>Precio por metro (sin IGV) *</label><input type="number" id="csOSPrecio" step="0.0001" min="0" oninput="window._csOSCalc()"></div>
+                <div class="form-group"><label>Subtotal</label><input type="text" id="csOSSub" readonly disabled></div>
+              </div>
+              <small style="color:var(--text-secondary);">Es un servicio (no mercadería): lleva detracción y su costo se suma al costo por metro de la tela estampada. Cuenta de gasto no es necesaria.</small>
+            </div>
+          </div>
           <div class="form-group">
             <label>Cuenta de Gasto *</label>
             <select id="csCuentaGasto">
@@ -740,7 +767,7 @@
 
   <!-- MODAL: Importar Compras Masivas (desde Excel/CSV) -->
   <div id="modal-importar-compras" class="modal">
-    <div class="modal-content" style="max-width: 700px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 700px); max-width:min(96vw, 700px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Importar Compras (masivo)</h3>
         <button class="modal-close" onclick="window.closeModal('modal-importar-compras')">✕</button>
@@ -772,7 +799,7 @@
 
   <!-- MODAL: Importar Guías de Ingreso masivas (desde Excel/CSV) -->
   <div id="modal-importar-guias" class="modal">
-    <div class="modal-content" style="max-width: 780px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 780px); max-width:min(96vw, 780px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Importar Guías de Ingreso (masivo)</h3>
         <button class="modal-close" onclick="window.closeModal('modal-importar-guias')">✕</button>
@@ -806,7 +833,7 @@
   <!-- Lote, Marca y Partida ya NO se piden aquí: se piden al registrar la
        Guía de Remisión (recepción física), que es cuando se agrega el stock. -->
   <div id="modal-nuevo-detalle-compra" class="modal">
-    <div class="modal-content" style="max-width: 800px;">
+    <div class="modal-content" style="width:min(96vw, 800px); max-width:min(96vw, 800px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Agregar Producto a la Compra</h3>
         <button class="modal-close" onclick="window.cerrarModalDetalleCompraMercaderia()">✕</button>
@@ -891,7 +918,7 @@
        línea y se pide N° de Lote (obligatorio) + Marca (obligatorio) +
        Partida (opcional) por producto. -->
   <div id="modal-nueva-guia" class="modal">
-    <div class="modal-content" style="max-width: 1200px; max-height: 90vh; overflow-y: auto; overflow-x: hidden;">
+    <div class="modal-content" style="width:min(96vw, 1200px); max-width:min(96vw, 1200px); max-height:calc(100vh - 48px); overflow-y:auto; overflow-x: hidden;">
       <div class="modal-header">
         <h3 class="modal-title" id="ng-titulo-modal">Nueva Guía de Remisión</h3>
         <button class="modal-close" onclick="window.cerrarModalNuevaGuia()">✕</button>
@@ -964,7 +991,7 @@
 
   <!-- MODAL EDITAR GUÍA (solo cabecera; lote/marca/zona/cantidad no se editan aquí) -->
   <div id="modal-editar-guia" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3>Editar Guía de Remisión</h3>
         <button class="modal-close" onclick="window.closeModal('modal-editar-guia')">✕</button>
@@ -1039,7 +1066,7 @@
 
   <!-- MODAL EDITAR GUÍA DE DEVOLUCIÓN (solo cabecera; lote/cantidad no se editan aquí) -->
   <div id="modal-editar-guia-devolucion" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3>Editar Guía de Devolución</h3>
         <button class="modal-close" onclick="window.closeModal('modal-editar-guia-devolucion')">✕</button>
@@ -1168,7 +1195,7 @@
 
   <!-- MODAL NUEVO PRODUCTO -->
   <div id="modal-nuevo-producto" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Producto</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-producto')">✕</button>
@@ -1216,7 +1243,7 @@
 
   <!-- MODAL NUEVO LOTE -->
   <div id="modal-nuevo-lote" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Lote</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-lote')">✕</button>
@@ -1266,7 +1293,7 @@
 
   <!-- MODAL ADJUNTO DE COMPRA (1 archivo por compra: PDF/JPEG/PNG) -->
   <div id="modal-adjunto-compra" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Documento Adjunto</h3>
         <button class="modal-close" onclick="closeModal('modal-adjunto-compra')">✕</button>

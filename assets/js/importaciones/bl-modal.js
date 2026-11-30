@@ -26,6 +26,7 @@ export function urlRastreo(bl) {
   if (nro.startsWith('ONEY')) {
     return `https://www.one-line.com/one-ecom/manage-shipment/cargo-tracking?trakNoParam=${nro.slice(4)}&trakNoTpCdParam=B`
   }
+  if (/wan ?hai/i.test(bl?.naviera || '') || /^\d{3}G\d{6}$/.test(nro)) return 'https://www.wanhai.com/views/cargo_track_v2/tracking_query.xhtml'   // Wan Hai: pegar el BL en el buscador → «B/L Data» → Ctrl+A
   return `https://www.google.com/search?q=${encodeURIComponent(`${bl?.naviera || ''} cargo tracking ${nro}`)}`
 }
 window.urlRastreoBL = urlRastreo
@@ -331,7 +332,39 @@ const EVENTOS_ES = [
   [/gate in to outbound/i, 'Contenedor ingresó al terminal de origen'],
   [/empty container release/i, 'Contenedor vacío entregado al exportador']
 ]
+// ─── Wan Hai (páginas «Booking Data» y «B/L Data» pegadas con Ctrl+A): lector por etiquetas, tolera valor en la misma línea o en la siguiente ───
+const _FD = /(20\d{2})[\/-](\d{1,2})[\/-](\d{1,2})/
+function parsearWanHai(texto) {
+  const L = String(texto || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const out = { naviera: 'WAN HAI LINES' }
+  const fecha = (i, hasta = 3) => { for (let k = i; k <= i + hasta && k < L.length; k++) { const m = L[k].match(_FD); if (m) return _iso(m[1], m[2], m[3]) } return null }
+  const valor = (re, largo = /^[A-Z0-9]{6,}$/) => { for (let i = 0; i < L.length; i++) { const m = L[i].match(re); if (!m) continue; const v = (m[1] || '').trim(); if (v) return v; if (L[i + 1] && largo.test(L[i + 1])) return L[i + 1] } return null }
+  // BL (para comprobar que la página es del BL que se está editando)
+  out.nro_bill_lading = valor(/^B\/?L\s*(?:No\.?|Number)?\s*:?\s*(\d{8,}[A-Z0-9]*)?$/i) || (texto.match(/\b(\d{3}[A-Z]\d{6})\b/) || [])[1] || null
+  out.booking_number = valor(/^(?:Booking|Book)\s*(?:No\.?|Number)\s*:?\s*([A-Z0-9]{6,})?$/i)
+  const mc = texto.match(/\b([A-Z]{4}\d{7})\b/); if (mc) out.contenedor_number = mc[1]
+  const nave = (texto.match(/\b(WAN HAI\s*\d{1,3})\b/i) || [])[1]
+  const viaje = (texto.match(/\bVoyage\s*:?\s*([A-Z]?\d{2,4}[A-Z]?)\b/i) || texto.match(/\b(?:WAN HAI\s*\d{1,3})\s*[\/ ]\s*([A-Z]?\d{2,4}[A-Z]?)\b/i) || texto.match(/\b(N\d{3})\b/) || [])[1]
+  if (nave) out.nave_viaje = (nave.replace(/\s+/g, ' ').toUpperCase() + (viaje ? ' ' + viaje : '')).trim()
+  // Zarpe: «Oboard/On board date» o ETD; si no, la emisión del B/L
+  const iO = L.findIndex(l => /^(oboard|on ?board) date|^date laden|^etd\b|\bETD\b/i.test(l))
+  out.fecha = (iO >= 0 ? fecha(iO) : null) || (() => { const i = L.findIndex(l => /b\/l issue|issue date/i.test(l)); return i >= 0 ? fecha(i) : null })()
+  // Llegada: «Estimated Arrival Date» del puerto de descarga (Callao); si hay varios (transbordo), el del puerto de destino o el último
+  const idx = L.map((l, i) => /estimated arrival/i.test(l) ? i : -1).filter(i => i >= 0)
+  if (idx.length) {
+    const destino = idx.find(i => L.slice(Math.max(0, i - 6), i + 1).some(l => /callao|\bPECLL\b|peru|\bPOD\b|discharge/i.test(l)))
+    out.fecha_eta = fecha(destino ?? idx[idx.length - 1], 3)
+  }
+  out.fecha_llegada = null
+  const ev = L.find(l => /laden ctnr|loaded on board|discharged|gate out|empty ctnr|arrival/i.test(l) && _FD.test(l))
+  const iE = L.findIndex(l => /laden ctnr|loaded on board vessel/i.test(l))
+  if (iE >= 0) { const f = fecha(iE, 2); out._ultimo = `${L[iE].replace(_FD, '').replace(/\d{1,2}:\d{2}/, '').trim()}${f ? ' (' + _fmt(f) + ')' : ''}` }
+  else if (ev) out._ultimo = ev.replace(/\d{1,2}:\d{2}/, '').trim()
+  Object.keys(out).forEach(k => { if (!out[k]) delete out[k] })
+  return out
+}
 export function parsearTracking(texto) {
+  if (/wan ?hai|wanhai|\b(WHSU|WHLU)\d{7}\b|estimated arrival date/i.test(String(texto || ''))) return parsearWanHai(texto)
   const L = String(texto || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
   const out = {}
   // fecha del evento = 1ª fecha dentro de las 4 líneas siguientes al nombre del evento
@@ -369,6 +402,12 @@ const _TRK = {
 window.blLeerTracking = function () {
   const r = parsearTracking($('blPegar').value)
   window._blTrk = r
+  const _n = x => String(x || '').toUpperCase().replace(/^[A-Z]{4}(?=\d)/, '').replace(/[^A-Z0-9]/g, '')
+  if (r.nro_bill_lading && v('blNro') && _n(r.nro_bill_lading) !== _n(v('blNro'))) {
+    window._blTrk = {}
+    $('blPegarRes').innerHTML = `⚠️ Esta página es del BL <b>${_esc(r.nro_bill_lading)}</b>, pero estás editando el BL <b>${_esc(v('blNro'))}</b>. Copia la página del BL correcto.`
+    return
+  }
   const filas = Object.entries(_TRK).filter(([k]) => r[k]).map(([k, [, et]]) => `<li><b>${et}:</b> ${_esc(/^fecha/.test(k) ? _fmt(r[k]) : r[k])}</li>`)
   if (!filas.length) { $('blPegarRes').innerHTML = v('blPegar') ? '⚠️ No encontré datos de seguimiento. Verifica que copiaste la página completa del rastreo (Ctrl+A, Ctrl+C) con el resultado visible.' : ''; return }
   $('blPegarRes').innerHTML = `<div style="background:var(--bg-secondary,#f4f6fa); border-radius:10px; padding:10px 12px;"><b>Esto es lo que encontré:</b><ul style="margin:6px 0 8px 18px;">${filas.join('')}</ul>${r._ultimo ? `<div style="margin-bottom:8px;">📍 <b>Estado actual:</b> ${_esc(r._ultimo)}</div>` : ''}<button type="button" class="btn btn-primary" onclick="window.blAplicarTracking()">Aplicar a la ficha</button> <small>Podrás revisar antes de guardar.</small></div>`

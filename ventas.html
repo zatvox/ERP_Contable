@@ -7,8 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Ventas</title>
   <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css">
 </head>
-<body>
+<body class="ui-moderna">
   <div class="app-container">
     <aside class="sidebar">
       <div class="sidebar-logo">JHIRO</div>
@@ -150,7 +151,7 @@
 
   <!-- MODAL: Importar Guías de Despacho masivas (desde Excel/CSV) -->
   <div id="modal-importar-guias-despacho" class="modal">
-    <div class="modal-content" style="max-width: 780px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 780px); max-width:min(96vw, 780px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Importar Guías de Despacho (masivo)</h3>
         <button class="modal-close" onclick="window.closeModal('modal-importar-guias-despacho')">✕</button>
@@ -184,7 +185,7 @@
 
   <!-- IMPORTACIÓN MASIVA DE PACKINGS (ver assets/js/ventas/importar-packing.js) -->
   <div id="modal-importar-packing" class="modal">
-    <div class="modal-content" style="max-width: 780px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 780px); max-width:min(96vw, 780px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Importar Packings (masivo)</h3>
         <button class="modal-close" onclick="window.closeModal('modal-importar-packing')">✕</button>
@@ -215,7 +216,7 @@
     </div>
   </div>
   <div id="modal-importar-ventas" class="modal">
-    <div class="modal-content" style="max-width: 720px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 720px); max-width:min(96vw, 720px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Importar Ventas (masivo)</h3>
         <button class="modal-close" onclick="window.closeModal('modal-importar-ventas')">✕</button>
@@ -247,7 +248,7 @@
 
   <!-- MODAL: Nueva Guía de Despacho de Venta (espejo de Nueva Guía de Remisión en Compras) -->
   <div id="modal-nueva-guia-despacho" class="modal">
-    <div class="modal-content" style="max-width: 1200px; max-height: 90vh; overflow-y: auto; overflow-x: hidden;">
+    <div class="modal-content" style="width:min(96vw, 1200px); max-width:min(96vw, 1200px); max-height:calc(100vh - 48px); overflow-y:auto; overflow-x: hidden;">
       <div class="modal-header">
         <h3 class="modal-title" id="gd-titulo-modal">Nueva Guía de Despacho de Venta</h3>
         <button class="modal-close" onclick="window.cerrarModalNuevaGuiaDespacho()">✕</button>
@@ -548,7 +549,7 @@
 
   <!-- MODAL AGREGAR PRODUCTO A LA VENTA (espejo de modal-nuevo-detalle-compra) -->
   <div id="modal-agregar-linea-venta" class="modal">
-    <div class="modal-content" style="max-width: 900px;">
+    <div class="modal-content" style="width:min(96vw, 900px); max-width:min(96vw, 900px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="tituloModalLineaVenta">Agregar Producto a la Venta</h3>
         <button class="modal-close" onclick="window.cerrarModalLineaVenta()">✕</button>
@@ -787,7 +788,7 @@
 
   <!-- MODAL NUEVA COTIZACIÓN -->
   <div id="modal-nueva-cot" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva Cotización</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-cot')">✕</button>
@@ -876,7 +877,7 @@
 
   <!-- MODAL NUEVO PRODUCTO -->
   <div id="modal-nuevo-producto" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Producto</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-producto')">✕</button>
@@ -919,7 +920,7 @@
 
   <!-- MODAL NUEVO LOTE -->
   <div id="modal-nuevo-lote" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Lote</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-lote')">✕</button>

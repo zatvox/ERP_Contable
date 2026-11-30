@@ -33,6 +33,15 @@ export async function urlComprobante(path) {
 export const getClientes = () => q(supabase.from('crm_clientes').select('*').order('created_at', { ascending: false }).limit(500))
 export const getCotResumen = (emp) => q(supabase.from('crm_cotizaciones').select('cliente_id,total,estado').eq('empresa_id', emp))
 export const getStockLotes = (emp) => rpc('crm_stock_lotes', { p_empresa: emp })
+/** 👥 Clientes: última compra, frecuencia y estado (SQL 185). */
+export const getSeguimiento = (emp) => rpc('crm_seguimiento_clientes', { p_empresa: emp })
+/** Contacto vendedor del usuario (mismo correo), para "Solo mis clientes". */
+export async function getMiVendedorId() {
+  const { data: { session } } = await supabase.auth.getSession()
+  const email = session?.user?.email; if (!email) return null
+  const { data } = await supabase.from('contacts').select('id').ilike('email', email).limit(1)
+  return data?.[0]?.id ?? null
+}
 
 // ---- precios / despacho (solo gestor)
 export const getDespachoResumen = (emp, dias) => rpc('crm_despacho_resumen', { p_empresa: emp, p_dias: dias || null })

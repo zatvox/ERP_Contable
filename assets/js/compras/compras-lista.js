@@ -396,6 +396,7 @@ window.editarCompra = async function (id) {
 //      luego la compra (detalle_compras se borra solo por ON DELETE CASCADE).
 window.eliminarCompra = async function (id) {
   try {
+    { const { bloqueoEliminarCompra } = await import('./os-logica.js'); const blo = await bloqueoEliminarCompra(id); if (blo) { showToast(blo, 'warning', 8000); return } }
     const compraOC = (await getCompraById(id))?.orden_compra_id || null   // para devolver la OC a borrador
     const [detalles, lotes, todasLasGuias] = await Promise.all([
       getCompraDetalles(id),

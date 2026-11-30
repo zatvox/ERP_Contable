@@ -371,7 +371,7 @@ function pintarComercial(r) {
   _set('c-kpi-inventario-sub', `${lotesConStock.length} lote(s) con stock`)
 
   // Pendiente de despacho
-  const pendientes = D.ventas.filter(v => !estaAnulado(v) && !esNota(v.tipo_comprobante) && v.estado_despacho && v.estado_despacho !== 'despachado')
+  const pendientes = D.ventas.filter(v => !estaAnulado(v) && !esNota(v.tipo_comprobante) && v.estado_despacho && !['despachado', 'anulada_nc'].includes(v.estado_despacho))
   _set('c-kpi-despacho', String(pendientes.length))
   _set('c-kpi-despacho-sub', `S/ ${formatNumber(pendientes.reduce((s, v) => s + parseFloat(v.total || 0), 0))} en ventas`)
 

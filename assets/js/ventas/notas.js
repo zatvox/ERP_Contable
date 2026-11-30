@@ -356,7 +356,17 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
     const esBoletaOrigen = String(venta.tipo_comprobante) === '03'
     // 2026-09-30: primero la tabla series_documentos (tipo 07/08 + aplica_a);
     // la configuración del navegador queda solo de respaldo.
-    const serieTabla = await serieDefault(tipoNota, esBoletaOrigen ? '03' : '01')
+    // 2026-11-25: la nota usa series de su misma naturaleza: comprobante FÍSICO (ej. NV01) → serie NC/ND física;
+    // electrónico → serie electrónica. Así NV01 y FFFI conviven con su propia NC/ND por defecto.
+    const _serieOrigen = await getSerie(venta.tipo_comprobante, venta.serie).catch(() => null)
+    const _origenFisico = _serieOrigen?.es_cpe === false
+    const _serieCompat = (s) => (s.es_cpe === false) === _origenFisico
+    const _listaSeries = (await seriesDeTipo(tipoNota, esBoletaOrigen ? '03' : '01').catch(() => [])).filter(_serieCompat)
+    const serieTabla = _listaSeries.find(s => s.por_defecto) || _listaSeries[0] || null
+    if (_origenFisico && !serieTabla) {
+      showToast(`No hay una serie de ${tipoNota === TIPO_NC ? 'Nota de Crédito' : 'Nota de Débito'} física para ${venta.serie}. Créala en Ventas → Configuración → Series con el botón "＋ ${tipoNota === TIPO_NC ? 'NC' : 'ND'}" de esa fila.`, 'warning', 9000)
+      return
+    }
     const serieSugerida = serieTabla?.serie || (tipoNota === TIPO_NC
       ? (esBoletaOrigen ? (cfg.serieNotaCreditoBoleta || 'BC01') : (cfg.serieNotaCredito || 'FC01'))
       : (esBoletaOrigen ? (cfg.serieNotaDebitoBoleta  || 'BD01') : (cfg.serieNotaDebito  || 'FD01')))
@@ -386,7 +396,7 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
       numeroSugerido: String(correlativo).padStart(8, '0'),
       // Selector: solo series 07/08 activas que aplican a Factura o Boleta según el origen
       seriesOpciones: (await seriesDeTipo(tipoNota, esBoletaOrigen ? '03' : '01').catch(() => []))
-        .filter(x => !x.aplica_a || x.aplica_a === (esBoletaOrigen ? '03' : '01')).map(x => x.serie),
+        .filter(x => !x.aplica_a || x.aplica_a === (esBoletaOrigen ? '03' : '01')).filter(_serieCompat).map(x => x.serie),
       onCambiarSerie: async (s) => {
         const fila = await getSerie(tipoNota, s).catch(() => null)
         return String(siguienteCorrelativo(fila, (await generarNumeroVenta(tipoNota, s)) - 1)).padStart(8, '0')
@@ -708,6 +718,16 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
         _invalidarCacheVentas()
         showToast(`${tipoNota === TIPO_NC ? 'Nota de Crédito' : 'Nota de Débito'} ${d.serie}-${d.numero} emitida ✅`, 'success')
         void nota
+        // 2026-11-28: la NC cambia lo que falta despachar (total → nada; devolución por ítem → menos).
+        // Si es TOTAL y la factura no tiene guía vigente → preguntar qué pasó con la mercadería.
+        if (tipoNota === TIPO_NC) {
+          try {
+            const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js')
+            await _recalcularEstadoDespachoVenta(ventaId)
+            const { preguntarDespachoNC } = await import('./despacho-nc.js')
+            await preguntarDespachoNC(ventaId, { alTerminar: () => renderVentas(true) })
+          } catch (e) { console.warn('Despacho tras NC:', e.message) }
+        }
         await renderVentas(true)
       }
     })

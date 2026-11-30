@@ -3,7 +3,7 @@
 // ============================================================================
 // Qué hace (SQL 136):
 //   1. Sección "Despacho" en el modal: el vendedor elige si el cliente RECOGE o si el
-//      despacho va INCLUIDO. Con despacho: distrito + link de Google Maps (obligatorios);
+//      despacho va INCLUIDO. Con despacho: distrito + link de Google Maps (opcionales, 2026-11-28);
 //      el flete sale de la tabla de parámetros del CRM (km por distrito + kg) y es un
 //      costo INTERNO: va dentro del precio de venta y se RESTA al margen.
 //   2. PV de lista (lotes.precio_lista, inc. IGV): se sugiere en la línea y se avisa si
@@ -81,8 +81,11 @@ export function htmlDespacho() {
           <button type="button" class="btn btn-small btn-secondary" id="pkDespMapsAbrir" onclick="window._pkDespMapsAbrir()" title="Abrir en Google Maps">📍</button>
         </div>
         <small style="color:var(--text-secondary);">Pega el enlace de la ubicación exacta de entrega.</small>
-        <input type="text" id="pkDespCoord" placeholder="Coordenadas (si el link es corto): -12.0464, -77.0428" style="margin-top:6px;" oninput="window._pkDespCoordCambio()">
-        <small id="pkDespCoordInfo" style="color:var(--text-secondary);"></small>
+        <label class="pk-desp-chk" style="margin-top:6px;"><input type="checkbox" id="pkDespCoordChk" onchange="window._pkDespCoordVer()"><span>Tengo coordenadas (link corto)</span></label>
+        <div id="pkDespCoordGrp" hidden>
+          <input type="text" id="pkDespCoord" placeholder="Coordenadas: -12.0464, -77.0428" style="margin-top:6px;" oninput="window._pkDespCoordCambio()">
+          <small id="pkDespCoordInfo" style="color:var(--text-secondary);"></small>
+        </div>
       </div>
       <div class="pk-desp-flete full">
         <span>📏 <b id="pkDespKm">—</b> km</span>
@@ -104,7 +107,9 @@ export const HTML_PV_HINT = '<div class="pk-pv-hint" id="pkPVHint"></div>'
 export function enlazarDespacho() {
   if (_enlazado) return
   _enlazado = true
-  _$('pkCliente')?.addEventListener('change', _pintarDirCliente)
+  _$('pkCliente')?.addEventListener('change', () => _pintarDirCliente(true))
+  window.addEventListener('cliente-creado', () => setTimeout(() => _pintarDirCliente(true), 50))
+  window._pkDespCoordVer = () => { _$('pkDespCoordGrp').hidden = !_$('pkDespCoordChk').checked }
   window._pkDespTermino = () => { _aplicarTermino(); _recalcFlete(true) }
   window._pkDespUsaCli = () => { _aplicarUsaCli(); _recalcFlete(true); _pintarAviso() }
   window._pkDespAviso = () => _pintarAviso()
@@ -113,7 +118,7 @@ export function enlazarDespacho() {
   window._pkDespRecalcular = () => { _manual = false; _flete.key = ''; _recalcFlete(true) }
   window._pkDespMapsCambio = () => {
     const v = _$('pkDespMaps').value.trim(); _$('pkDespMapsAbrir').disabled = !_mapsValido(v)
-    const c = coordsDeMaps(v); if (c) _$('pkDespCoord').value = `${c.lat}, ${c.lng}`
+    const c = coordsDeMaps(v); if (c) { _$('pkDespCoord').value = `${c.lat}, ${c.lng}`; _$('pkDespCoordChk').checked = true; window._pkDespCoordVer() }
     window._pkDespCoordCambio()
   }
   window._pkDespCoordCambio = () => {
@@ -125,22 +130,34 @@ export function enlazarDespacho() {
 
 const _mapsValido = v => /^https?:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(v)
 
+const _cliCache = new Map()
 function _cliente() {
   const id = parseInt(_$('pkCliente')?.value) || 0
-  return (S._clientes || []).find(c => c.id === id) || null
+  return (S._clientes || []).find(c => c.id === id) || _cliCache.get(id) || null
 }
-function _pintarDirCliente() {
-  const c = _cliente(), el = _$('pkDespCliTxt')
-  if (!el) return
+/** 2026-11-28: el buscador vivo encuentra clientes que no están en S._clientes → se piden a la BD. */
+async function _clienteAsync() {
+  const id = parseInt(_$('pkCliente')?.value) || 0
+  if (!id) return null
+  const c = _cliente(); if (c) return c
+  const { data } = await supabase.from('contacts').select('id, nombre, direccion, distrito').eq('id', id).maybeSingle()
+  if (data) _cliCache.set(id, data)
+  return data || null
+}
+/** cambioCliente=true → al cambiar de cliente, su distrito reemplaza al anterior (si se usa su dirección). */
+async function _pintarDirCliente(cambioCliente = false) {
+  const el = _$('pkDespCliTxt'); if (!el) return
+  const c = await _clienteAsync()
   el.textContent = c ? ([c.direccion, c.distrito].filter(Boolean).join(' — ') || 'El cliente no tiene dirección registrada') : 'Selecciona un cliente'
-  if (_$('pkDespUsaCli')?.checked && c?.distrito && _$('pkDespTermino')?.value === 'despacho' && !_$('pkDespDistrito').value) {
+  if (_$('pkDespUsaCli')?.checked && c?.distrito && (cambioCliente || !_$('pkDespDistrito').value.trim())) {
     _$('pkDespDistrito').value = c.distrito; _recalcFlete(true)
   }
+  _pintarAviso()
 }
 function _aplicarUsaCli() {
   const usa = _$('pkDespUsaCli').checked
   _$('pkDespDirGrp').hidden = usa
-  if (usa) { const c = _cliente(); if (c?.distrito) _$('pkDespDistrito').value = c.distrito }
+  if (usa) { const c = _cliente(); if (c?.distrito) _$('pkDespDistrito').value = c.distrito; else _pintarDirCliente(true) }
 }
 function _aplicarTermino() {
   const t = _$('pkDespTermino').value
@@ -161,7 +178,8 @@ export function pendientesDespacho() {
   const f = []
   if (!_$('pkDespUsaCli').checked && !_$('pkDespDir').value.trim()) f.push('dirección de entrega')
   if (!_$('pkDespDistrito').value.trim()) f.push('distrito')
-  if (!_$('pkDespMaps').value.trim()) f.push('link de Google Maps')
+  const m = _$('pkDespMaps').value.trim()
+  if (m && !_mapsValido(m)) f.push('link de Maps válido')   // el link es OPCIONAL; solo se avisa si está mal escrito
   return f
 }
 let _avisoTimer = null
@@ -203,6 +221,7 @@ export async function iniciarDespacho(pk, { empresaId = null } = {}) {
   _$('pkDespCosto').value = pk?.despacho_costo ?? ''
   _$('pkDespKm').textContent = pk?.despacho_km != null ? pk.despacho_km : '—'
   _$('pkDespEstado').textContent = ''
+  _$('pkDespCoordChk').checked = !!_$('pkDespCoord').value; window._pkDespCoordVer()
   _pintarDirCliente(); _aplicarTermino(); _aplicarUsaCli(); window._pkDespMapsCambio()
   _cargarDistritos().catch(() => {})
 }
@@ -244,9 +263,19 @@ export function alCambiarLineas(itemIds) {
 export function validarDespacho() {
   // 2026-11-10: los datos de despacho son opcionales al guardar (ver pendientesDespacho).
   // Solo se bloquea un link de Maps escrito pero inválido.
-  const m = _$('pkDespMaps')?.value.trim()
-  if (_$('pkDespTermino')?.value === 'despacho' && m && !_mapsValido(m)) return 'El link no parece de Google Maps (ej.: https://maps.app.goo.gl/…).'
+  // 2026-11-28: nada bloquea (Maps/coordenadas opcionales); un link mal escrito solo se avisa en pendientes.
   return null
+}
+
+/** Al guardar: despacho sin dirección escrita y sin «usar dirección del cliente» → ofrecer activarlo. */
+export async function confirmarDireccionDespacho() {
+  if (_$('pkDespTermino')?.value !== 'despacho' || _$('pkDespUsaCli')?.checked || _$('pkDespDir')?.value.trim()) return
+  const c = await _clienteAsync()
+  const dir = c ? [c.direccion, c.distrito].filter(Boolean).join(' — ') : ''
+  if (confirm(`No pusiste dirección de entrega.\n\n¿Usar la dirección registrada del cliente?${dir ? '\n' + dir : ''}`)) {
+    _$('pkDespUsaCli').checked = true
+    _aplicarUsaCli(); _recalcFlete(true); _pintarAviso()
+  }
 }
 
 export function leerDespacho(bajoPV = false) {

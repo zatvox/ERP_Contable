@@ -6,6 +6,8 @@ import { validarPerfilContacto } from '../shared/perfil-contacto.js'
 import { getCurrentUser } from '../auth-supabase.js'
 import { getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js'
 import { showToast } from '../helpers.js'
+import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js'
+import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js'
 import { query as _qRH } from '../supabase-client.js'
 import { estaAnulado } from '../anulacion.js'
 import { _escCompras } from './buscadores.js'
@@ -138,7 +140,18 @@ window.guardarCompraServicio = async function () {
       return
     }
     if (!descripcion)  { showToast('Ingresa la descripción', 'warning'); return }
-    if (!cuentaCodigo) { showToast('Selecciona la cuenta de gasto', 'warning'); return }
+    const osId = parseInt(document.getElementById('csOS')?.value || 0) || null
+    const osMetros = osId ? (parseFloat(document.getElementById('csOSMetros')?.value || 0) || 0) : 0
+    if (osId && !(osMetros > 0)) { showToast('Indica los metros facturados de la orden de servicio', 'warning'); return }
+    if (osId && window._csOSEnviado?.enviado > 0 && osMetros > window._csOSEnviado.enviado + 0.0005 && !confirm(`Facturas ${osMetros} m pero a la orden solo salieron ${window._csOSEnviado.enviado} m. ¿Continuar?`)) return
+    if (osId) {
+      const { data: osx } = await _sbOS.from('ordenes_servicio').select('id, estado, proveedor_id, empresa_id, numero').eq('id', osId).single()
+      if (!osx || osx.estado === 'anulada') { showToast('La orden de servicio está anulada o ya no existe', 'warning'); return }
+      if (+osx.proveedor_id !== contactId) { showToast(`La orden ${osx.numero} es de otro taller distinto al proveedor elegido`, 'warning'); return }
+      if (+osx.empresa_id !== +_empOS()) { showToast('La orden pertenece a otra empresa: cambia la empresa de trabajo', 'warning'); return }
+      if (tipoComprobante === '02') { showToast('Una orden de servicio se factura con Factura (01), no con RH', 'warning'); return }
+    }
+    if (!cuentaCodigo && !osId) { showToast('Selecciona la cuenta de gasto', 'warning'); return }
     if (!subtotal || subtotal <= 0) { showToast('Ingresa un subtotal válido', 'warning'); return }
 
     // Asegura que csIGVMonto/csTotal estén calculados aunque el usuario no
@@ -176,10 +189,11 @@ window.guardarCompraServicio = async function () {
       proveedor_ruc:          prov?.nro_documento || '-',
       proveedor_nombre:       prov?.nombre || '-',
       tipo_compra:            'servicio',
-      descripcion:            `${descripcion} [Cuenta: ${cuentaNombre || cuentaCodigo}]`,
-      unidad_medida:          'UND',
-      cantidad:               1,
-      precio_unitario:        subtotal,
+      descripcion:            osId ? `${descripcion} [Orden de servicio]` : `${descripcion} [Cuenta: ${cuentaNombre || cuentaCodigo}]`,
+      unidad_medida:          osId ? 'MTR' : 'UND',
+      cantidad:               osId ? osMetros : 1,
+      precio_unitario:        osId ? parseFloat((subtotal / osMetros).toFixed(6)) : subtotal,
+      os_id:                  osId,
       base_imponible_gravada: igvPct > 0 ? subtotal : 0,
       monto_exonerado:        igvPct === 0 ? subtotal : 0,
       igv_gravado:            igvMonto,
@@ -205,9 +219,9 @@ window.guardarCompraServicio = async function () {
       compra_id:       compra.id,
       item_id:         null,
       descripcion,
-      unidad_medida:   'UND',
-      cantidad:        1,
-      precio_unitario: subtotal,
+      unidad_medida:   osId ? 'MTR' : 'UND',
+      cantidad:        osId ? osMetros : 1,
+      precio_unitario: osId ? parseFloat((subtotal / osMetros).toFixed(6)) : subtotal,
       subtotal,
       tipo_base:       igvPct > 0 ? 'gravada' : 'exonerada',
       igv_porcentaje:  igvPct,
@@ -230,6 +244,7 @@ window.guardarCompraServicio = async function () {
     if (detr?.valores?.detraccion_aplica && detr.perfilPatch && Object.keys(detr.perfilPatch).length) {
       try { await guardarDetraccionCompra({ compraId: compra.id, valores: detr.valores, perfilPatch: detr.perfilPatch, contactId }) } catch (e) { console.warn('perfil detracción', e) }
     }
+    if (osId) { try { await _osAlVincular(osId, compra.id) } catch (e) { console.warn('OS vincular', e); showToast('Compra registrada, pero no se pudo recostear la orden: ' + e.message, 'warning') } }
     window._csDetrReiniciar?.()
     showToast('Compra de servicio registrada exitosamente', 'success')
     // Modo embebido (Tesorería): avisa qué compra y CxP nacieron para vincularlas al gasto
@@ -524,4 +539,57 @@ export async function _aplicarAnticiposSeleccionados(compraDestino, cxpDestino, 
   const nuevoEstado = saldoRestante <= 0.01 ? 'pagado' : (nuevoAplicado > 0 ? 'parcial' : 'pendiente')
   await updateCuentaPagar(cxpDestino.id, { monto_anticipo_aplicado: nuevoAplicado, estado: nuevoEstado })
   showToast(`Anticipo aplicado: -${(compraDestino.currency || 'PEN')} ${totalAplicado.toFixed(2)}`, 'success')
+}
+
+
+// ============================================================================
+// ORDEN DE SERVICIO dentro del modal Servicio (2026-11-26): vincula la factura del taller a la OS
+// ============================================================================
+window._csOSCargar = async function () {
+  const sel = document.getElementById('csOS'); if (!sel) return
+  const prov = parseInt(document.getElementById('nqProveedor')?.value || 0) || null
+  const actual = sel.value
+  let q = _sbOS.from('ordenes_servicio').select('id, numero, estado, proveedor_id, cot_numero, diseno_id').eq('empresa_id', _empOS()).neq('estado', 'anulada').order('id', { ascending: false })
+  if (prov) q = q.eq('proveedor_id', prov)
+  const { data } = await q
+  sel.innerHTML = '<option value="">— No es de una orden de servicio —</option>' + (data || []).map(o => `<option value="${o.id}">${o.numero}${o.cot_numero ? ' · COT ' + o.cot_numero : ''} (${o.estado})</option>`).join('')
+  if (actual) sel.value = actual
+}
+window._csOSCambio = async function () {
+  const on = !!document.getElementById('csOS')?.value
+  const box = document.getElementById('csOSBox'); if (box) box.style.display = on ? '' : 'none'
+  const d = document.getElementById('csDescripcion')
+  if (on && d && !d.value.trim()) d.value = 'Servicio de estampado de tela'
+  const info = document.getElementById('csOSInfo')
+  if (on) {
+    try {
+      const e = await _osEnviado(parseInt(document.getElementById('csOS').value))
+      window._csOSEnviado = e
+      if (info && e) info.innerHTML = e.enviado > 0
+        ? `📦 <strong>Salió al taller:</strong> ${e.enviado.toLocaleString('en-US')} m en ${e.rollos} rollo(s) · guía(s) ${e.guias.join(', ') || '—'} · ya recibido ${e.recibido.toLocaleString('en-US')} m`
+        : '⚠️ Esta orden aún no tiene guía de traslado: no hay metros enviados que cruzar.'
+      const mt = document.getElementById('csOSMetros')
+      if (e?.enviado > 0 && mt && !mt.value) mt.value = e.enviado
+    } catch (err) { console.warn('resumen OS', err) }
+  } else { window._csOSEnviado = null; if (info) info.innerHTML = '' }
+  window._csOSCalc()
+}
+window._csOSCalc = function () {
+  if (!document.getElementById('csOS')?.value) return
+  const m = parseFloat(document.getElementById('csOSMetros')?.value || 0) || 0
+  const p = parseFloat(document.getElementById('csOSPrecio')?.value || 0) || 0
+  const sub = parseFloat((m * p).toFixed(2))
+  const st = document.getElementById('csSubtotal'); if (st) st.value = sub ? sub.toFixed(2) : ''
+  const so = document.getElementById('csOSSub'); if (so) so.value = sub ? sub.toFixed(2) : ''
+  window.calcularCompraServicio?.()
+}
+window.abrirCompraServicioParaOS = async function (osId) {
+  const { data: o } = await _sbOS.from('ordenes_servicio').select('id, proveedor_id').eq('id', osId).single()
+  if (!o) return
+  window.abrirModalNuevaCompra()
+  window.cambiarTipoCompra('servicio')
+  const prov = document.getElementById('nqProveedor')
+  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
+  await window._csOSCargar(); const sel = document.getElementById('csOS'); if (sel) sel.value = String(osId)
+  window._csOSCambio()
 }

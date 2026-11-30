@@ -557,9 +557,98 @@ window.abrirRegistrarCobro = function(cxcId = null) {
   if (sel) { sel.value = cxcId || ''; refrescarBuscador('cobroSelectCxC'); window.onSelectCxC() }
   const f = document.getElementById('cobroFecha'); if (f && !f.value) f.value = new Date().toISOString().split('T')[0]
   _adjPendientes.cobro = []; _pintarAdjPendientes('cobro')
+  const av = document.getElementById('cobro-op-aviso'); if (av) { av.style.display = 'none'; av.innerHTML = '' }
+  _tecladoRegistrarCobro()
   window.openModal('modal-registrar-cobro')
+  // Foco inicial: con factura elegida → al importe (ya lleno y seleccionado); si no → al buscador
+  setTimeout(() => cxcId ? _focoImporteCobro() : _inputBuscador('cobroSelectCxC')?.focus(), 120)
 }
 window.irARegistrarCobro = function(cxcId) { window.abrirRegistrarCobro(cxcId) }
+
+// ── TECLEO RÁPIDO en Registrar Cobro (2026-11-27) ─────────────────────────────
+// Enter = siguiente campo útil · Ctrl+Enter = registrar · Ctrl+V = pegar voucher.
+// Orden pensado para el uso real: importe → fecha → medio → banco → N° op → recibo.
+const _ORDEN_TECLADO_COBRO = ['cobroMontoRecibido', 'cobroMonto', 'cobroFecha', 'cobroMedioPago', 'cobroBanco', 'cobroReferencia', 'cobroNumeroRecibo']
+const _inputBuscador = id => document.getElementById(id)?.previousElementSibling?.querySelector?.('.bsq-input') || null
+function _focoImporteCobro() {
+  const el = document.getElementById('cobroMontoRecibido')
+  if (el && el.offsetParent) { el.focus(); el.select?.() }
+}
+function _tecladoRegistrarCobro() {
+  const modal = document.getElementById('modal-registrar-cobro')
+  if (!modal || modal.dataset.teclado) return
+  modal.dataset.teclado = '1'
+  // Al elegir la factura en el buscador, el cursor salta al importe
+  document.getElementById('cobroSelectCxC')?.addEventListener('change', () => setTimeout(_focoImporteCobro, 60))
+  modal.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return
+    const t = e.target
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); document.getElementById('modal-registrar-cobro-ok')?.click(); return }
+    if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.classList?.contains('bsq-input')) return
+    const i = _ORDEN_TECLADO_COBRO.indexOf(t.id)
+    if (i < 0) return
+    e.preventDefault()
+    if (t.id === 'cobroReferencia') window._cobroAvisoOp()
+    const sig = _ORDEN_TECLADO_COBRO.slice(i + 1).map(id => document.getElementById(id))
+      .find(el => el && !el.disabled && !el.readOnly && el.offsetParent)
+    if (sig) { sig.focus(); sig.select?.() }
+  })
+  // Pegar la captura del voucher (Ctrl+V) → queda como adjunto "voucher"
+  modal.addEventListener('paste', e => {
+    const files = [...(e.clipboardData?.files || [])].filter(f => /^image\/|pdf$/.test(f.type))
+    if (!files.length) return
+    e.preventDefault()
+    const libres = _ADJ_MAX_VEZ - _adjPendientes.cobro.length
+    if (libres <= 0) { showToast(`Máximo ${_ADJ_MAX_VEZ} archivos por vez`, 'warning'); return }
+    files.slice(0, libres).forEach((f, k) => {
+      const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')
+      const nombre = f.name && f.name !== 'image.png' ? f.name : `voucher_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}${k ? '_' + k : ''}.${ext}`
+      _adjPendientes.cobro.push({ file: new File([f], nombre, { type: f.type }), concepto: 'voucher' })
+    })
+    _pintarAdjPendientes('cobro')
+    showToast('📎 Voucher pegado como adjunto', 'success', 2500)
+  })
+}
+
+/**
+ * Aviso EN VIVO del N° de operación (al salir del campo), antes de grabar.
+ * Rojo: ya está en esta misma factura (mismo depósito dos veces).
+ * Ámbar: ya se usó en otra factura / cobro masivo de esa cuenta.
+ * Al grabar se mantiene la validación completa (_validarDuplicadoOperacion).
+ */
+window._cobroAvisoOp = async function () {
+  const $ = id => document.getElementById(id)
+  const av = $('cobro-op-aviso'); if (!av) return
+  const op = ($('cobroReferencia')?.value || '').trim()
+  const bancoId = parseInt($('cobroBanco')?.value || 0) || null
+  const cxcId = parseInt($('cobroSelectCxC')?.value || 0) || null
+  const ocultar = () => { av.style.display = 'none'; av.innerHTML = '' }
+  if (!op) return ocultar()
+  const norm = v => String(v || '').trim().replace(/^0+(?=\d)/, '').toLowerCase()
+  const n = norm(op).replace(/["*,()]/g, '')
+  try {
+    const [{ data: cobros }, { data: lotes }] = await Promise.all([
+      supabase.from('cobros').select('id, cxc_id, fecha, monto, moneda, banco_id, numero_operacion, referencia, lote_id')
+        .or(`numero_operacion.ilike."*${n}",referencia.ilike."*${n}"`),
+      supabase.from('cobros_lote').select('id, fecha, monto_recibido, moneda, banco_id, numero_operacion').ilike('numero_operacion', `*${n}`)
+    ])
+    if (($('cobroReferencia')?.value || '').trim() !== op) return   // el usuario ya cambió el valor
+    const mismaCuenta = x => !bancoId || !x.banco_id || Number(x.banco_id) === Number(bancoId)
+    const c = (cobros || []).filter(x => norm(x.numero_operacion || x.referencia) === norm(op) && mismaCuenta(x))
+    const l = (lotes || []).filter(x => norm(x.numero_operacion) === norm(op) && mismaCuenta(x))
+    if (!c.length && !l.length) return ocultar()
+    const enEsta = c.find(x => Number(x.cxc_id) === Number(cxcId))
+    const items = [
+      ...c.map(x => { const d = _cxcList.find(k => k.id === x.cxc_id); return `${d ? _esc(_descDocCP(d)) : 'cobro #' + x.id} · ${fechaDMY(x.fecha)} · ${_fm(x.monto, x.moneda || d?.moneda || 'PEN')}${x.lote_id ? ` (masivo L${x.lote_id})` : ''}` }),
+      ...l.filter(x => !c.some(y => y.lote_id === x.id)).map(x => `Cobro masivo L${x.id} · ${fechaDMY(x.fecha)} · ${_fm(x.monto_recibido, x.moneda)}`)
+    ]
+    av.style.display = 'block'
+    av.style.color = enEsta ? 'var(--color-danger)' : 'var(--color-warning)'
+    av.innerHTML = (enEsta ? '⛔ Esta operación ya está registrada en ESTA factura: ' : '⚠️ Operación ya usada en: ') + items.slice(0, 3).join(' · ')
+      + (items.length > 3 ? ` (+${items.length - 3})` : '')
+      + (enEsta ? '' : '<br><span style="color:var(--text-secondary);">Si es un solo voucher para varias facturas, usa 💰 Cobro masivo.</span>')
+  } catch (e) { console.warn('_cobroAvisoOp:', e.message); ocultar() }
+}
 
 // ============================================================================
 // RETENCIÓN EN EL COBRO
@@ -2317,7 +2406,7 @@ window.cargarLetras = async function () {
       const saldo = _saldoLetra(l)
       const puedeSel = _letraAbierta(l) && saldo > 0.005
       return `<tr>
-        <td style="text-align:center;">${puedeSel ? `<input type="checkbox" style="width:auto; margin:0;" ${_letSel.has(l.id) ? 'checked' : ''} title="Marcar para unificar" onchange="window._letToggleSel(${l.id}, this.checked, this)">` : ''}</td>
+        <td style="text-align:center;">${puedeSel ? `<input type="checkbox" class="let-chk" data-id="${l.id}" style="width:auto; margin:0;" ${_letSel.has(l.id) ? 'checked' : ''} title="Marcar para unificar" onchange="window._letToggleSel(${l.id}, this.checked, this)">` : ''}</td>
         <td>${badgeEmpresa(l.empresa_id)}</td>
         <td>${_esc(l.numero_letra)}${l.refinanciacion_id ? ' <span title="Nace de una refinanciación">🔗</span>' : ''}</td>
         <td>${l.tipo === 'emitida' ? 'Por Cobrar' : 'Por Pagar'}</td>
@@ -2336,7 +2425,7 @@ window.cargarLetras = async function () {
       })()
       // Texto buscable: todas las columnas visibles (sin HTML) + montos sin separador de miles
       const txt = (_fila.replace(/<[^>]+>/g, ' ') + ' ' + [l.monto, l.monto_pagado, _saldoLetra(l)].join(' ')).toLowerCase().replace(/\s+/g, ' ')
-      return _fila.replace('<tr>', `<tr data-bsq="${_esc(txt)}">`)
+      return _fila.replace('<tr>', `<tr data-bsq="${_esc(txt)}" data-id="${l.id}">`)
     }).join('')
     window.filtrarLetras()
     _letPintarBotonUnificar()
@@ -2364,6 +2453,38 @@ window.filtrarLetras = function () {
     if (!aviso) { aviso = document.createElement('tr'); aviso.className = 'let-sin-res'; tb.appendChild(aviso) }
     aviso.innerHTML = `<td colspan="15" style="text-align:center; color:var(--text-secondary);">Ninguna letra coincide con "${_esc(q)}"</td>`
   } else aviso?.remove()
+  _letPintarResumen()
+  _letPintarSelTodas()
+}
+
+/** Resumen a la derecha de los filtros: N letras visibles y saldo por moneda. */
+function _letPintarResumen() {
+  const box = document.getElementById('let-resumen'); if (!box) return
+  const filas = [...document.querySelectorAll('#tbody-letras tr[data-bsq]')].filter(tr => tr.style.display !== 'none')
+  const porMon = {}
+  for (const tr of filas) {
+    const l = _letrasCache.find(x => x.id === Number(tr.dataset.id)); if (!l) continue
+    const s = _saldoLetra(l); if (s > 0.005) _sumaMon(porMon, _monedaLetra(l), s)
+  }
+  box.innerHTML = `<b>${filas.length}</b> letra(s)${Object.keys(porMon).length ? `<br>Saldo: ${Object.entries(porMon).map(([m, v]) => _fm(v, m)).join(' · ')}` : ''}`
+}
+
+/** ☑ de la cabecera (simple): marca/desmarca TODO lo que se ve en la tabla (respeta el filtro). */
+window._letSelTodas = function (on) {
+  document.querySelectorAll('#tbody-letras .let-chk').forEach(c => {
+    if (c.closest('tr')?.style.display === 'none') return
+    c.checked = on
+    if (on) _letSel.add(Number(c.dataset.id)); else _letSel.delete(Number(c.dataset.id))
+  })
+  _letPintarBotonUnificar(); _letPintarSelTodas()
+}
+function _letPintarSelTodas() {
+  const h = document.getElementById('let-sel-todas'); if (!h) return
+  const chks = [...document.querySelectorAll('#tbody-letras .let-chk')].filter(c => c.closest('tr')?.style.display !== 'none')
+  const marcadas = chks.filter(c => c.checked).length
+  h.disabled = !chks.length
+  h.checked = chks.length > 0 && marcadas === chks.length
+  h.indeterminate = marcadas > 0 && marcadas < chks.length
 }
 
 function _accionesLetra(l) {
@@ -2799,6 +2920,10 @@ window.abrirModalLetraBanco = async function (id) {
     return
   }
   document.getElementById('letBancoLetraId').value = id
+  const li = document.getElementById('letBancoInfo')
+  if (li) li.innerHTML = lx ? `<div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:.4px; color:var(--text-secondary);">Letra en cartera</div>
+      <div style="font-weight:600; font-size:1.05rem; margin-top:2px;">Letra ${_esc(lx.numero_letra)} · ${_fm(lx.monto, _monedaLetra(lx))}</div>
+      <div style="font-size:0.85rem; color:var(--text-secondary); margin-top:2px;">${_esc(_nombreContacto(lx.contact_id))} · Vence ${fechaDMY(lx.fecha_vencimiento)}</div>` : ''
   const sel = document.getElementById('letBancoSelect')
   const bancos = await cacheado('bancos', getBancos)
   sel.innerHTML = '<option value="">-- Selecciona --</option>' +
@@ -3035,6 +3160,7 @@ async function _eliminarLetraSinCobro(letra, yaConfirmado) {
 // Analogía: es como anular un voucher y volver a emitirlo con el mismo número.
 
 const _r2 = n => parseFloat((parseFloat(n) || 0).toFixed(2))
+const _r6 = n => parseFloat((parseFloat(n) || 0).toFixed(6))   // % y bases intermedias (estándar: hasta 6 decimales)
 
 const _MEDIOS_CP = {
   cobro: [['transferencia', 'Transferencia'], ['deposito', 'Depósito'], ['efectivo', 'Efectivo'], ['cheque', 'Cheque'], ['detraccion', 'Detracción'], ['otro', 'Otro']],
@@ -3513,6 +3639,7 @@ window.abrirEditarCP = async function(tipo, id) {
     const reg = await _getRegCP(tipo, id)
     if (!reg) { showToast('Registro no encontrado', 'danger'); return }
     if (reg.lote_id) { showToast(`Cobro del lote masivo L${reg.lote_id}: para cambiarlo, deshaz el lote (Ver detalle) y regístralo de nuevo.`, 'warning', 7000); return }
+    if (esCobro && reg.medio_pago === 'retencion') { showToast('Es un cobro de retención creado por un CRE: se corrige anulando el CRE en "Retenciones IGV" y registrándolo de nuevo.', 'warning', 8000); return }
     const doc = esCobro
       ? (reg.cxc_id ? await getCuentaCobrarById(reg.cxc_id) : null)
       : (reg.cxp_id ? await getCuentaPagarById(reg.cxp_id) : null)
@@ -3529,26 +3656,83 @@ window.abrirEditarCP = async function(tipo, id) {
     $('ecpReferencia').value = reg.referencia || ''
     $('ecpNumeroRecibo').value = reg.numero_recibo || ''
     $('ecpObs').value        = reg.observaciones || ''
-    $('ecpCompRet').value    = reg.numero_comprobante_retencion || ''
     $('ecpMedio').innerHTML  = _MEDIOS_CP[tipo].map(([v, t]) => `<option value="${v}">${t}</option>`).join('')
     $('ecpMedio').value      = reg.medio_pago || 'transferencia'
     $('ecpBanco').innerHTML  = '<option value="">-- Sin banco --</option>' + _bancos.map(b =>
       `<option value="${b.id}">${_esc(b.nombre)} — ${_esc(b.numero_cuenta || '')} (${b.moneda || ''})</option>`).join('')
     $('ecpBanco').value      = reg.banco_id || ''
     document.querySelectorAll('.ecp-solo-cobro').forEach(el => { el.style.display = esCobro ? '' : 'none' })
+    $('ecp-sec-datos').textContent = esCobro ? 'Datos del cobro' : 'Datos del pago'
+    $('ecp-lbl-banco').textContent = esCobro ? 'Banco destino' : 'Banco origen'
+    const monDoc = doc?.moneda || reg.moneda || 'PEN'
+    $('ecpMonDoc').textContent = monDoc; $('ecpMonDoc').className = `mon mon-${monDoc.toLowerCase()}`
+    $('ecpMonRet').textContent = monDoc; $('ecpMonRet').className = `mon mon-${monDoc.toLowerCase()}`
+    // Divulgación progresiva: la retención solo si el cliente es agente o el cobro ya la tiene
+    const conRet = esCobro && (!!_contactsMap[reg.contact_id]?.sujeto_retencion || _r2(reg.monto_retencion) > 0)
+    $('ecp-ret-group').style.display = conRet ? '' : 'none'
+    $('ecp-cre').style.display = 'none'
+    if (conRet) _pintarCREdeCobro(reg)
     $('ecpArchivo').value = ''
     _adjPendientes.ecp = []; _pintarAdjPendientes('ecp')
     $('ecp-adjunto').innerHTML = _htmlAdjuntos(tipo, reg.id, await getAdjuntos(tipo, reg.id), true)
 
     const disponible = doc ? _r2((esCobro ? _saldoCxC(doc) : _saldoCxP(doc)) + _r2(reg.monto) + (esCobro ? _r2(reg.monto_retencion) : 0)) : null
-    $('ecp-info').textContent = doc
-      ? `${_descDocCP(doc)} — máximo aplicable (saldo + este ${esCobro ? 'cobro' : 'pago'}): ${doc.moneda || 'PEN'} ${formatNumber(disponible)}`
-      : 'Sin documento vinculado.'
+    _edicionCP.disponible = disponible
+    $('ecp-info').innerHTML = doc
+      ? _cardDocCP(doc, esCobro, _r2(esCobro ? _saldoCxC(doc) : _saldoCxP(doc)))
+        + `<div style="font-size:0.82rem; margin-top:4px;">Máximo aplicable (saldo + este ${esCobro ? 'cobro' : 'pago'}): <b>${_fm(disponible, doc.moneda || 'PEN')}</b></div>`
+      : '<span style="color:var(--text-secondary);">Sin documento vinculado.</span>'
+    window._ecpResumen()
     window.openModal('modal-editar-cp')
   } catch (e) {
     console.error('abrirEditarCP:', e)
     showToast('Error: ' + e.message, 'danger')
   }
+}
+
+/** CRE del cobro (solo lectura): el N° se registra con su PDF en "🧾 Registrar CRE", no a mano. */
+async function _pintarCREdeCobro(reg) {
+  const box = document.getElementById('ecp-cre'); if (!box) return
+  let cre = null
+  try { const { data } = await supabase.from('comprobantes_retencion').select('*').eq('cobro_id', reg.id).eq('estado', 'registrado').maybeSingle(); cre = data } catch (_) {}
+  const est = 'display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; border-radius:var(--radius-md); font-size:0.85rem;'
+  if (cre) box.innerHTML = `<div style="${est} background:rgba(16,185,129,.10); border:1px solid rgba(16,185,129,.4);">🧾 <b>CRE ${_esc(cre.serie)}-${cre.numero}</b> · ${fechaDMY(cre.fecha_emision)} · S/ ${formatNumber(cre.retencion_pen)}
+      <button type="button" class="btn btn-small btn-secondary" onclick="window.verPdfCRE(${cre.id})">📄 Ver PDF</button></div>`
+  else if (_r2(reg.monto_retencion) > 0) box.innerHTML = `<div style="${est} background:rgba(245,158,11,.08); border:1px solid var(--color-warning);">⚠ Retención sin comprobante (CRE)${reg.numero_comprobante_retencion ? ` · N° anotado: ${_esc(reg.numero_comprobante_retencion)}` : ''}
+      <button type="button" class="btn btn-small btn-primary" onclick="window.closeModal('modal-editar-cp'); window.abrirRegistrarCRE({ cobroId: ${reg.id} })">🧾 Registrar CRE</button></div>`
+  else box.innerHTML = ''
+  box.style.display = box.innerHTML ? '' : 'none'
+}
+
+/** Resumen en vivo del Editar: entra/sale del banco · se aplica al documento · saldo después. */
+window._ecpResumen = function () {
+  const e = _edicionCP, box = document.getElementById('ecp-resumen')
+  if (!e || !box) return
+  const $ = i => document.getElementById(i)
+  const esCobro = e.tipo === 'cobro'
+  const monDoc = e.doc?.moneda || e.reg.moneda || 'PEN'
+  const monto = _r2($('ecpMonto').value), ret = esCobro ? _r2($('ecpRetencion').value) : 0
+  const bancoId = parseInt($('ecpBanco').value || 0) || null
+  const monBanco = (bancoId && _monedaBanco(bancoId)) || monDoc
+  const banco = _r2(_convMoneda(monto, monDoc, monBanco, $('ecpTC').value))
+  const queda = e.disponible == null ? null : _r2(e.disponible - monto - ret)
+  const celda = (lbl, val, color = 'var(--text-primary)') => `<div><div style="font-size:11px; color:var(--text-secondary);">${lbl}</div><div style="font-size:16px; font-weight:600; color:${color};">${val}</div></div>`
+  box.innerHTML = celda(bancoId ? (esCobro ? 'Entra al banco' : 'Sale del banco') : 'Sin banco', bancoId ? _fm(banco, monBanco) : '—')
+    + celda(esCobro ? 'Se aplica a la factura' : 'Se aplica al documento', `${_fm(monto + ret, monDoc)}${ret ? ` <small style="font-size:11px;">(incl. ret. ${formatNumber(ret)})</small>` : ''}`)
+    + celda('Saldo después', queda == null ? '—' : _fm(queda, monDoc), queda == null ? undefined : (queda < -0.01 ? 'var(--color-danger)' : (queda <= 0.01 ? 'var(--color-success)' : 'var(--color-warning)')))
+}
+
+/** ⟳ Del día: T.C. de la fecha del cobro (venta) o del pago (compra). */
+window._ecpTCDia = async function (btn) {
+  const $ = i => document.getElementById(i)
+  const f = $('ecpFecha').value; if (!f) { showToast('Ingresa la fecha', 'warning'); return }
+  const lado = _edicionCP?.tipo === 'pago' ? 'compra' : 'venta'
+  const txt = btn?.textContent; if (btn) { btn.disabled = true; btn.textContent = '…' }
+  const v = await window.tcDelDia?.(f, lado)
+  if (btn) { btn.disabled = false; btn.textContent = txt }
+  if (v) { $('ecpTC').value = v; marcarTC($('ecpTC'), true, `T.C. ${lado} SUNAT del ${fechaDMY(f)}`) }
+  else { marcarTC($('ecpTC'), false, `No hay T.C. registrado para el ${fechaDMY(f)}`); showToast(`No hay T.C. registrado para el ${fechaDMY(f)}`, 'warning') }
+  window._ecpResumen()
 }
 
 window.guardarEdicionCP = async function() {
@@ -3573,7 +3757,6 @@ window.guardarEdicionCP = async function() {
     }
     if (esCobro) {
       nuevo.monto_retencion = _r2($('ecpRetencion').value)
-      nuevo.numero_comprobante_retencion = $('ecpCompRet').value.trim() || null
       nuevo.numero_recibo = $('ecpNumeroRecibo').value.trim() || null
       if (!_reciboValidoParaCliente(nuevo.numero_recibo, reg.contact_id, reg.id)) return
     }
@@ -4654,10 +4837,21 @@ window._rfinToggleIntRef = function () {
   document.getElementById('rfinIntRefBox').style.display = document.getElementById('rfinChkIntRef').checked ? '' : 'none'
   window._rfinGenerar()
 }
-window._rfinIntRefDesdePct = function () {
+// IGV del interés de refinanciación (2026-11-28). En oficina se cobra el interés + IGV 18 %:
+// ese interés es financiamiento de la venta → gravado con IGV y se sustenta con NOTA DE DÉBITO.
+const IGV_INT_REF = 0.18
+const _rfinIgvOn = () => !!document.getElementById('rfinIntRefIgv')?.checked
+window._rfinIntRefDesdePct = function (soloIgv = false) {
+  if (_rfinPorLetraActivo()) {
+    // Modo "una por letra": el % se aplica a CADA fila (base sin IGV); luego cada una se puede corregir
+    const p = _n(document.getElementById('rfinIntRefPct').value)
+    if (!soloIgv) for (const f of _rfin.filas) f.int = _r6(f.saldo * p / 100)   // sin redondear: el % manda (hasta 6 decimales)
+    return window._rfinRecalcPorLetra()
+  }
   const pct = _n(document.getElementById('rfinIntRefPct').value)
+  if (soloIgv && !pct) { window._rfinGenerar(); return }
   const base = _r2(_rfinTotalSaldos() - _rfinAmort())
-  document.getElementById('rfinIntRef').value = _r2(base * pct / 100).toFixed(2)
+  document.getElementById('rfinIntRef').value = _r2(base * pct / 100 * (_rfinIgvOn() ? 1 + IGV_INT_REF : 1)).toFixed(2)
   window._rfinGenerar()
 }
 window._rfinDesdePct = function () {
@@ -4689,8 +4883,11 @@ function _impRfin() {
 }
 
 /** Reparte el total a documentar en N letras (la última absorbe los centavos). */
-window._rfinGenerar = function () {
+window._rfinGenerar = function (forzar = false) {
   if (!_rfin) return
+  // En modo "una por letra" los cambios (amortización, IGV…) se re-reparten conservando el interés de cada fila;
+  // el botón ⚡ Generar (forzar) vuelve al reparto en N letras iguales.
+  if (!forzar && _rfinPorLetraActivo()) return window._rfinPorLetra(true)   // en modo "una por letra" el interés manda en cada fila
   const $ = i => document.getElementById(i)
   const total = _rfinADocumentar()
   const n = Math.min(60, Math.max(1, parseInt($('rfinCantidad').value || 1) || 1))
@@ -4706,6 +4903,91 @@ window._rfinGenerar = function () {
   }))
   _rfinPintarFilas()
 }
+/**
+ * ⇄ UNA POR CADA LETRA (2026-11-28) — práctica de oficina al unificar/renovar:
+ * cada letra de origen da UNA letra nueva = su saldo + su interés (+ IGV), con el
+ * N° de origen + "RF1" (376-11 → 376-11RF1 · 376-09-R → 376-09R1RF1 · …RF1 → …RF2).
+ * Vencimientos: 1er vencimiento + "cada (días)", en orden de ANTIGÜEDAD DE LA DEUDA
+ * (fecha de emisión de la letra origen; empate → vencimiento): las letras renovadas
+ * después (09-R, 10-R) quedan al final, como hizo oficina con Cotton Lu (FFFI-376).
+ * Interés por fila editable (base sin IGV). Por defecto: % del bloque 3 × saldo.
+ * Caso real Cotton Lu: 80 por letra entera y 40 por media + IGV = USD 472.00.
+ * Si hay amortización en el acto, se descuenta proporcional al saldo de cada letra.
+ */
+const _rfinPorLetraActivo = () => !!_rfin?.filas?.length && _rfin.filas.every(f => f.origenId)
+function _numeroRefin(num) {
+  const s = String(num || '').trim()
+  const m = s.match(/^(.*)RF(\d+)$/)
+  if (m) return `${m[1]}RF${parseInt(m[2]) + 1}`
+  return s.replace(/-R(\d*)$/, (_, d) => `R${d || '1'}`) + 'RF1'
+}
+window._rfinPorLetra = function (conservar = false) {
+  if (!_rfin) return
+  const intPrev = conservar ? Object.fromEntries((_rfin.filas || []).filter(f => f.origenId).map(f => [f.origenId, f])) : {}
+  const $ = i => document.getElementById(i)
+  const orig = [..._rfinOrigenes()].sort((a, b) => String(a.fecha_emision).localeCompare(String(b.fecha_emision)) || String(a.fecha_vencimiento).localeCompare(String(b.fecha_vencimiento)))
+  if (!orig.length) { showToast('Marca las letras a refinanciar', 'warning'); return }
+  const intervalo = Math.max(1, parseInt($('rfinIntervalo').value || 30) || 30)
+  const primer = $('rfinPrimerVenc').value || _addDias($('rfinFecha').value, intervalo)
+  const pct = _n($('rfinIntRefPct').value)
+  const saldos = _rfinTotalSaldos(), amort = _rfinAmort()
+  let amortResto = amort
+  _rfin.filas = orig.map((l, i) => {
+    const saldo = _saldoLetra(l)
+    const am = i === orig.length - 1 ? _r2(amortResto) : _r2(saldos > 0 ? amort * saldo / saldos : 0)
+    amortResto = _r2(amortResto - am)
+    const neto = _r2(saldo - am)
+    const p = intPrev[l.id]
+    return { origenId: l.id, saldo: neto, int: p ? _n(p.int) : (pct ? _r2(neto * pct / 100) : 0), numero: p?.numero || _numeroRefin(l.numero_letra), monto: neto, venc: p?.venc || _addDias(primer, i * intervalo) }
+  })
+  $('rfinCantidad').value = orig.length
+  if (!$('rfinChkIntRef').checked) { $('rfinChkIntRef').checked = true; $('rfinIntRefBox').style.display = '' }
+  window._rfinRecalcPorLetra()
+}
+/** Monto de cada fila = saldo + interés × (1 + IGV); el total del interés va al bloque 3. */
+window._rfinRecalcPorLetra = function (noPisarTotal = false) {
+  if (!_rfinPorLetraActivo()) return
+  const k = _rfinIgvOn() ? 1 + IGV_INT_REF : 1
+  for (const f of _rfin.filas) f.monto = _r2(f.saldo + _r2(_n(f.int) * k))
+  const total = _r2(_rfin.filas.reduce((s, f) => s + _r2(_n(f.int) * k), 0))
+  if (!noPisarTotal) document.getElementById('rfinIntRef').value = total.toFixed(2)
+  _rfinPintarFilas()
+}
+
+/**
+ * Interés escrito como MONTO TOTAL (2026-11-28): es la forma exacta (ej. 472.00).
+ * · Una por letra: el total (incl. IGV si está marcado) se reparte proporcional al saldo de
+ *   cada letra; la última absorbe los céntimos → la suma da EXACTO el total escrito.
+ * · Reparto normal: se regeneran las N letras.
+ * En ambos casos el % se recalcula solo con 6 decimales (solo informativo).
+ */
+window._rfinIntRefDesdeMonto = function () {
+  if (!_rfin) return
+  const total = _n(document.getElementById('rfinIntRef').value)
+  const k = _rfinIgvOn() ? 1 + IGV_INT_REF : 1
+  const baseSaldo = _rfinPorLetraActivo() ? _r2(_rfin.filas.reduce((s, f) => s + _n(f.saldo), 0)) : _r2(_rfinTotalSaldos() - _rfinAmort())
+  const pctEl = document.getElementById('rfinIntRefPct')
+  if (pctEl) pctEl.value = baseSaldo > 0 ? String(+(total / k / baseSaldo * 100).toFixed(6)) : 0
+  if (!_rfinPorLetraActivo()) { window._rfinGenerar(); return }
+  let resto = total
+  _rfin.filas.forEach((f, i) => {
+    const cargo = i === _rfin.filas.length - 1 ? _r2(resto) : _r2(baseSaldo > 0 ? total * _n(f.saldo) / baseSaldo : 0)
+    resto = _r2(resto - cargo)
+    f.int = _r6(cargo / k)          // base sin IGV con 6 decimales → saldo + base×(1+IGV) = saldo + cargo exacto
+  })
+  window._rfinRecalcPorLetra(true)
+}
+window._rfinSetInt = function (i, v) {
+  if (!_rfin?.filas[i]) return
+  _rfin.filas[i].int = _n(v)
+  const k = _rfinIgvOn() ? 1 + IGV_INT_REF : 1
+  _rfin.filas[i].monto = _r2(_rfin.filas[i].saldo + _r2(_n(v) * k))
+  const total = _r2(_rfin.filas.reduce((s, f) => s + _r2(_n(f.int) * k), 0))
+  document.getElementById('rfinIntRef').value = total.toFixed(2)
+  const m = document.getElementById(`rfinMonto${i}`); if (m) m.value = _rfin.filas[i].monto.toFixed(2)
+  window._rfinRecalc()
+}
+
 window._rfinAgregarFila = function () {
   if (!_rfin) return
   const usado = _rfin.filas.reduce((s, f) => s + _n(f.monto), 0)
@@ -4727,10 +5009,14 @@ function _rfinPintarFilas() {
   if (!tb) return
   const fecha = document.getElementById('rfinFecha').value
   const inp = 'style="width:100%; padding:6px 8px;"'
+  const porLetra = _rfinPorLetraActivo()
+  document.querySelectorAll('.rfin-col-porletra').forEach(th => { th.style.display = porLetra ? '' : 'none' })
   tb.innerHTML = _rfin.filas.map((f, i) => `<tr style="border-top:1px solid var(--border-color);">
       <td style="text-align:center; padding:6px 10px; color:var(--text-secondary);">${i + 1}</td>
       <td style="padding:6px 10px;"><input type="text" ${inp} value="${_esc(f.numero)}" oninput="window._rfinSet(${i}, 'numero', this.value)"></td>
-      <td style="padding:6px 10px;"><input type="number" step="0.01" min="0.01" style="width:100%; padding:6px 8px; text-align:right;" value="${_n(f.monto).toFixed(2)}" oninput="window._rfinSet(${i}, 'monto', this.value)"></td>
+      ${porLetra ? `<td style="text-align:right; padding:6px 10px; white-space:nowrap;" title="Saldo de la letra de origen${_n(f.saldo) ? '' : ''}">${formatNumber(f.saldo)}</td>
+      <td style="padding:6px 10px;"><input type="number" step="0.01" min="0" style="width:100%; padding:6px 8px; text-align:right;" value="${_n(f.int).toFixed(2)}" oninput="window._rfinSetInt(${i}, this.value)"></td>` : ''}
+      <td style="padding:6px 10px;"><input type="number" id="rfinMonto${i}" step="0.01" min="0.01" style="width:100%; padding:6px 8px; text-align:right;" value="${_n(f.monto).toFixed(2)}" oninput="window._rfinSet(${i}, 'monto', this.value)"></td>
       <td style="padding:6px 10px;"><input type="date" ${inp} value="${f.venc || ''}" onchange="window._rfinSet(${i}, 'venc', this.value)"></td>
       <td id="rfinPlazo${i}" style="text-align:right; padding:6px 10px; color:var(--text-secondary); font-size:0.85rem;">${_diasEntre(fecha, f.venc) ?? '—'} d</td>
       <td style="text-align:center; padding:6px;"><button type="button" class="btn btn-small btn-danger" title="Quitar" onclick="window._rfinQuitarFila(${i})">✕</button></td>
@@ -4756,6 +5042,13 @@ window._rfinRecalc = function () {
     ? `⚠ Distinto del promedio ponderado (${tcN.dataset.sugerido}): generará diferencia de cambio.` : 'Promedio ponderado de las letras originales: sin diferencia de cambio.')
   const caja = (t, v, st = '') => `<div><div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:.4px; color:var(--text-secondary);">${t}</div><div style="font-weight:700; font-size:1.02rem;${st}">${mon} ${formatNumber(v)}</div></div>`
   const colorDif = Math.abs(dif) < 0.01 ? 'var(--color-success)' : 'var(--color-danger)'
+  // Interés: base + IGV y recordatorio de la Nota de Débito
+  const det = $('rfinIntRefDet')
+  if (det) {
+    const igv = _rfinIgvOn() && intRef > 0 ? _r2(intRef - intRef / (1 + IGV_INT_REF)) : 0
+    det.innerHTML = intRef > 0 ? `Interés ${mon} ${formatNumber(intRef)} = base ${formatNumber(_r2(intRef - igv))}${igv ? ` + IGV ${formatNumber(igv)}` : ''}.`
+      + (igv ? ' <b style="color:var(--color-warning);">⚠ Emite la Nota de Débito (FNDI) por este interés.</b>' : '') : ''
+  }
   $('rfinResumen').innerHTML =
     caja('Saldos de origen', saldos) +
     caja('− Amortización', imp.base) +
@@ -4975,17 +5268,9 @@ async function _refinQueCerro(letraId) {
 // ── Selección múltiple en la tabla de letras (para Unificar) ──
 const _letSel = new Set()
 window._letToggleSel = function (id, on, chk) {
-  const l = _letrasCache.find(x => x.id === id)
-  if (on && l) {
-    const otra = _letrasCache.find(x => _letSel.has(x.id))
-    if (otra && (otra.tipo !== l.tipo || Number(otra.contact_id) !== Number(l.contact_id) || (otra.moneda || 'PEN') !== (l.moneda || 'PEN'))) {
-      showToast('Solo se unifican letras del mismo cliente/proveedor, tipo y moneda', 'warning')
-      if (chk) chk.checked = false
-      return
-    }
-    _letSel.add(id)
-  } else _letSel.delete(id)
+  if (on) _letSel.add(id); else _letSel.delete(id)
   _letPintarBotonUnificar()
+  _letPintarSelTodas()
 }
 function _letPintarBotonUnificar() {
   const b = document.getElementById('btnUnificarLetras')
@@ -4996,6 +5281,10 @@ function _letPintarBotonUnificar() {
 }
 window.unificarSeleccionadas = function () {
   if (_letSel.size < 2) { showToast('Marca al menos 2 letras', 'warning'); return }
+  // Solo se unifican letras del mismo tipo, cliente/proveedor y moneda
+  const sel = _letrasCache.filter(x => _letSel.has(x.id))
+  const grupos = new Set(sel.map(l => `${l.tipo}|${l.contact_id}|${_monedaLetra(l)}`))
+  if (grupos.size > 1) { showToast('Las letras marcadas son de distintos clientes, tipos o monedas: filtra por un cliente y vuelve a marcar.', 'warning', 8000); return }
   window.abrirRefinanciar([..._letSel], 'unificacion')
 }
 

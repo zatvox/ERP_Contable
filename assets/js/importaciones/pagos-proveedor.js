@@ -45,12 +45,12 @@ export const TIPOS_PAGO = {
 }
 const DOC_TIPOS = {
   oc_anticipo: 'Anticipo (PI)', ci_saldo: 'Saldo (CI)', dam_tributos: 'Tributos DAM', dam_percepcion: 'Percepción',
-  ajuste_valor: 'Ajuste de valor', agente: 'Agente', flete: 'Flete internacional', seguro: 'Seguro', otro: 'Otro'
+  ajuste_valor: 'Ajuste de valor', ajuste_percepcion: 'Percepción del ajuste', agente: 'Agente', flete: 'Flete internacional', seguro: 'Seguro', otro: 'Otro'
 }
-const TIPO_POR_DOC = { oc_anticipo: 'anticipo', ci_saldo: 'saldo', dam_tributos: 'tributos', dam_percepcion: 'percepcion', ajuste_valor: 'ajuste_valor', agente: 'agente', flete: 'otro', seguro: 'otro', otro: 'otro' }
+const TIPO_POR_DOC = { oc_anticipo: 'anticipo', ci_saldo: 'saldo', dam_tributos: 'tributos', dam_percepcion: 'percepcion', ajuste_valor: 'ajuste_valor', ajuste_percepcion: 'percepcion', agente: 'agente', flete: 'otro', seguro: 'otro', otro: 'otro' }
 const MEDIOS = { transferencia_exterior: 'Transferencia al exterior (SWIFT)', transferencia: 'Transferencia nacional / interbancaria', deposito: 'Depósito', cheque: 'Cheque', vep: 'Pago virtual SUNAT (VEP)', efectivo: 'Efectivo', otro: 'Otro' }
 /** A quién se le paga según el documento: define medio habitual, campos y validaciones. */
-const GRUPO_DOC = { oc_anticipo: 'proveedor', ci_saldo: 'proveedor', dam_tributos: 'sunat', dam_percepcion: 'sunat', ajuste_valor: 'sunat', agente: 'agente', flete: 'proveedor', seguro: 'proveedor', otro: 'otro' }
+const GRUPO_DOC = { oc_anticipo: 'proveedor', ci_saldo: 'proveedor', dam_tributos: 'sunat', dam_percepcion: 'sunat', ajuste_valor: 'sunat', ajuste_percepcion: 'sunat', agente: 'agente', flete: 'proveedor', seguro: 'proveedor', otro: 'otro' }
 const GRUPOS = {
   proveedor: { nombre: 'Proveedor del exterior', medio: 'transferencia_exterior', exigeOp: true,
     nota: 'Pago al proveedor del exterior: se hace por transferencia al exterior (SWIFT). Guarda el voucher y el mensaje SWIFT.' },
@@ -128,6 +128,11 @@ function _pagadoDe(doc_tipo, doc_id) {
 }
 const INC_CON_FLETE = ['CIF', 'CFR', 'CIP', 'CPT', 'DAP', 'DDP']
 const MARCA_CIERRA = '[cierra'
+/** Ajuste/percepción cerrado con un pago distinto a la orden (marca «[cierra…» en su aplicación). */
+function _docCerrado(docTipo, docId) {
+  const vivos = new Set((_ctx.pagos || []).filter(valido).map(p => p.id))
+  return (_ctx.apps || []).some(a => a.doc_tipo === docTipo && (a.doc_id ?? null) == (docId ?? null) && vivos.has(a.pago_id) && String(a.concepto || '').includes(MARCA_CIERRA))
+}
 function _anticipoCerrado(docId, ctx = _ctx) {
   const vivos = new Set((ctx.pagos || []).filter(valido).map(p => p.id))
   return (ctx.apps || []).some(a => a.doc_tipo === 'oc_anticipo' && (a.doc_id ?? null) == (docId ?? null) && vivos.has(a.pago_id) && String(a.concepto || '').includes(MARCA_CIERRA))
@@ -171,6 +176,7 @@ export function obligacionesCarpeta(ctx = _ctx) {
     for (const a of (ctx.ajustes || []).filter(a => a.dam_id == null || a.dam_id === dm.id)) {
       const t = num(a.ad_valorem_usd) + num(a.ipm_usd) + num(a.igv_usd) + num(a.intereses_usd)
       if (t > 0) out.push({ doc_tipo: 'ajuste_valor', doc_id: a.id, titulo: `Ajuste de valor ${a.numero || ''}`, moneda: 'USD', total: t })
+      if (num(a.percepcion_pen) > 0) out.push({ doc_tipo: 'ajuste_percepcion', doc_id: a.id, titulo: `Percepción ajuste ${a.liquidacion_percepcion || a.numero || ''}`, moneda: 'PEN', total: num(a.percepcion_pen) })
     }
   }
   // Flete y seguro: con FOB/EXW/FCA/FAS los factura el proveedor externo aparte (se pagan por su cuenta);
@@ -185,7 +191,8 @@ export function obligacionesCarpeta(ctx = _ctx) {
   return out.map(o => {
     const pagado = _pagadoDe(o.doc_tipo, o.doc_id)
     // Anticipo cerrado con ajuste: se pagó menos que la PI y la diferencia pasa al saldo del CI
-    const cerrado = o.doc_tipo === 'oc_anticipo' && pagado > 0 && _anticipoCerrado(o.doc_id, ctx)
+    const cerrado = (o.doc_tipo === 'oc_anticipo' && pagado > 0 && _anticipoCerrado(o.doc_id, ctx))
+      || (['ajuste_valor', 'ajuste_percepcion'].includes(o.doc_tipo) && pagado > 0 && _docCerrado(o.doc_tipo, o.doc_id))
     const pendiente = cerrado ? 0 : Math.max(0, o.total - pagado)
     const estado = (pendiente <= 0.005 && o.total > 0) ? 'pagado' : pagado > 0 ? 'parcial' : 'pendiente'
     return { ...o, key: keyDe(o), pagado, pendiente, estado, cerradoConAjuste: cerrado }
@@ -207,18 +214,34 @@ function _asegurarModal() {
       </div>
       <div style="padding:16px 20px 0;">
         <div id="ppAvisoSQL"></div>
-        <div id="ppResumen"></div>
-
-        <strong class="mod-sec">Pagos registrados</strong>
-        <div id="ppLista" class="table-container"></div>
-        <div id="ppAgente"></div>
-
+        <div class="pp-tabs" id="ppTabs" role="tablist">
+          <button type="button" data-t="docs" class="on" onclick="window.ppTab('docs')">📋 Por pagar <span class="pp-tn" id="ppTn-docs"></span></button>
+          <button type="button" data-t="pagos" onclick="window.ppTab('pagos')">💳 Pagos registrados <span class="pp-tn" id="ppTn-pagos"></span></button>
+          <button type="button" data-t="agente" onclick="window.ppTab('agente')" id="ppTabAgente" style="display:none;">🧑‍💼 Agente <span class="pp-tn" id="ppTn-agente"></span></button>
+          <button type="button" data-t="form" onclick="window.ppTab('form')" id="ppTabForm">＋ Nuevo pago</button>
+        </div>
+        <div class="pp-pane on" data-pane="docs"><div id="ppResumen"></div></div>
+        <div class="pp-pane" data-pane="pagos"><div id="ppLista" class="table-container"></div></div>
+        <div class="pp-pane" data-pane="agente"><div id="ppAgente"></div></div>
+        <div class="pp-pane" data-pane="form">
         <div id="ppFormWrap" style="display:none;">
           <hr style="border:none; border-top:1px solid var(--border-color); margin:16px 0;">
           <strong class="mod-sec" id="ppFormTitulo">Nuevo pago</strong>
 
           <div class="form-group"><label>¿Qué se paga? <small style="font-weight:400; color:var(--text-secondary);">(marca uno o varios documentos: un mismo voucher o cheque puede pagar varios)</small></label>
             <div id="ppDocs" class="pp-oblig"></div>
+            <div id="ppVarAj" style="display:none; margin:10px 0; padding:10px 12px; border:1px solid var(--color-info,#0369a1); border-radius:8px;" data-key="">
+              <strong style="font-size:.85rem;">Lo pagado fue mayor a la orden: ¿cuánto fue de cada concepto?</strong>
+              <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-top:8px;">
+                <div class="form-group"><label>Ad valorem US$</label><input type="number" step="0.01" id="ppVAdv" oninput="window.ppVarAjInput()"></div>
+                <div class="form-group"><label>IPM US$</label><input type="number" step="0.01" id="ppVIpm" oninput="window.ppVarAjInput()"></div>
+                <div class="form-group"><label>IGV US$</label><input type="number" step="0.01" id="ppVIgv" oninput="window.ppVarAjInput()"></div>
+                <div class="form-group"><label>Intereses US$</label><input type="number" step="0.01" id="ppVInt" oninput="window.ppVarAjInput()"></div>
+                <div class="form-group"><label>Percepción S/</label><input type="number" step="0.01" id="ppVPer" oninput="window.ppVarAjInput()"></div>
+              </div>
+              <div id="ppVarAjRes" style="font-size:.82rem; margin-top:6px;"></div>
+              <small style="color:var(--text-secondary);">Al guardar, estos montos reemplazan los del ajuste (la orden original queda como referencia).</small>
+            </div>
             <div id="ppDestino" style="font-size:.84rem; margin-top:8px; padding:8px 12px; border-left:3px solid var(--color-primary,#6366f1); background:var(--bg-secondary); border-radius:6px; display:none;"></div></div>
 
           <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
@@ -275,6 +298,7 @@ function _asegurarModal() {
             Las comisiones pasan al costeo como <strong>gasto financiero</strong> (no inflan el inventario).
           </div>
         </div>
+        </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-primary" id="ppBtnNuevo" onclick="window.ppNuevo()">+ Registrar pago</button>
@@ -293,6 +317,13 @@ function _asegurarModal() {
     .pp-ob.off{opacity:.55}
     .pp-ob .num{text-align:right}
     .pp-fila-falta{background:color-mix(in srgb,#f59e0b 10%,transparent)}
+    .pp-tabs{display:flex; gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--border-color); margin:4px 0 12px}
+    .pp-tabs button{background:none; border:0; border-bottom:2px solid transparent; padding:8px 14px; font-size:.88rem; font-weight:600; color:var(--text-secondary); cursor:pointer}
+    .pp-tabs button:hover{color:var(--text-primary)}
+    .pp-tabs button.on{color:var(--color-primary,#6366f1); border-bottom-color:var(--color-primary,#6366f1)}
+    .pp-tn{display:inline-block; min-width:18px; padding:0 6px; margin-left:4px; border-radius:999px; background:var(--bg-secondary); font-size:.72rem; font-weight:600; text-align:center}
+    .pp-tn:empty{display:none}
+    .pp-pane{display:none} .pp-pane.on{display:block}
   </style>`)
 }
 
@@ -383,7 +414,22 @@ function _pintarAgente() {
     ${bloqueV('Vouchers · abonos de la proforma', [...g.vouch.proforma, ...g.legacy])}${bloqueV('Vouchers · abonos de la liquidación', g.vouch.liquidacion)}
     <div style="margin-top:8px;"><button class="btn btn-secondary btn-small" onclick="window.abrirLiquidacionAgente()">Abrir liquidación del agente</button></div>`
 }
-async function _repintar() { _pintarAvisoSQL(); _pintarResumen(); _pintarLista(); _pintarAgente() }
+/** Pestañas del modal: docs (por pagar) · pagos · agente · form (nuevo/editar pago). */
+window.ppTab = function (t, desdePreparar = false) {
+  if (t === 'form' && !desdePreparar && $('ppFormWrap')?.style.display === 'none') { window.ppNuevo(); return }
+  document.querySelectorAll('#ppTabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t))
+  document.querySelectorAll('#modal-pagos-proveedor .pp-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t))
+}
+function _contarTabs() {
+  const set = (id, n) => { const e = $(id); if (e) e.textContent = n > 0 ? String(n) : '' }
+  set('ppTn-docs', obligacionesCarpeta().filter(o => o.estado !== 'pagado').length)
+  set('ppTn-pagos', (_ctx.pagos || []).length)
+  const nAg = (_ctx.agente?.abonos || []).length
+  set('ppTn-agente', nAg)
+  if ($('ppTabAgente')) $('ppTabAgente').style.display = _ctx.agente?.liq ? '' : 'none'
+  if ($('ppTabForm')) $('ppTabForm').textContent = _editId ? `✏️ Editar pago #${_editId}` : '＋ Nuevo pago'
+}
+async function _repintar() { _pintarAvisoSQL(); _pintarResumen(); _pintarLista(); _pintarAgente(); _contarTabs() }
 
 // ─── Apertura ────────────────────────────────────────────────────────────────
 window.abrirPagosProveedor = async function () {
@@ -396,6 +442,7 @@ window.abrirPagosProveedor = async function () {
   delete $('modal-pagos-proveedor').dataset.modo
   window.ppCancelar()
   await _repintar()
+  window.ppTab(_ctx.pagos.length ? 'pagos' : 'docs')
   window.openModal('modal-pagos-proveedor')
 }
 
@@ -455,6 +502,7 @@ function _preparar(sel, pago) {
   for (const a of propias) if (!_lineas.some(l => l.key === `${a.doc_tipo}:${a.doc_id ?? ''}`)) {
     _lineas.push({ key: `${a.doc_tipo}:${a.doc_id ?? ''}`, doc_tipo: a.doc_tipo, doc_id: a.doc_id, titulo: a.concepto || DOC_TIPOS[a.doc_tipo], moneda: a.moneda_doc, total: num(a.monto_doc), pagado: 0, pendiente: num(a.monto_doc), marcado: true, aPagar: num(a.monto_doc) })
   }
+  if ($('ppVarAj')) $('ppVarAj').dataset.key = ''
   _pintarObligaciones()
 
   $('ppCuenta').innerHTML = '<option value="">— Elige la cuenta de donde sale —</option>' + _ctx.bancos.map(b =>
@@ -481,6 +529,7 @@ function _preparar(sel, pago) {
   $('ppEnBancos').checked = pago ? !!pago.movimiento_banco_id || !pago.es_historico : true
   _cablearDrop(); _pintarDocs(); window.ppAplicarMedio(true)
   window.ppCambioCuenta(true)
+  _contarTabs(); window.ppTab('form', true)
   if (!pago) window.ppTCDelDia()
 }
 
@@ -535,6 +584,40 @@ window.ppAutoMonto = function () {
   window.ppRecalcular()
 }
 
+// ── Variación del ajuste de valor: lo pagado puede diferir de la orden ──────────
+const TIPOS_AJ = ['ajuste_valor', 'ajuste_percepcion']
+const TOL_AJ = 0.01   // hasta 1% = redondeo / T.C. del banco; más es variación real
+/** Compara lo realmente pagado a los ajustes marcados contra lo que decía la orden. */
+function _varAj(marcadas, monto, mp, tc) {
+  const aj = marcadas.filter(l => TIPOS_AJ.includes(l.doc_tipo))
+  if (!aj.length || !(monto > 0)) return null
+  const otras = marcadas.filter(l => !TIPOS_AJ.includes(l.doc_tipo)).reduce((t, l) => t + conv(num(l.aPagar), l.moneda, mp, tc), 0)
+  const esperadoAj = aj.reduce((t, l) => t + conv(num(l.aPagar), l.moneda, mp, tc), 0)
+  const realAj = monto - otras, dif = realAj - esperadoAj
+  const rel = esperadoAj > 0 ? Math.abs(dif) / esperadoAj : 1
+  const tipo = Math.abs(dif) <= 0.005 ? 'exacto' : rel <= TOL_AJ ? 'redondeo' : dif < 0 ? 'menor' : 'mayor'
+  return { aj, esperadoAj, realAj, dif, rel, tipo }
+}
+const _vals = () => ({ adv: num(v('ppVAdv')), ipm: num(v('ppVIpm')), igv: num(v('ppVIgv')), int: num(v('ppVInt')), per: num(v('ppVPer')) })
+function _pintarVarAj(info, mp, tc) {
+  const box = $('ppVarAj'); if (!box) return
+  if (!info || info.tipo !== 'mayor') { box.style.display = 'none'; box.dataset.key = ''; return }
+  box.style.display = ''
+  const aid = info.aj[0].doc_id
+  const key = info.aj.map(l => l.key).join('|')
+  if (box.dataset.key !== key) {
+    const a = (_ctx.ajustes || []).find(x => x.id === aid) || {}
+    $('ppVAdv').value = num(a.ad_valorem_usd).toFixed(2); $('ppVIpm').value = num(a.ipm_usd).toFixed(2); $('ppVIgv').value = num(a.igv_usd).toFixed(2)
+    $('ppVInt').value = num(a.intereses_usd).toFixed(2); $('ppVPer').value = num(a.percepcion_pen).toFixed(2)
+    box.dataset.key = key
+  }
+  const g = _vals(), totMp = conv(g.adv + g.ipm + g.igv + g.int, 'USD', mp, tc) + conv(g.per, 'PEN', mp, tc)
+  const ok = info.realAj > 0 && Math.abs(totMp - info.realAj) / info.realAj <= TOL_AJ
+  const r = $('ppVarAjRes')
+  if (r) r.innerHTML = `Desglose: <b>US$ ${n2(g.adv + g.ipm + g.igv + g.int)}</b> + <b>S/ ${n2(g.per)}</b> = ${SIM[mp] || mp} ${n2(totMp)} · pagado a ajustes ${SIM[mp] || mp} ${n2(info.realAj)} ${ok ? '<span style="color:#10b981;">✓ cuadra</span>' : `<span style="color:var(--color-warning,#b45309);">falta cuadrar ${SIM[mp] || mp} ${n2(info.realAj - totMp)}</span>`}`
+}
+window.ppVarAjInput = () => window.ppRecalcular()
+
 window.ppRecalcular = function () {
   const mp = _monedaPago(), tc = num(v('ppTC'))
   const monto = num(v('ppMonto'))
@@ -545,9 +628,14 @@ window.ppRecalcular = function () {
   const esperado = marcadas.reduce((s, l) => s + conv(num(l.aPagar), l.moneda, mp, tc), 0)
   const dif = monto - esperado
   const eq = $('ppEquiv'); if (!eq) return
+  const vAj = _varAj(marcadas, monto, mp, tc)
+  _pintarVarAj(vAj, mp, tc)
   eq.innerHTML = monto > 0 ? `Equivale a <strong>US$ ${n2(usd)}</strong> · <strong>S/ ${n2(pen)}</strong> (T.C. ${tc ? tc.toFixed(3) : '—'})`
     + (() => {
       if (!marcadas.length || Math.abs(dif) <= 0.005) return ''
+      if (vAj) return vAj.tipo === 'redondeo' ? ` · <span style="color:var(--text-secondary);">diferencia de ${SIM[mp] || mp} ${n2(vAj.dif)} (T.C. del banco/SUNAT): el ajuste se cierra como pagado</span>`
+        : vAj.tipo === 'menor' ? ` · <span style="color:var(--color-warning,#b45309);">pagas ${SIM[mp] || mp} ${n2(-vAj.dif)} <b>menos</b> que la orden: se cierra como pagado y queda un aviso naranja en la carpeta</span>`
+        : ` · <span style="color:var(--color-info,#0369a1);">pagas ${SIM[mp] || mp} ${n2(vAj.dif)} <b>más</b> que la orden: indica abajo cuánto fue de cada concepto</span>`
       const aj = _ajusteAnticipo(marcadas, monto, mp, tc)
       if (aj) return ` · <span style="color:var(--color-info,#0369a1);">Anticipo: pagas ${aj.linea.moneda} ${n2(aj.linea.aPagar - aj.defDoc)} de ${n2(aj.linea.aPagar)}. La diferencia (${aj.linea.moneda} ${n2(aj.defDoc)}) se cobrará en el <strong>saldo del CI</strong> y el anticipo se cierra como pagado.</span>`
       return ` · <span style="color:var(--color-warning,#b45309);">diferencia con lo aplicado: ${SIM[mp] || mp} ${dif > 0 ? '+' : ''}${n2(dif)} (redondeo o diferencia del banco)</span>`
@@ -576,7 +664,6 @@ window.ppNuevo = function (sel) {
 window.ppEditar = function (id) {
   const p = _ctx.pagos.find(x => x.id === id); if (!p) return
   _preparar(null, p)
-  $('ppFormWrap').scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 window.ppCancelarBtn = function () { if ($('modal-pagos-proveedor')?.dataset.modo === 'rapido') window.cerrarPagosProveedor(); else window.ppCancelar() }
 window.ppCancelar = function () {
@@ -585,6 +672,7 @@ window.ppCancelar = function () {
   if ($('ppBtnNuevo')) $('ppBtnNuevo').style.display = ''
   if ($('ppBtnGuardar')) $('ppBtnGuardar').style.display = 'none'
   if ($('ppBtnCancelar')) $('ppBtnCancelar').style.display = 'none'
+  _contarTabs(); window.ppTab(($('ppTabs')?.querySelector('[data-t=form].on')) ? 'pagos' : (document.querySelector('#ppTabs .on')?.dataset.t || 'docs'))
 }
 
 // ─── Documentos del pago ─────────────────────────────────────────────────────
@@ -717,9 +805,10 @@ async function _sincronizarDocs() {
     }
     for (const a of _ctx.ajustes) {
       const o = obs.find(x => x.doc_tipo === 'ajuste_valor' && x.doc_id === a.id); if (!o) continue
+      const op = obs.find(x => x.doc_tipo === 'ajuste_percepcion' && x.doc_id === a.id)
       const lp = ultimo('ajuste_valor', a.id)
-      if (o.estado === 'pagado' && lp) { if (a.estado !== 'pagada' || a.fecha_pago !== lp.fecha) await update('dam_autoliquidaciones', a.id, { estado: 'pagada', fecha_pago: lp.fecha, tipo_cambio: num(lp.tipo_cambio) || a.tipo_cambio }) }
-      else if (o.estado !== 'pagado' && a.estado === 'pagada') await update('dam_autoliquidaciones', a.id, { estado: 'pendiente' })
+      if (o.estado === 'pagado' && (!op || op.estado === 'pagado') && lp) { if (a.estado !== 'pagada' || a.fecha_pago !== lp.fecha) await update('dam_autoliquidaciones', a.id, { estado: 'pagada', fecha_pago: lp.fecha, tipo_cambio: num(lp.tipo_cambio) || a.tipo_cambio }) }
+      else if ((o.estado !== 'pagado' || (op && op.estado !== 'pagado')) && a.estado === 'pagada') await update('dam_autoliquidaciones', a.id, { estado: 'pendiente' })
     }
   }
 }
@@ -780,10 +869,18 @@ window.ppGuardar = async function () {
     if (grupo === 'proveedor' && !ext && !confirm('Un pago al proveedor del exterior normalmente es «Transferencia al exterior (SWIFT)». ¿Registrarlo con otro medio?')) return
     if (grupo === 'sunat' && ext) throw new Error('Los pagos a SUNAT no se hacen por transferencia al exterior: elige VEP, depósito o transferencia nacional')
     if (v('ppFecha') > new Date().toISOString().slice(0, 10) && v('ppEstado') === 'ejecutado') throw new Error('La fecha es futura: márcalo «En proceso» o corrige la fecha')
-    const ajAnt = _ajusteAnticipo(marcadas, monto, mp, tc)
+    const vAj = _varAj(marcadas, monto, mp, tc)
+    let desg = null
+    if (vAj?.tipo === 'mayor') {
+      desg = _vals()
+      const totMp = conv(desg.adv + desg.ipm + desg.igv + desg.int, 'USD', mp, tc) + conv(desg.per, 'PEN', mp, tc)
+      if (!(vAj.realAj > 0) || Math.abs(totMp - vAj.realAj) / vAj.realAj > TOL_AJ) throw new Error(`El desglose (${SIM[mp] || mp} ${n2(totMp)}) no cuadra con lo pagado a los ajustes (${SIM[mp] || mp} ${n2(vAj.realAj)}). Corrige los montos de cada concepto.`)
+    }
+    if (vAj?.tipo === 'menor' && !confirm(`Pagas ${SIM[mp] || mp} ${n2(-vAj.dif)} MENOS que lo que decía la orden del ajuste.\n\nSe cerrará como pagado y quedará un aviso naranja en las alertas de la carpeta.\n\n¿Continuar?`)) return
+    const ajAnt = vAj ? null : _ajusteAnticipo(marcadas, monto, mp, tc)
     { const esperado = marcadas.reduce((t, l) => t + conv(num(l.aPagar), l.moneda, mp, tc), 0)
       if (ajAnt) { if (!confirm(`Anticipo de la PI: pagas ${ajAnt.linea.moneda} ${n2(ajAnt.linea.aPagar - ajAnt.defDoc)} y la PI pedía ${n2(ajAnt.linea.aPagar)}.\n\nLa diferencia (${ajAnt.linea.moneda} ${n2(ajAnt.defDoc)}) pasará al saldo del CI y el anticipo quedará como pagado.\n\n¿Continuar?`)) return }
-      else if (esperado > 0 && Math.abs(monto - esperado) / esperado > 0.01 && !confirm(`El monto pagado (${SIM[mp] || mp} ${n2(monto)}) difiere más de 1% de lo aplicado a los documentos (${SIM[mp] || mp} ${n2(esperado)}).\n\n¿Registrarlo igual?`)) return }
+      else if (!vAj && esperado > 0 && Math.abs(monto - esperado) / esperado > 0.01 && !confirm(`El monto pagado (${SIM[mp] || mp} ${n2(monto)}) difiere más de 1% de lo aplicado a los documentos (${SIM[mp] || mp} ${n2(esperado)}).\n\n¿Registrarlo igual?`)) return }
     if (cod && _ctx.pagos.some(p => p.id !== _editId && p.codigo_operacion === cod)) throw new Error(`El código de operación ${cod} ya está registrado en esta carpeta`)
     for (const l of marcadas) if (num(l.aPagar) > l.pendiente + 0.01 &&
       !confirm(`«${l.titulo}»: pagas ${l.moneda} ${n2(l.aPagar)} y solo faltan ${l.moneda} ${n2(l.pendiente)}.\n\n¿Registrarlo igual?`)) return
@@ -827,11 +924,33 @@ window.ppGuardar = async function () {
     const apps = []
     for (const l of marcadas) {
       const esAj = ajAnt && ajAnt.linea === l
-      const montoDoc = esAj ? Math.round((num(l.aPagar) - ajAnt.defDoc) * 100) / 100 : num(l.aPagar)
-      const concepto = esAj ? `${l.titulo} ${MARCA_CIERRA}: −${n2(ajAnt.defDoc)} pasa al saldo del CI]` : l.titulo
+      let montoDoc = esAj ? Math.round((num(l.aPagar) - ajAnt.defDoc) * 100) / 100 : num(l.aPagar)
+      let concepto = esAj ? `${l.titulo} ${MARCA_CIERRA}: −${n2(ajAnt.defDoc)} pasa al saldo del CI]` : l.titulo
+      if (vAj && TIPOS_AJ.includes(l.doc_tipo)) {
+        if (vAj.tipo === 'mayor') {
+          // El desglose real reemplaza los montos del ajuste: lo aplicado = nuevo total − lo ya pagado antes (sin este pago)
+          const nuevoTot = l.doc_tipo === 'ajuste_valor' ? desg.adv + desg.ipm + desg.igv + desg.int : desg.per
+          const previo = Math.max(0, num(l.total) - num(l.pendiente))
+          montoDoc = Math.round((nuevoTot - previo) * 100) / 100
+          concepto = `${l.titulo} [variación: la orden decía ${l.moneda} ${n2(l.total)}, se pagó ${n2(nuevoTot)}]`
+          if (montoDoc <= 0) { montoDoc = num(l.aPagar) }
+        } else {
+          const share = conv(num(l.aPagar), l.moneda, mp, tc) / vAj.esperadoAj * vAj.realAj
+          const enDoc = Math.round(conv(share, mp, l.moneda, tc) * 100) / 100
+          montoDoc = vAj.tipo === 'redondeo' ? Math.min(enDoc, num(l.aPagar)) : enDoc
+          if (vAj.tipo === 'redondeo') { montoDoc = Math.round(num(l.aPagar) * 100) / 100; concepto = `${l.titulo} ${MARCA_CIERRA}: redondeo / T.C. del banco]` }
+          else concepto = `${l.titulo} ${MARCA_CIERRA}: pagado ${l.moneda} ${n2(enDoc)} de ${n2(l.aPagar)} (−${n2(num(l.aPagar) - enDoc)})]`
+        }
+      }
       const a = await insert('importacion_pago_aplicaciones', { pago_id: pagoId, carpeta_importacion_id: _ctx.carpetaId, doc_tipo: l.doc_tipo, doc_id: l.doc_id ?? null, concepto, moneda_doc: l.moneda, monto_doc: montoDoc })
       if (!a?.id) { if (!_editId) await deleteRecord('importacion_pagos', pagoId); throw new Error('No se pudo aplicar el pago a los documentos: ' + (ultimoErrorInsert()?.message || '')) }
       apps.push(a)
+    }
+    if (desg) {
+      const aid = vAj.aj[0].doc_id
+      const a0 = (_ctx.ajustes || []).find(x => x.id === aid)
+      if (a0 && !a0.enviada_costeo) await update('dam_autoliquidaciones', aid, { ad_valorem_usd: desg.adv, ipm_usd: desg.ipm, igv_usd: desg.igv, intereses_usd: desg.int, percepcion_pen: desg.per })
+      else if (a0) avisos.push('El ajuste ya está en el costeo: corrige sus líneas en el ledger de costos con los montos reales.')
     }
     const pagoFinal = { ...(previo || {}), ...fila, id: pagoId }
     avisos.push(...await _comisionesALedger(pagoFinal, user))

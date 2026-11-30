@@ -117,6 +117,61 @@ export function htmlDetalleCot({ c: r, d, s }, margen, users, yo) {
   <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px">${s.map(x => `<li><b>${esc(x.tipo)}</b> · ${fechaHora(x.created_at)}<br>${esc(x.detalle)}${x.proxima_accion ? `<br><small style="color:var(--text-secondary)">Próx.: ${fecha(x.proxima_accion)}</small>` : ''}</li>`).join('') || '<li style="color:var(--text-secondary)">Sin movimientos</li>'}</ul></div>`
 }
 
+// ---- 👥 CLIENTES · SEGUIMIENTO (SQL 185)
+export const EST_SEG = {
+  por_llamar: { t: 'Por llamar', c: '#d97706', i: '📞', d: 'Ya pasó su frecuencia habitual de compra' },
+  dormido:    { t: 'Dormido',    c: '#dc2626', i: '💤', d: 'Más del doble de su frecuencia (y 60+ días) sin comprar' },
+  nuevo:      { t: 'Nuevo',      c: '#2563eb', i: '✨', d: 'Una sola compra en los últimos 90 días' },
+  al_dia:     { t: 'Al día',     c: '#16a34a', i: '✅', d: 'Compra dentro de su frecuencia' },
+  perdido:    { t: 'Perdido',    c: '#6b7280', i: '🕳', d: 'Una sola compra hace más de 90 días' }
+}
+const _hace = d => d == null ? '' : d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} d`
+const _wa = (tel) => {
+  const n = String(tel || '').replace(/\D/g, '').replace(/^0+/, '')
+  if (n.length < 9) return ''
+  const num = n.length === 9 ? '51' + n : n
+  const txt = encodeURIComponent('Hola, le saluda el área comercial. ¿Le podemos ayudar con su próximo pedido?')
+  return `<a href="https://wa.me/${num}?text=${txt}" target="_blank" rel="noopener" title="Escribir por WhatsApp" onclick="event.stopPropagation()">💬</a>`
+}
+function _filtrarSeg(rows, { est, q, mios }, yo) {
+  return rows.filter(r => (!est || r.estado === est) && (!mios || r.vendedor_id === yo?.vendedorId)
+    && (!q || norm(`${r.cliente} ${r.documento} ${r.vendedor}`).includes(q)))
+}
+export function filasSeguimiento(rows, S, yo) {
+  const orden = { por_llamar: 0, dormido: 1, nuevo: 2, al_dia: 3, perdido: 4 }
+  const lista = _filtrarSeg(rows, S, yo).sort((a, b) => (orden[a.estado] - orden[b.estado]) || (Number(b.total_pen_12m) - Number(a.total_pen_12m)))
+  if (!lista.length) return `<tr><td colspan="9" style="color:var(--text-secondary)">Sin clientes para este filtro</td></tr>`
+  return lista.map(r => { const e = EST_SEG[r.estado] || { t: r.estado, c: '#6b7280' }
+    return `<tr>
+    <td><b>${esc(r.cliente)}</b><br><small style="color:var(--text-secondary)">${esc(r.documento || '')}</small></td>
+    <td>${chip(`${e.i || ''} ${e.t}`, e.c)}</td>
+    <td>${fecha(r.ultima + 'T12:00:00')}<br><small style="color:${r.estado === 'dormido' ? 'var(--color-danger)' : 'var(--text-secondary)'}">${_hace(r.dias_sin_comprar)}</small></td>
+    <td ${R}>${r.frecuencia_dias != null ? `cada ${num(r.frecuencia_dias, 0)} d` : '—'}</td>
+    <td>${r.proxima_estimada ? fecha(r.proxima_estimada + 'T12:00:00') : '—'}</td>
+    <td ${R}>${r.compras}</td>
+    <td ${R}>${money(r.total_pen_12m)}</td>
+    <td>${esc(r.vendedor || '—')}</td>
+    <td style="white-space:nowrap;text-align:center">${_wa(r.telefono) || '<span title="Sin teléfono en el contacto" style="opacity:.35">💬</span>'}</td></tr>` }).join('')
+}
+export function htmlSeguimiento(S) {
+  const { rows, est } = S
+  const n = k => rows.filter(r => r.estado === k).length
+  const t12 = k => rows.filter(r => r.estado === k).reduce((a, r) => a + Number(r.total_pen_12m || 0), 0)
+  const card = k => { const e = EST_SEG[k], act = est === k
+    return `<button type="button" data-sg-est="${k}" title="${esc(e.d)}" style="text-align:left;cursor:pointer;border:2px solid ${act ? e.c : 'var(--border-color)'};background:${act ? e.c + '14' : 'var(--bg-card, transparent)'};border-radius:12px;padding:10px 12px">
+      <div style="font-size:.78rem;color:${e.c};font-weight:700">${e.i} ${e.t.toUpperCase()}</div>
+      <div style="font-size:1.5rem;font-weight:800">${n(k)}</div>
+      <div style="font-size:.74rem;color:var(--text-secondary)">${money(t12(k))} en 12 meses</div></button>` }
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px">${['por_llamar', 'dormido', 'nuevo', 'al_dia', 'perdido'].map(card).join('')}</div>
+  <div class="card"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+    <input id="sgq" placeholder="Buscar cliente, RUC, vendedor…" value="${esc(S.q)}" style="max-width:280px">
+    ${S.yo?.vendedorId ? `<label style="display:flex;gap:6px;align-items:center;font-weight:normal" title="Solo los clientes cuya última compra la hiciste tú"><input type="checkbox" id="sgm" ${S.mios ? 'checked' : ''} style="width:auto"> Solo mis clientes</label>` : ''}
+    ${est ? `<span>Filtro: ${chip(EST_SEG[est].t, EST_SEG[est].c)} <small style="color:var(--text-secondary)">(clic de nuevo en la tarjeta para quitarlo)</small></span>` : ''}
+    <small style="margin-left:auto;color:var(--text-secondary)">Según facturas y boletas · montos sin IGV en S/ · frecuencia = días promedio entre compras</small></div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th>Estado</th><th>Última compra</th><th style="text-align:right">Frecuencia</th><th>Próxima estimada</th><th style="text-align:right">Compras</th><th style="text-align:right">Últ. 12 meses</th><th>Vendedor</th><th></th></tr></thead>
+  <tbody id="sgb">${filasSeguimiento(rows, S, S.yo)}</tbody></table></div></div>`
+}
+
 export function htmlClientes(cl, agg) {
   return `<div class="card"><input id="cq" placeholder="Buscar cliente o RUC…" style="max-width:280px;margin-bottom:10px">
   <div id="cb">${filasClientes(cl, agg, '')}</div></div>`

@@ -7,8 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - CRM</title>
   <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css">
 </head>
-<body>
+<body class="ui-moderna">
   <div class="app-container">
     <aside class="sidebar">
       <div class="sidebar-logo">JHIRO</div>
@@ -40,13 +41,14 @@
         </div>
 
         <nav class="module-nav" id="crmTabs">
-          <button type="button" class="tab-btn active" data-tab="cot">Cotizaciones</button>
-          <button type="button" class="tab-btn" data-tab="stk">Stock y lotes</button>
+          <button type="button" class="tab-btn active" data-tab="cot" title="Pedidos de la web + cotizaciones y PK del ERP hasta su despacho">📥 Bandeja de pedidos</button>
+          <button type="button" class="tab-btn" data-tab="seg" title="A quién llamar: última compra, frecuencia y clientes dormidos">👥 Clientes</button>
           <button type="button" class="tab-btn" data-tab="pre" data-gestor>💲 Precios</button>
           <button type="button" class="tab-btn" data-tab="cat" data-gestor>Catálogo web</button>
           <button type="button" class="tab-btn" data-tab="web" data-gestor>⚙️ Web y flete</button>
           <button type="button" class="tab-btn" data-tab="map">🗺 Mapa</button>
           <button type="button" class="tab-btn" data-tab="doc">📄 Documentos</button>
+          <a class="tab-btn" href="inventario.html" title="El stock vive en Inventario (antes era una pestaña aquí)">📦 Stock ↗</a>
         </nav>
 
         <div class="header-controls">
@@ -58,6 +60,7 @@
       <main class="content" id="crm-root">
         <div id="tab-cot" class="tab-content active"><div id="crm-cot"></div></div>
         <div id="tab-cli" class="tab-content"><div id="crm-cli"></div></div>
+        <div id="tab-seg" class="tab-content"><div id="crm-seg"></div></div>
         <div id="tab-stk" class="tab-content"><div id="crm-stk"></div></div>
         <div id="tab-pre" class="tab-content"><div id="crm-pre"></div></div>
         <div id="tab-cat" class="tab-content"><div id="crm-cat"></div></div>
@@ -68,8 +71,8 @@
     </div>
   </div>
 
-  <div id="modal-crm-det" class="modal"><div class="modal-content" style="max-width:860px;" id="crm-det-body"></div></div>
-  <div id="modal-crm-cat" class="modal"><div class="modal-content" style="max-width:760px;" id="crm-cat-body"></div></div>
+  <div id="modal-crm-det" class="modal"><div class="modal-content" style="width:min(96vw,860px); max-width:min(96vw,860px); max-height:calc(100vh - 48px); overflow-y:auto;" id="crm-det-body"></div></div>
+  <div id="modal-crm-cat" class="modal"><div class="modal-content" style="width:min(96vw,760px); max-width:min(96vw,760px); max-height:calc(100vh - 48px); overflow-y:auto;" id="crm-cat-body"></div></div>
 
   <script type="module" src="assets/js/config.js"></script>
   <script type="module" src="assets/js/supabase-client.js"></script>

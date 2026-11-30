@@ -1,0 +1,37 @@
+/* tc-cabecera.css — T.C. compra/venta en la cabecera (2026-11-26). Solo variables del sistema → claro y oscuro. */
+.tc-cab {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 5px 12px 5px 6px; margin-right: 8px;
+  background: var(--bg-secondary); color: var(--text-primary);
+  border: 1px solid var(--border-color); border-left: 3px solid var(--color-success);
+  border-radius: 999px; font-family: inherit; line-height: 1.1; cursor: default;
+  box-shadow: var(--shadow-sm); white-space: nowrap;
+}
+.tc-cab[hidden] { display: none !important; }
+.tc-cab-ico {
+  width: 26px; height: 26px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--color-success); color: #fff; font-weight: 800; font-size: .95rem;
+}
+.tc-cab-par { display: inline-flex; flex-direction: column; align-items: flex-start; }
+.tc-cab-par small { font-size: .62rem; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+.tc-cab-par b { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.tc-cab-sep { width: 1px; align-self: stretch; background: var(--border-color); }
+.tc-cab-fecha { font-size: .72rem; color: var(--text-secondary); padding-left: 2px; }
+
+/* Sin T.C. de hoy: ámbar (estado, no color de empresa) */
+.tc-cab--aviso { border-left-color: var(--color-warning); cursor: pointer; }
+.tc-cab--aviso .tc-cab-ico { background: var(--color-warning); color: #111827; }
+.tc-cab--aviso .tc-cab-fecha { color: #b45309; font-weight: 600; }
+body.dark-mode .tc-cab--aviso .tc-cab-fecha { color: #fbbf24; }
+.tc-cab--aviso:hover { background: var(--bg-tertiary); }
+.tc-cab-vacio { font-size: .85rem; font-weight: 600; color: #b45309; }
+body.dark-mode .tc-cab-vacio { color: #fbbf24; }
+.tc-cab--cargando { opacity: .6; cursor: progress; }
+
+@media (max-width: 768px) {
+  .tc-cab { gap: 7px; padding: 4px 10px 4px 5px; }
+  .tc-cab-fecha { display: none; }
+  .tc-cab--aviso .tc-cab-fecha { display: inline; }
+  .tc-cab-ico { width: 22px; height: 22px; font-size: .85rem; }
+}

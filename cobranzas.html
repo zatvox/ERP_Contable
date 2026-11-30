@@ -7,8 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Cobranza y pagos</title>
   <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css">
 </head>
-<body>
+<body class="ui-moderna">
   <div class="app-container">
     <aside class="sidebar">
       <div class="sidebar-logo">JHIRO</div>
@@ -384,14 +385,9 @@
               <button class="btn btn-primary btn-small" onclick="window.abrirModalNuevaLetra()">+ Nueva Letra</button>
             </div>
             </div>
-            <p style="padding:0 16px; color:var(--text-secondary); font-size:0.85rem;">
-              Una letra canjea el saldo de UNA cuota (de Cuentas por Cobrar o por Pagar) por un documento de crédito físico.
-              Emitida = de un cliente (tu CxC). Recibida = a un proveedor (tu CxP). El estado sigue el flujo contable:
-              <strong>cartera</strong> (en tu poder) → <strong>banco</strong> (en descuento/custodia) → <strong>cobrada</strong>, o <strong>protestada</strong> si no paga.
-              En cartera se aceptan <strong>abonos parciales</strong> (queda <strong>parcial</strong>). Varias letras con saldo se pueden <strong>renovar o unificar</strong> en letras nuevas (marca la casilla 🔗).
-            </p>
-            <div style="display:flex; flex-wrap:wrap; gap:12px; padding:0 16px 12px; align-items:end;">
-              <div class="reporte-filtro" style="flex:1 1 320px; max-width:520px;">
+            <!-- Filtros (2026-11-28: mismo panel que CxC/CxP) -->
+            <div class="reporte-filtros" style="align-items:flex-end;">
+              <div class="reporte-filtro" style="flex:1 1 340px; max-width:560px;">
                 <label>Buscar</label>
                 <div class="bsq-caja">
                   <input type="text" id="let-buscar" class="bsq-input" autocomplete="off" placeholder="N° letra, cliente, comprobante, banco, estado, monto…"
@@ -401,7 +397,7 @@
                     onclick="const i = this.previousElementSibling; i.value = ''; this.style.display = 'none'; i.focus(); window.filtrarLetras()">✕</button>
                 </div>
               </div>
-              <div class="reporte-filtro">
+              <div class="reporte-filtro" style="min-width:170px;">
                 <label>Tipo</label>
                 <select id="let-filtro-tipo" onchange="window.cargarLetras()">
                   <option value="">Todas</option>
@@ -409,7 +405,7 @@
                   <option value="recibida">Recibidas (CxP)</option>
                 </select>
               </div>
-              <div class="reporte-filtro">
+              <div class="reporte-filtro" style="min-width:190px;">
                 <label>Estado</label>
                 <select id="let-filtro-estado" onchange="window.cargarLetras()">
                   <option value="">Todos</option>
@@ -424,12 +420,23 @@
                   <option value="anulada">Anulada</option>
                 </select>
               </div>
+              <div id="let-resumen" style="margin-left:auto; align-self:center; font-size:0.82rem; color:var(--text-secondary); text-align:right; line-height:1.4;"></div>
             </div>
+            <details style="padding:8px 16px 10px; font-size:0.82rem; color:var(--text-secondary);">
+              <summary style="cursor:pointer; user-select:none;">ⓘ ¿Cómo funcionan las letras?</summary>
+              <div style="margin-top:6px; line-height:1.5;">
+                Una letra canjea el saldo de UNA cuota (de Cuentas por Cobrar o por Pagar) por un documento de crédito físico.
+                Emitida = de un cliente (tu CxC). Recibida = a un proveedor (tu CxP). Flujo:
+                <strong>cartera</strong> → <strong>banco</strong> (descuento/custodia) → <strong>cobrada</strong>, o <strong>protestada</strong> si no paga.
+                En cartera se aceptan <strong>abonos parciales</strong> (queda <strong>parcial</strong>). Para <strong>renovar o unificar</strong>,
+                marca las letras con la casilla (☑ de la cabecera marca todas las que se ven en la tabla; para unificar deben ser del mismo cliente y moneda).
+              </div>
+            </details>
             <div class="table-container">
               <table>
                 <thead>
                   <tr>
-                    <th style="width:34px;" title="Marcar para unificar">🔗</th><th>Empresa</th><th>N° Letra</th><th>Tipo</th><th>Contacto</th><th>Comprobante / Cuota</th>
+                    <th style="width:40px; text-align:center;" title="Marcar todas las letras que se ven en la tabla"><input type="checkbox" id="let-sel-todas" style="width:auto; margin:0; cursor:pointer;" onclick="event.stopPropagation()" onchange="window._letSelTodas(this.checked)"></th><th>Empresa</th><th>N° Letra</th><th>Tipo</th><th>Contacto</th><th>Comprobante / Cuota</th>
                     <th>F. Emisión</th><th>F. Vencimiento</th><th>Moneda</th>
                     <th style="text-align:right;">Monto</th><th style="text-align:right;">Pagado</th><th style="text-align:right;">Saldo</th><th>Banco</th><th>Estado</th><th>Acciones</th>
                   </tr>
@@ -492,7 +499,7 @@
 
   <!-- MODAL: Nuevo / Editar Término de Pago -->
   <div id="modal-termino-pago" class="modal">
-    <div class="modal-content" style="max-width: 640px;">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="tp-titulo">Nuevo Término de Pago</h3>
         <button class="modal-close" onclick="window.closeModal('modal-termino-pago')">✕</button>
@@ -528,7 +535,7 @@
 
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:0.9rem;">Cuotas del término</strong>
+            <strong style="margin:0; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Cuotas del término</strong>
             <button type="button" class="btn btn-small btn-secondary" onclick="window.agregarCuotaTermino()">+ Agregar cuota</button>
           </div>
           <div class="table-container">
@@ -550,7 +557,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-termino-pago')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarTerminoPago)">💾 Guardar Término</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarTerminoPago)">💾 Guardar término</button>
       </div>
     </div>
   </div>
@@ -639,41 +646,33 @@
 
   <!-- MODAL: Llevar Letra a Banco (descuento / custodia / cobranza) -->
   <div id="modal-letra-banco" class="modal">
-    <div class="modal-content" style="max-width: 480px;">
+    <div class="modal-content" style="width:min(96vw, 760px); max-width:min(96vw, 760px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
-        <h3 class="modal-title">Llevar Letra a Banco</h3>
-        <button class="modal-close" onclick="window.closeModal('modal-letra-banco')">✕</button>
+        <h3 class="modal-title">🏦 Llevar letra a banco</h3>
+        <button class="modal-close" onclick="window.closeModal('modal-letra-banco')">&times;</button>
       </div>
-      <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+      <div style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
         <input type="hidden" id="letBancoLetraId">
-        <div class="form-group">
-          <label>Banco *</label>
-          <select id="letBancoSelect">
-            <option value="">-- Selecciona --</option>
-          </select>
+        <div id="letBancoInfo" style="padding:12px 14px; background:var(--bg-secondary); border-radius:var(--radius-md); border-left:3px solid var(--color-info); font-size:0.88rem; line-height:1.6;"></div>
+        <div>
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Envío al banco</strong>
+          <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:12px;">
+            <div class="form-group"><label>Banco *</label><select id="letBancoSelect"><option value="">-- Selecciona --</option></select></div>
+            <div class="form-group"><label>N° de Operación</label><input type="text" id="letBancoNumOp" placeholder="Opcional"></div>
+          </div>
         </div>
-        <div class="form-group">
-          <label>N° de Operación</label>
-          <input type="text" id="letBancoNumOp" placeholder="Opcional">
-        </div>
-        <hr style="border-color:var(--border-color); margin:2px 0;">
-        <div class="form-group">
-          <label>Comisión bancaria (opcional)</label>
-          <input type="number" id="letBancoComision" step="0.01" min="0" placeholder="0.00" oninput="window.onCambiarComisionLetra()">
-          <small style="color:var(--text-secondary); font-size:0.72rem;">
-            Si el banco cobra una comisión por esta letra, se registra como Compra de Servicio (gasto real) vinculada a la letra.
-          </small>
-        </div>
-        <div class="form-group" id="letBancoComisionProvGroup" style="display:none;">
-          <label>Proveedor (banco) *</label>
-          <select id="letBancoComisionProv">
-            <option value="">-- Selecciona --</option>
-          </select>
+        <div style="padding-top:12px; border-top:1px solid var(--border-color);">
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Comisión bancaria <span style="text-transform:none; letter-spacing:0; font-weight:400;">(opcional)</span></strong>
+          <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:12px;">
+            <div class="form-group"><label>Comisión</label><input type="number" id="letBancoComision" step="0.01" min="0" placeholder="0.00" oninput="window.onCambiarComisionLetra()"></div>
+            <div class="form-group" id="letBancoComisionProvGroup" style="display:none;"><label>Proveedor (banco) *</label><select id="letBancoComisionProv"><option value="">-- Selecciona --</option></select></div>
+          </div>
+          <small style="color:var(--text-secondary); font-size:0.75rem;">Si el banco cobra una comisión por esta letra, se registra como compra de servicio (gasto) vinculada a la letra.</small>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.closeModal('modal-letra-banco')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.conCarga(this, window.confirmarLetraABanco)">Confirmar</button>
+        <button class="btn" onclick="window.closeModal('modal-letra-banco')">Cancelar</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.confirmarLetraABanco)">🏦 Enviar al banco</button>
       </div>
     </div>
   </div>
@@ -719,8 +718,8 @@
                     <select id="cobroBanco"><option value="">-- Seleccione banco --</option></select>
                     <small id="cobro-banco-aviso" style="color:var(--text-secondary); font-size:0.72rem;"></small>
                   </div>
-                  <div class="form-group"><label>N° Operación / Referencia</label><input type="text" id="cobroReferencia" placeholder="N° transferencia o cheque"></div>
-                  <div class="form-group"><label>N° Recibo de cobranza</label><div style="display:flex; gap:6px;"><input type="text" id="cobroNumeroRecibo" placeholder="N° del talonario físico (opcional)" style="flex:1; min-width:0;"><button type="button" class="btn btn-small btn-secondary" title="Sugerir el siguiente N° del correlativo" onclick="window._sugerirRecibo('cobroNumeroRecibo')">⏭</button></div></div>
+                  <div class="form-group"><label>N° Operación / Referencia</label><input type="text" id="cobroReferencia" placeholder="N° transferencia o cheque" onblur="window._cobroAvisoOp()"><small id="cobro-op-aviso" style="display:none; font-size:0.74rem; line-height:1.35; margin-top:4px;"></small></div>
+                  <div class="form-group"><label>N° Recibo de cobranza</label><div style="display:flex; gap:6px;"><input type="text" id="cobroNumeroRecibo" placeholder="N° del talonario físico (opcional)" style="flex:1; min-width:0;"><button type="button" class="btn btn-small btn-secondary" tabindex="-1" title="Sugerir el siguiente N° del correlativo" onclick="window._sugerirRecibo('cobroNumeroRecibo')">⏭</button></div></div>
                   <small style="color:var(--text-secondary); font-size:0.75rem; line-height:1.4; align-self:center;">Varios vouchers del mismo cliente pueden llevar el mismo N° de recibo.</small>
                 </div>
               </div>
@@ -738,7 +737,7 @@
                   </div>
                   <div class="form-group" id="cobroTCGroup">
                     <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:nowrap; white-space:nowrap;"><span>T. Cambio</span>
-                      <button type="button" class="btn-tc-dia" id="cobroBtnTC" onclick="window._consultarTCCP('cobro', this)" title="Consultar la tabla de tipo de cambio con la fecha del cobro">⟳ Del día</button></label>
+                      <button type="button" class="btn-tc-dia" id="cobroBtnTC" tabindex="-1" onclick="window._consultarTCCP('cobro', this)" title="Consultar la tabla de tipo de cambio con la fecha del cobro">⟳ Del día</button></label>
                     <input type="number" id="cobroTipoCambio" step="0.0001" placeholder="3.750" value="3.750" oninput="window._cpRecalc('cobro','tc')">
                   </div>
                   <div class="form-group">
@@ -768,10 +767,11 @@
                 <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">📎 Archivos adjuntos <span style="text-transform:none; letter-spacing:0; font-weight:400;">(opcional)</span></strong>
                 <input type="file" data-preview-lista id="cobroArchivo" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onchange="window._adjSeleccionar('cobro')">
                 <div id="cobro-adj-lista" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
-                <small style="display:block; margin-top:4px; color:var(--text-secondary); font-size:0.72rem;">Hasta 3 archivos por vez (PDF, JPG, PNG o WEBP · máx. 10 MB c/u). Elige a cada uno su concepto: Voucher, Recibo u Otro.</small>
+                <small style="display:block; margin-top:4px; color:var(--text-secondary); font-size:0.72rem;">Hasta 3 archivos por vez (PDF, JPG, PNG o WEBP · máx. 10 MB c/u). <b>Tip:</b> copia la captura del voucher y pégala aquí con <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small>
               </div>
             </div>
       <div class="modal-footer">
+        <small style="margin-right:auto; color:var(--text-secondary); font-size:0.74rem;"><kbd>Enter</kbd> siguiente campo · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> registrar · <kbd>Ctrl</kbd>+<kbd>V</kbd> pegar voucher</small>
         <button class="btn" onclick="window.closeModal('modal-registrar-cobro')">Cancelar</button>
         <button class="btn btn-primary" id="modal-registrar-cobro-ok" onclick="window.conCarga(this, window.registrarCobro)">✅ Registrar Cobro</button>
       </div>
@@ -995,7 +995,7 @@
               <div class="form-group" style="margin:0;"><label>Moneda letra / cuenta</label>
                 <div id="rfinMonedas" style="display:flex; gap:6px; align-items:center; min-height:38px; flex-wrap:wrap;"></div></div>
               <div class="form-group" style="margin:0;"><label>T.C. del día</label><input type="number" id="rfinTCDia" step="0.0001" min="0" oninput="window._rfinRecalc()"></div>
-              <div class="form-group" style="margin:0;"><label>% que paga</label><input type="number" id="rfinPct" step="1" min="0" max="99" oninput="window._rfinDesdePct()" style="text-align:right;"></div>
+              <div class="form-group" style="margin:0;"><label>% que paga</label><input type="number" id="rfinPct" step="any" min="0" max="99.999999" oninput="window._rfinDesdePct()" style="text-align:right;"></div>
               <div class="form-group" style="margin:0;"><label>Amortización *</label><input type="number" id="rfinAmort" step="0.01" min="0" value="0" oninput="window._rfinDesdeMonto()" style="text-align:right; font-weight:600;"></div>
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:10px;">
@@ -1023,9 +1023,11 @@
           <label style="display:flex; gap:8px; align-items:center; cursor:pointer; font-weight:600;"><input type="checkbox" style="width:auto; margin:0; flex:none;" id="rfinChkIntRef" onchange="window._rfinToggleIntRef()"> 3. Sumar interés de refinanciación a las letras nuevas</label>
           <div id="rfinIntRefBox" style="display:none; margin-top:10px;">
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 220px)); gap:12px;">
-              <div class="form-group" style="margin:0;"><label>% sobre el saldo a refinanciar</label><input type="number" id="rfinIntRefPct" step="0.01" min="0" value="0" oninput="window._rfinIntRefDesdePct()" style="text-align:right;"></div>
-              <div class="form-group" style="margin:0;"><label>Interés (monto)</label><input type="number" id="rfinIntRef" step="0.01" min="0" value="0" oninput="window._rfinGenerar()" style="text-align:right;"></div>
+              <div class="form-group" style="margin:0;"><label>% sobre el saldo a refinanciar</label><input type="number" id="rfinIntRefPct" step="any" min="0" title="Acepta hasta 6 decimales; o escribe el monto del interés y el % se calcula solo" value="0" oninput="window._rfinIntRefDesdePct()" style="text-align:right;"></div>
+              <div class="form-group" style="margin:0;"><label>Interés (monto, incl. IGV)</label><input type="number" id="rfinIntRef" step="0.01" min="0" value="0" oninput="window._rfinIntRefDesdeMonto()" title="Escribe el interés total exacto: se reparte en las letras y el % se calcula solo" style="text-align:right;"></div>
+              <label style="display:flex; gap:8px; align-items:center; cursor:pointer; margin:0; align-self:end; padding-bottom:10px;"><input type="checkbox" id="rfinIntRefIgv" checked style="width:auto; margin:0; flex:none;" onchange="window._rfinIntRefDesdePct(true)"> Interés + IGV 18%</label>
             </div>
+            <small id="rfinIntRefDet" style="display:block; margin-top:6px; color:var(--text-secondary); font-size:0.78rem;"></small>
           </div>
         </div>
 
@@ -1040,7 +1042,8 @@
             <div class="form-group" style="margin:0;"><label>T.C. letras nuevas</label>
               <div style="display:flex; gap:6px;"><input type="number" id="rfinTCNueva" step="0.0001" min="0" oninput="window._rfinTC_edit()" style="flex:1; min-width:0;">
                 <button type="button" class="btn btn-small btn-secondary" title="Volver al promedio ponderado" onclick="window._rfinTCSugerido()">↺</button></div></div>
-            <button type="button" class="btn btn-secondary" style="height:38px; white-space:nowrap;" onclick="window._rfinGenerar()">⚡ Generar</button>
+            <button type="button" class="btn btn-secondary" style="height:38px; white-space:nowrap;" onclick="window._rfinGenerar(true)" title="Reparte el total en N letras iguales">⚡ Generar</button>
+            <button type="button" class="btn btn-primary" style="height:38px; white-space:nowrap;" onclick="window._rfinPorLetra()" title="Una letra nueva por cada letra de origen: su saldo + su interés (editable), N° de origen + RF, vencimientos en orden de antigüedad de la deuda">⇄ Una por cada letra</button>
           </div>
           <small id="rfinTCAviso" style="display:block; color:var(--text-secondary); font-size:0.72rem; margin-top:4px;"></small>
           <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); overflow:hidden; overflow-x:auto; margin-top:10px;">
@@ -1048,6 +1051,8 @@
               <thead><tr style="background:var(--bg-secondary);">
                 <th style="text-align:center; padding:8px 10px; font-size:0.78rem; width:40px;">#</th>
                 <th style="text-align:left; padding:8px 10px; font-size:0.78rem;">N° de letra *</th>
+                <th class="rfin-col-porletra" style="display:none; text-align:right; padding:8px 10px; font-size:0.78rem; width:120px;">Saldo origen</th>
+                <th class="rfin-col-porletra" style="display:none; text-align:right; padding:8px 10px; font-size:0.78rem; width:130px;" title="Interés de esta letra SIN IGV (se le suma el IGV si está marcado)">Interés (base)</th>
                 <th style="text-align:right; padding:8px 10px; font-size:0.78rem; width:170px;">Monto *</th>
                 <th style="text-align:left; padding:8px 10px; font-size:0.78rem; width:180px;">Vencimiento *</th>
                 <th style="text-align:right; padding:8px 10px; font-size:0.78rem; width:80px;">Plazo</th>
@@ -1083,56 +1088,62 @@
 
   <!-- MODAL: Editar Letra (misma estructura que modal-editar-cp) -->
   <div id="modal-editar-letra" class="modal">
-    <div class="modal-content" style="max-width: 560px;">
+    <div class="modal-content" style="width:min(96vw, 860px); max-width:min(96vw, 860px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="elet-titulo">Editar letra</h3>
-        <button class="modal-close" onclick="window.closeModal('modal-editar-letra')">✕</button>
+        <button class="modal-close" onclick="window.closeModal('modal-editar-letra')">&times;</button>
       </div>
-      <div style="padding:20px; display:flex; flex-direction:column; gap:12px;">
-        <small id="elet-info" style="color:var(--text-secondary);"></small>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div class="form-group"><label>N° Letra *</label><input type="text" id="eletNumero"></div>
-          <div class="form-group"><label>Monto *</label><input type="number" id="eletMonto" step="0.01" min="0"></div>
-          <div class="form-group"><label>F. Emisión *</label><input type="date" id="eletFechaEmision"></div>
-          <div class="form-group"><label>F. Vencimiento *</label><input type="date" id="eletFechaVenc"></div>
+      <div style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div id="elet-info" style="padding:12px 14px; background:var(--bg-secondary); border-radius:var(--radius-md); border-left:3px solid var(--color-info); font-size:0.88rem; line-height:1.6;"></div>
+        <div>
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Datos de la letra</strong>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
+            <div class="form-group"><label>N° Letra *</label><input type="text" id="eletNumero"></div>
+            <div class="form-group"><label>Monto *</label><input type="number" id="eletMonto" step="0.01" min="0"></div>
+            <div class="form-group"><label>F. Emisión *</label><input type="date" id="eletFechaEmision"></div>
+            <div class="form-group"><label>F. Vencimiento *</label><input type="date" id="eletFechaVenc"></div>
+          </div>
+          <div class="form-group" style="margin-top:4px;"><label>Observaciones</label><textarea id="eletObs" rows="2" placeholder="Opcional"></textarea></div>
         </div>
-        <div class="form-group"><label>Observaciones</label><textarea id="eletObs" rows="2"></textarea></div>
-        <div id="elet-cobro" style="display:none; padding-top:10px; border-top:1px solid var(--border-color);">
-          <strong id="elet-cobro-titulo" style="display:block; margin-bottom:8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Cobro de la letra</strong>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-            <div class="form-group" style="grid-column:1/-1;"><label>Cuenta bancaria *</label><select id="eletBanco"></select></div>
+        <div id="elet-cobro" style="display:none; padding-top:12px; border-top:1px solid var(--border-color);">
+          <strong id="elet-cobro-titulo" style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Cobro de la letra</strong>
+          <div style="display:grid; grid-template-columns:1.4fr 1fr 1fr 0.9fr; gap:12px;">
+            <div class="form-group"><label>Cuenta bancaria *</label><select id="eletBanco"></select></div>
             <div class="form-group"><label>Fecha *</label><input type="date" id="eletFechaCobro"></div>
             <div class="form-group"><label>N° Operación</label><input type="text" id="eletNumOp"></div>
             <div class="form-group" id="eletTCGroup"><label>T.C. del cobro/pago</label><input type="number" id="eletTC" step="0.0001" min="0"></div>
           </div>
         </div>
-        <small style="color:var(--text-secondary);">Cambiar monto, N° o fecha de emisión regenera el asiento de canje (y ajusta cuota y documento si cambia el monto). Si la letra está cobrada, también se regeneran su movimiento bancario y su asiento de cobro.</small>
+        <small style="color:var(--text-secondary); font-size:0.75rem; line-height:1.4;">Cambiar monto, N° o fecha de emisión regenera el canje (y ajusta la cuota y el documento si cambia el monto). Los cobros/abonos de la letra se editan desde 👁 Ver detalle.</small>
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="window.closeModal('modal-editar-letra')">Cancelar</button>
-        <button class="btn btn-primary" id="eletBtnOk" onclick="window.conCarga(this, window.guardarEdicionLetra)">Guardar cambios</button>
+        <button class="btn btn-primary" id="eletBtnOk" onclick="window.conCarga(this, window.guardarEdicionLetra)">💾 Guardar cambios</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL: Editar Cuota (misma estructura que modal-editar-cp) -->
   <div id="modal-editar-cuota" class="modal">
-    <div class="modal-content" style="max-width: 480px;">
+    <div class="modal-content" style="width:min(96vw, 680px); max-width:min(96vw, 680px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="ecu-titulo">Editar cuota</h3>
-        <button class="modal-close" onclick="window.closeModal('modal-editar-cuota')">✕</button>
+        <button class="modal-close" onclick="window.closeModal('modal-editar-cuota')">&times;</button>
       </div>
-      <div style="padding:20px; display:flex; flex-direction:column; gap:12px;">
-        <small id="ecu-info" style="color:var(--text-secondary);"></small>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div class="form-group"><label>Vencimiento *</label><input type="date" id="ecuFecha"></div>
-          <div class="form-group"><label>Monto *</label><input type="number" id="ecuMonto" step="0.01" min="0"></div>
+      <div style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div id="ecu-info" style="padding:12px 14px; background:var(--bg-secondary); border-radius:var(--radius-md); border-left:3px solid var(--color-info); font-size:0.88rem; line-height:1.6;"></div>
+        <div>
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Datos de la cuota</strong>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group"><label>Vencimiento *</label><input type="date" id="ecuFecha"></div>
+            <div class="form-group"><label>Monto *</label><input type="number" id="ecuMonto" step="0.01" min="0"></div>
+          </div>
+          <div class="form-group" style="margin-top:4px;"><label>Observaciones</label><textarea id="ecuObs" rows="2" placeholder="Opcional"></textarea></div>
         </div>
-        <div class="form-group"><label>Observaciones</label><textarea id="ecuObs" rows="2"></textarea></div>
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="window.closeModal('modal-editar-cuota')">Cancelar</button>
-        <button class="btn btn-primary" id="ecuBtnOk" onclick="window.conCarga(this, window.guardarEdicionCuota)">Guardar cambios</button>
+        <button class="btn btn-primary" id="ecuBtnOk" onclick="window.conCarga(this, window.guardarEdicionCuota)">💾 Guardar cambios</button>
       </div>
     </div>
   </div>
@@ -1149,39 +1160,62 @@
     </div>
   </div>
 
-  <!-- MODAL: Editar Cobro / Pago -->
+  <!-- MODAL: Editar Cobro / Pago (2026-11-27: misma estructura que Registrar Cobro) -->
   <div id="modal-editar-cp" class="modal">
-    <div class="modal-content" style="max-width: 560px;">
+    <div class="modal-content" style="width:min(96vw, 1000px); max-width:min(96vw, 1000px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="ecp-titulo">Editar</h3>
-        <button class="modal-close" onclick="window.closeModal('modal-editar-cp')">✕</button>
+        <button class="modal-close" onclick="window.closeModal('modal-editar-cp')">&times;</button>
       </div>
-      <div style="padding:20px; display:flex; flex-direction:column; gap:12px;">
-        <small id="ecp-info" style="color:var(--text-secondary);"></small>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div class="form-group"><label>Fecha *</label><input type="date" id="ecpFecha"></div>
-          <div class="form-group"><label>Monto aplicado * <small style="color:var(--text-secondary);">(moneda de la factura)</small></label><input type="number" id="ecpMonto" step="0.01" min="0"></div>
-          <div class="form-group ecp-solo-cobro"><label>Retención IGV</label><input type="number" id="ecpRetencion" step="0.01" min="0"></div>
-          <div class="form-group ecp-solo-cobro"><label>N° Comprobante retención</label><input type="text" id="ecpCompRet" placeholder="Opcional"></div>
-          <div class="form-group"><label>Medio de pago</label><select id="ecpMedio"></select></div>
-          <div class="form-group"><label>Tipo de cambio</label><input type="number" id="ecpTC" step="any"></div>
+      <div style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+        <!-- 1. DOCUMENTO -->
+        <div>
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Documento</strong>
+          <div id="ecp-info" style="padding:12px 14px; background:var(--bg-secondary); border-radius:var(--radius-md); border-left:3px solid var(--color-info); font-size:0.88rem; line-height:1.6;"></div>
         </div>
-        <div class="form-group"><label>Banco</label><select id="ecpBanco"></select></div>
-        <div class="form-group"><label>N° Operación / Referencia</label><input type="text" id="ecpReferencia"></div>
-        <div class="form-group ecp-solo-cobro"><label>N° Recibo de cobranza</label><input type="text" id="ecpNumeroRecibo" placeholder="N° del talonario físico (opcional)"></div>
-        <div class="form-group"><label>Observaciones</label><textarea id="ecpObs" rows="2"></textarea></div>
-        <div class="form-group">
-          <label>📎 Archivos adjuntos</label>
+
+        <!-- 2. DATOS DEL COBRO / PAGO -->
+        <div style="padding-top:12px; border-top:1px solid var(--border-color);">
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;" id="ecp-sec-datos">Datos del cobro</strong>
+          <div style="display:grid; grid-template-columns:0.9fr 1.1fr 1.4fr; gap:12px;">
+            <div class="form-group"><label>Fecha *</label><input type="date" id="ecpFecha" onchange="setTimeout(window._ecpResumen, 400)"></div>
+            <div class="form-group"><label>Medio de pago</label><select id="ecpMedio"></select></div>
+            <div class="form-group"><label id="ecp-lbl-banco">Banco destino</label><select id="ecpBanco" onchange="window._ecpResumen()"></select></div>
+            <div class="form-group"><label>N° Operación / Referencia</label><input type="text" id="ecpReferencia" placeholder="N° transferencia o cheque"></div>
+            <div class="form-group ecp-solo-cobro"><label>N° Recibo de cobranza</label><div style="display:flex; gap:6px;"><input type="text" id="ecpNumeroRecibo" placeholder="N° del talonario físico (opcional)" style="flex:1; min-width:0;"><button type="button" class="btn btn-small btn-secondary" title="Sugerir el siguiente N° del correlativo" onclick="window._sugerirRecibo('ecpNumeroRecibo')">⏭</button></div></div>
+          </div>
+        </div>
+
+        <!-- 3. IMPORTES -->
+        <div style="padding-top:12px; border-top:1px solid var(--border-color);">
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Importes</strong>
+          <div style="display:grid; grid-template-columns:0.9fr 1.1fr 1.4fr; gap:12px;">
+            <div class="form-group">
+              <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap;"><span>T. Cambio</span>
+                <button type="button" class="btn-tc-dia" onclick="window._ecpTCDia(this)" title="Tipo de cambio de la fecha">⟳ Del día</button></label>
+              <input type="number" id="ecpTC" step="any" oninput="window._ecpResumen()">
+            </div>
+            <div class="form-group"><label>Monto aplicado * <span id="ecpMonDoc" class="mon"></span></label><input type="number" id="ecpMonto" step="0.01" min="0" oninput="window._ecpResumen()"></div>
+            <div class="form-group ecp-solo-cobro" id="ecp-ret-group"><label>Retención IGV <span class="mon" id="ecpMonRet"></span></label><input type="number" id="ecpRetencion" step="0.01" min="0" oninput="window._ecpResumen()"></div>
+          </div>
+          <div id="ecp-cre" class="ecp-solo-cobro" style="display:none; margin-top:2px;"></div>
+          <div id="ecp-resumen" style="margin-top:10px; padding:10px 14px; background:var(--bg-secondary); border-radius:var(--radius-md); display:grid; grid-template-columns:repeat(3,1fr); gap:10px; text-align:center;"></div>
+        </div>
+
+        <!-- 4. OBSERVACIONES Y ARCHIVOS -->
+        <div style="padding-top:12px; border-top:1px solid var(--border-color);">
+          <div class="form-group"><label>Observaciones</label><textarea id="ecpObs" rows="2" placeholder="Opcional"></textarea></div>
+          <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">📎 Archivos adjuntos <span style="text-transform:none; letter-spacing:0; font-weight:400;">(opcional)</span></strong>
           <div id="ecp-adjunto" style="display:flex; flex-direction:column; gap:4px; font-size:0.85rem; margin-bottom:6px;"></div>
           <input type="file" data-preview-lista id="ecpArchivo" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onchange="window._adjSeleccionar('ecp')">
           <div id="ecp-adj-lista" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
-          <small style="color:var(--text-secondary); font-size:0.72rem;">Agrega hasta 3 archivos por vez; se suman a los que ya tiene.</small>
+          <small style="display:block; margin-top:4px; color:var(--text-secondary); font-size:0.72rem;">Hasta 3 archivos por vez; se suman a los que ya tiene.</small>
         </div>
-        <small style="color:var(--text-secondary);">Cambiar fecha, monto, retención, banco o medio regenera asiento, movimiento bancario, CxC/CxP y cuotas. Referencia y observaciones se actualizan directo.</small>
+        <small style="color:var(--text-secondary); font-size:0.75rem; line-height:1.4;">Cambiar fecha, monto, retención, T.C., banco o medio rehace el movimiento bancario, la CxC/CxP y las cuotas. Referencia, recibo y observaciones se actualizan directo.</small>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.closeModal('modal-editar-cp')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarEdicionCP)">Guardar cambios</button>
+        <button class="btn" onclick="window.closeModal('modal-editar-cp')">Cancelar</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarEdicionCP)">💾 Guardar cambios</button>
       </div>
     </div>
   </div>

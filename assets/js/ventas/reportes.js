@@ -78,29 +78,42 @@ export async function construirReporteVentas(panelId) {
       const { data } = await supabase.from('detalle_packing').select('id, packing_id').in('id', ch)
       ;(data || []).forEach(r => { dpAPk[r.id] = r.packing_id })
     }
-    const pkIds = [...new Set([...activas.map(v => v.packing_id), ...Object.values(dpAPk)].filter(Boolean))]
-    const pkNum = {}
+    const pkIds = [...new Set([...(ventas || []).map(v => v.packing_id), ...Object.values(dpAPk)].filter(Boolean))]   // todas (incl. la factura que una NC/ND referencia)
+    const pkNum = {}, pkFecha = {}
     for (const ch of _chunks(pkIds)) {
-      const { data } = await supabase.from('packing').select('id, numero').in('id', ch)
-      ;(data || []).forEach(r => { pkNum[r.id] = r.numero })
+      const { data } = await supabase.from('packing').select('id, numero, fecha_emision').in('id', ch)
+      ;(data || []).forEach(r => { pkNum[r.id] = r.numero; pkFecha[r.id] = r.fecha_emision })
     }
     const _pkDe = (v, d) => {
       const id = (d?.detalle_packing_id && dpAPk[d.detalle_packing_id]) || v.packing_id
-      return id ? (pkNum[id] || `PK #${id}`) : '-'
+      if (id) return pkNum[id] || `PK #${id}`
+      return v.venta_referencia_id ? pkDeVenta(v) : '-'   // NC/ND: el PK de la factura/NV que modifica
     }
 
     // Packing de la VENTA (2026-11-25, Evolución/Clientes/Despacho): PK de cabecera; si la factura
     // juntó varios PK por línea → todos; si el PK no está en el ERP → packing_ref escrito. Sin PK → '-'.
-    const _pkVenta = {}
+    const _pkVenta = {}, _pkIdsVenta = {}
     ;(detalles || []).forEach(d => {
       const id = d.detalle_packing_id && dpAPk[d.detalle_packing_id]
-      if (id) (_pkVenta[d.venta_id] ||= new Set()).add(pkNum[id] || `PK #${id}`)
+      if (id) { (_pkVenta[d.venta_id] ||= new Set()).add(pkNum[id] || `PK #${id}`); (_pkIdsVenta[d.venta_id] ||= new Set()).add(id) }
     })
+    // Fecha del PACKING de la venta (2026-11-25, Evolución de ventas): la del PK más antiguo asociado
+    // (cabecera + líneas); NC/ND → la del PK del comprobante que modifican; sin PK → fecha de la factura.
+    const fechaPackingDe = (v, prof = 0) => {
+      const ids = new Set(_pkIdsVenta[v.id] || []); if (v.packing_id) ids.add(v.packing_id)
+      const fs = [...ids].map(id => pkFecha[id]).filter(Boolean).sort()
+      if (fs.length) return fs[0]
+      const ref = prof < 1 && v.venta_referencia_id && ventaMap[v.venta_referencia_id]
+      return ref ? fechaPackingDe(ref, 1) : (v.fecha_emision || '')
+    }
     const pkDeVenta = (v) => {
       const set = new Set(_pkVenta[v.id] || [])
       if (v.packing_id) set.add(pkNum[v.packing_id] || `PK #${v.packing_id}`)
       if (!set.size && v.packing_ref) set.add(v.packing_ref)
-      return set.size ? [...set].join(', ') : '-'
+      if (set.size) return [...set].join(', ')
+      // NC/ND (2026-11-25): sin PK propio → el PK del comprobante que modifican (FFFI/BBOL o NV)
+      const ref = v.venta_referencia_id && ventaMap[v.venta_referencia_id]
+      return ref ? pkDeVenta({ ...ref, venta_referencia_id: null }) : '-'
     }
 
     // Las notas de crédito entran con signo negativo para que cualquier
@@ -114,6 +127,7 @@ export async function construirReporteVentas(panelId) {
         fecha: v.fecha_emision || '',
         comprobante: _numDoc(v),
         packing: pkDeVenta(v),
+        fecha_packing: fechaPackingDe(v),
         tipo_comprobante: nombreTipoComprobante(v.tipo_comprobante),
         moneda: v.moneda || 'PEN',
         estado_pago: v.estado_pago || 'pendiente',
@@ -153,13 +167,15 @@ export async function construirReporteVentas(panelId) {
       crearReporte('repv-evolucion', {
         id: 'repv-evolucion',
         titulo: 'Evolución de las ventas',
-        descripcion: 'Ventas mes a mes, cruzables por tipo de comprobante, moneda o cliente.',
-        datos: filas,
+        descripcion: 'Ventas mes a mes según la FECHA DEL PACKING (si no tiene PK, la de la factura). La fecha de la factura sigue disponible como agrupación y filtro.',
+        datos: filas.map(f => ({ ...f, fecha: f.fecha_packing || f.fecha, fecha_factura: f.fecha })),   // el eje de tiempo es la fecha del PACKING
         dimensiones: [
-          _dimFecha, _dimComprobante, _dimTipo,
-          _dimMoneda, { key: 'cliente', label: 'Cliente' }, _dimVendedor
+          { ..._dimFecha, label: 'Fecha packing' }, { ..._dimFecha, key: 'fecha_factura', label: 'Fecha factura' },
+          _dimComprobante, _dimTipo, _dimMoneda, { key: 'cliente', label: 'Cliente' }, _dimVendedor
         ],
-        medidas: medidasBase, filtros: filtrosBase, medidasPorDefecto: ['base', 'igv', 'total', 'costo', 'packing'],
+        medidas: medidasBase,
+        filtros: filtrosBase.map(f => f.key === 'rango' ? { ...f, label: 'Fecha packing' } : f).concat([{ key: 'rango_fact', label: 'Fecha factura', tipo: 'rango', campo: 'fecha_factura' }]),
+        medidasPorDefecto: ['base', 'igv', 'total', 'costo', 'packing'],
         agruparPorDefecto: ['fecha'], orden: { key: '_etiqueta', dir: 'asc' }, kpis: kpisBase
       })
     }
@@ -203,7 +219,7 @@ export async function construirReporteVentas(panelId) {
         ],
         agruparPorDefecto: ['estado_despacho'],
         kpis: (f) => {
-          const pend = f.filter(x => x.estado_despacho !== 'despachado')
+          const pend = f.filter(x => !['despachado', 'anulada_nc'].includes(x.estado_despacho))
           return [
             { label: 'Total facturado', valor: f.reduce((s, x) => s + x.total, 0), formato: 'money' },
             { label: 'Sin despachar', valor: pend.reduce((s, x) => s + x.total, 0), formato: 'money', color: 'var(--color-warning)', sub: `${pend.length} venta(s)` },
@@ -533,6 +549,9 @@ export async function construirReporteVentas(panelId) {
           const baseSoles = baseLineaDoc * tcConv
           const costoSoles = cant * cuSoles * sg
           const baseUSD = v.moneda === 'USD' ? baseLineaDoc : (tcV > 0 ? baseLineaDoc / tcV : 0)
+          const _aUSD = (x) => v.moneda === 'USD' ? x : (tcV > 0 ? x / tcV : 0)
+          const igvUSD = _aUSD((totalDoc - baseDoc) * p * sg)
+          const totalUSD = _aUSD(totalDoc * p * sg)
           const { cu: cuUSD, tc: tcC } = _costoLoteUSD(lote)
           const costoUSD = cant * cuUSD * sg
           filasVend.push({
@@ -548,6 +567,8 @@ export async function construirReporteVentas(panelId) {
             costo: parseFloat(costoSoles.toFixed(2)),
             margen: parseFloat((baseSoles - costoSoles).toFixed(2)),
             kg: cant * sg,
+            unid: (d ? (parseFloat(d.cantidad_unidades) || 0) : 0) * sg,
+            igv_usd: igvUSD, total_usd: totalUSD,
             base_usd: baseUSD,
             costo_usd: costoUSD,
             margen_usd: baseUSD - costoUSD,
@@ -562,7 +583,7 @@ export async function construirReporteVentas(panelId) {
       crearReporte('repv-vendedor', {
         id: 'repv-vendedor',
         titulo: 'Desempeño por vendedor',
-        descripcion: 'Ventas, margen y cobranza de cada vendedor en soles, y datos para COMISIÓN en USD: Base imp. USD (ventas en soles ÷ su T.C.) − Costo USD (kg × precio de factura de compra del lote; compras en soles ÷ su T.C.) = Margen USD. Las NC restan. Agrupa por Producto / Lote / Moneda para el detalle.',
+        descripcion: 'Por comprobante, en USD y listo para COMISIÓN: Base imp. (ventas en soles ÷ su T.C.) − Costo (kg × precio de factura de compra del lote) = Margen. Las NC restan. Agrupa por Producto / Lote / Cliente para el detalle.',
         datos: filasVend,
         dimensiones: [
           _dimVendedor, _dimFecha, { key: 'cliente', label: 'Cliente' },
@@ -570,45 +591,36 @@ export async function construirReporteVentas(panelId) {
           { key: 'producto', label: 'Producto' }, { key: 'lote', label: 'Lote' }, { key: 'packing', label: 'Packing (PK)' }
         ],
         medidas: [
-          { key: 'base', label: 'Ventas sin IGV (S/)', agg: 'sum', formato: 'money' },
-          { key: 'total', label: 'Ventas con IGV (S/)', agg: 'sum', formato: 'money' },
-          { key: 'n_comp', label: 'N° comprobantes', agg: 'distinct', formato: 'int' },
-          { key: 'ticket', label: 'Ticket promedio (S/)', agg: 'ratio', num: f => f.es_nota ? 0 : f.base, den: f => f.ticket_den, formato: 'money' },
-          { key: 'kg', label: 'Cantidad vendida', agg: 'sum', formato: 'qty' },
-          { key: 'clientes', label: 'Clientes atendidos', agg: 'distinct', formato: 'int' },
-          { key: 'costo', label: 'Costo (S/)', agg: 'sum', formato: 'money' },
-          { key: 'margen', label: 'Margen bruto (S/)', agg: 'sum', formato: 'money', semaforo: true },
-          { key: 'margen_pct', label: '% margen', agg: 'ratio', num: f => f.margen * 100, den: f => f.base, formato: 'pct' },
-          { key: 'cobrado', label: 'Cobrado (S/)', agg: 'sum', formato: 'money' },
-          { key: 'pendiente', label: 'Por cobrar (S/)', agg: 'sum', formato: 'money' },
-          // ---- Datos para COMISIÓN, en USD (2026-10-06) ----
-          { key: 'pu_venta_usd', label: 'P.U. venta (USD)', agg: 'ratio', formato: 'money4', num: f => f.base_usd, den: f => f.kg },
+          // Solo lo que se usa para COMISIÓN, todo en USD, por comprobante (2026-11-25)
+          { key: 'kg', label: 'Cantidad KG', agg: 'sum', formato: 'qty' },
+          { key: 'unid', label: 'Cantidad Unid', agg: 'sum', formato: 'qty' },
+          { key: 'pu_venta_usd', label: 'Precio unit. (USD)', agg: 'ratio', formato: 'money4', num: f => f.base_usd, den: f => f.kg },
+          { key: 'base_usd', label: 'Base imp. (USD)', agg: 'sum', formato: 'money' },
+          { key: 'igv_usd', label: 'IGV (USD)', agg: 'sum', formato: 'money' },
+          { key: 'total_usd', label: 'Total venta (USD)', agg: 'sum', formato: 'money' },
+          { key: 'tc_venta', label: 'T.C. (venta)', agg: 'ratio', formato: 'tc', num: f => Math.abs(f.kg) * f.tc, den: f => Math.abs(f.kg) },
           { key: 'cu_usd', label: 'Costo unit. (USD)', agg: 'ratio', formato: 'money4', num: f => f.costo_usd, den: f => f.kg },
-          { key: 'base_usd', label: 'Base imp. venta (USD)', agg: 'sum', formato: 'money' },
           { key: 'costo_usd', label: 'Costo total (USD)', agg: 'sum', formato: 'money' },
           { key: 'margen_usd', label: 'Margen (USD)', agg: 'sum', formato: 'money', semaforo: true },
-          { key: 'margen_usd_pct', label: '% margen (USD)', agg: 'ratio', num: f => f.margen_usd * 100, den: f => f.base_usd, formato: 'pct' },
-          { key: 'tc_venta', label: 'T.C. venta', agg: 'ratio', formato: 'tc', num: f => Math.abs(f.kg) * f.tc, den: f => Math.abs(f.kg) },
-          { key: 'tc_compra', label: 'T.C. compra', agg: 'ratio', formato: 'tc', num: f => Math.abs(f.kg) * f.tc_compra, den: f => f.tc_compra ? Math.abs(f.kg) : 0 }
+          { key: 'margen_usd_pct', label: 'Margen %', agg: 'ratio', num: f => f.margen_usd * 100, den: f => f.base_usd, formato: 'pct' }
         ],
         filtros: [
           { key: 'buscar', label: 'Buscar', tipo: 'texto', campos: ['vendedor', 'cliente', 'comprobante', 'producto', 'lote', 'packing'], placeholder: 'Vendedor, cliente, comprobante, producto, lote o PK...' },
           _filtroVendedor(filasVend),
           { key: 'rango', label: 'Emisión', tipo: 'rango', campo: 'fecha' }
         ],
-        agruparPorDefecto: ['vendedor'],
-        medidasPorDefecto: ['base', 'n_comp', 'ticket', 'clientes', 'margen', 'margen_pct', 'cobrado', 'pendiente'],
+        agruparPorDefecto: ['vendedor', 'comprobante'],
+        medidasPorDefecto: ['kg', 'unid', 'pu_venta_usd', 'base_usd', 'igv_usd', 'total_usd', 'tc_venta', 'cu_usd', 'costo_usd', 'margen_usd', 'margen_usd_pct'],
         kpis: (f) => {
-          const base = f.reduce((s, x) => s + x.base, 0)
-          const marg = f.reduce((s, x) => s + x.margen, 0)
-          const pend = f.reduce((s, x) => s + x.pendiente, 0)
+          const base = f.reduce((s, x) => s + x.base_usd, 0)
+          const marg = f.reduce((s, x) => s + x.margen_usd, 0)
           const sinC = f.reduce((s, x) => s + x.sin_costo, 0)
           return [
-            { label: 'Ventas sin IGV (S/)', valor: base, formato: 'money' },
-            { label: 'Margen bruto (S/)', valor: marg, formato: 'money', color: marg >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
+            { label: 'Base imp. (USD)', valor: base, formato: 'money' },
+            { label: 'Margen (USD)', valor: marg, formato: 'money', color: marg >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
               sub: sinC ? `⚠ ${sinC} línea(s) sin costo inflan el margen` : '' },
-            { label: '% margen', valor: base ? marg / base * 100 : 0, formato: 'pct' },
-            { label: 'Por cobrar (S/)', valor: pend, formato: 'money', color: 'var(--color-warning)' },
+            { label: 'Margen %', valor: base ? marg / base * 100 : 0, formato: 'pct' },
+            { label: 'Comprobantes', valor: new Set(f.map(x => x.comprobante)).size, formato: 'int' },
             { label: 'Vendedores', valor: new Set(f.map(x => x.vendedor)).size, formato: 'int' }
           ]
         }

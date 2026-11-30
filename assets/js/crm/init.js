@@ -29,8 +29,9 @@ async function esperarEmpresa() {
 }
 
 // ---------- pestañas ----------
-const TABS = { cot: tCot, cli: tCli, stk: tStk, pre: tPre, cat: tCat, web: tWeb, map: tMapa, doc: tDoc }
+const TABS = { cot: tCot, seg: tSeg, cli: tCli, stk: tStk, pre: tPre, cat: tCat, web: tWeb, map: tMapa, doc: tDoc }
 function ir(t) {
+  if (t === 'stk') { location.href = 'inventario.html'; return }   // 2026-11-28: el stock vive en Inventario
   if (!TABS[t]) t = 'cot'
   if (['pre', 'cat', 'web'].includes(t) && !yo.esGestor) t = 'cot'
   tab = t; clearInterval(timer)
@@ -87,6 +88,22 @@ async function detalleCot(id) {
       try { await D.addSeguimiento({ cotizacion_id: id, tipo: $('#nt').value, detalle: $('#nd').value.trim(), user_id: yo.id, proxima_accion: $('#np').value || null }); detalleCot(id) } catch (e) { fail(e) }
     }
   } catch (e) { box.innerHTML = U.err(e.message) }
+}
+
+// ---------- 👥 CLIENTES: SEGUIMIENTO (SQL 185) ----------
+const SG = { est: '', q: '', mios: false, rows: [] }
+async function tSeg() {
+  const v = vista('seg'); if (!v.innerHTML) v.innerHTML = U.skel()
+  if (yo && yo.vendedorId === undefined) yo.vendedorId = await D.getMiVendedorId().catch(() => null)
+  try { SG.rows = await D.getSeguimiento(emp) } catch (e) { v.innerHTML = U.err('No se pudo cargar (¿corriste el SQL 185?): ' + e.message); return }
+  const pintar = () => {
+    v.innerHTML = U.htmlSeguimiento({ ...SG, yo })
+    $('#sgq').oninput = e => { SG.q = U.norm(e.target.value); $('#sgb').innerHTML = U.filasSeguimiento(SG.rows, SG, yo) }
+    if ($('#sgm')) $('#sgm').onchange = e => { SG.mios = e.target.checked; pintar() }
+    $$('[data-sg-est]', v).forEach(b => b.onclick = () => { SG.est = SG.est === b.dataset.sgEst ? '' : b.dataset.sgEst; pintar() })
+    const q = $('#sgq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length)
+  }
+  pintar()
 }
 
 // ---------- CLIENTES ----------

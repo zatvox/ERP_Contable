@@ -28,7 +28,7 @@ import { vincularTCEnVivo } from '../tc-en-vivo.js'
 import { estaAnulado } from '../anulacion.js'
 import { descargarPDFDesdeHTML as _descargarPDFDesdeHTML, cuentasDepositoPDF, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js'   // PDF A4 con saltos de página limpios
 // Despacho + PV de lista + efecto de margen (SQL 136) y campanita de avisos (2026-11-05)
-import { htmlDespacho, ATR_PANEL_GAN, HTML_GAN_EXTRA, HTML_PV_HINT, iniciarDespacho, validarDespacho, pendientesDespacho, leerDespacho, alCambiarLineas, pintarPistaPV, lineasBajoPV, pintarGanancia } from './packing-despacho.js'
+import { htmlDespacho, ATR_PANEL_GAN, HTML_GAN_EXTRA, HTML_PV_HINT, iniciarDespacho, validarDespacho, pendientesDespacho, confirmarDireccionDespacho, leerDespacho, alCambiarLineas, pintarPistaPV, lineasBajoPV, pintarGanancia } from './packing-despacho.js'
 import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js'
 import { montarConexiones } from '../shared/detalle-conectado.js'
 
@@ -473,6 +473,7 @@ window.filtrarPacking = function () {
         : (p.venta_id ? _esc(_pkVentasMap.get(p.venta_id) || '#' + p.venta_id) : '—')}</td>
       <td class="col-acciones" data-col-tabla="packing" data-col="acciones"${_cs('acciones')}>${menuAccionesFila([
         esCot ? { icono: '✅', label: 'Confirmar → asignar N° PK', onclick: `window.confirmarCotizacionPK(${p.id})` } : null,
+        (abierto && !p._facturas?.length) ? { icono: '🧵', label: 'Crear Orden de Servicio (estampado)', onclick: `window.crearOSdesdeCOT(${p.id})` } : null,
         (['borrador', 'enviado'].includes(p.estado) && !p.venta_id && !p._facturas?.length) ? { icono: '↩️', label: 'Devolver a cotización', onclick: `window.devolverACotizacionPK(${p.id})` } : null,
         (abierto && !esCot) ? { icono: '🧾', label: 'Facturar', onclick: `window.facturarPacking(${p.id})` } : null,
         { icono: abierto ? '✏️' : '👁', label: abierto ? 'Editar' : 'Ver detalle', onclick: `window.abrirModalPacking(${p.id})` },
@@ -715,6 +716,7 @@ function _asegurarModal() {
   document.body.appendChild(sub)
 
   convertirEnBuscador('pkCliente', {
+    contactos: true,
     placeholder: 'Escribe el nombre o RUC del cliente...', sinResultados: 'Ningún cliente coincide',
     // Igual que Nueva Venta: registrar el cliente sin salir del PK. El modal
     // de cliente se mueve al final del <body> para quedar ENCIMA del modal PK
@@ -1186,6 +1188,7 @@ window.guardarPacking = async function () {
     }
     if (!fecha) { showToast('Ingresa la fecha de emisión', 'warning'); return }
     if (!_pkLineas.length) { showToast('Agrega al menos un producto', 'warning'); return }
+    await confirmarDireccionDespacho()
     const errDesp = validarDespacho()
     if (errDesp) { showToast(errDesp, 'warning', 6000); document.getElementById('pkDespSec')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
     { const pend = pendientesDespacho(); if (pend.length) showToast(`Se guarda con despacho pendiente (${pend.join(', ')}). Complétalo antes de emitir la guía.`, 'info', 7000) }
@@ -1279,10 +1282,14 @@ window.guardarPacking = async function () {
           detalle: `${cliente} — ${det}`, url: urlConBusqueda('ventas.html', 'packing', cliente), ref_tabla: 'packing', ref_id: pk.id })
       } else if (_pkEditId) await resolverAviso('cot_bajo_pv_lista', 'packing', pk.id)
     } catch (e) { console.warn('aviso PV lista:', e.message) }
+    // Orden de servicio (2026-11-26): cotización con tela estampada SIN stock → ofrece crear la OS
+    let _ofrecerOS = false
+    try { _ofrecerOS = _pkModoCot && !_pkEditId && _pkLineas.some(l => /ESTAMPAD/i.test(l.descripcion || '') && (_stockTotalPorItem(l.item_id)?.totalKg || 0) <= 0) } catch { /* sin aviso */ }
     window.closeModal('modal-packing')
     if (_pkEditId && Object.keys(_prevFact).length) await recalcularEstadoPacking(pk.id)
     await renderPacking(true)
     if (window._pkFacturarTrasGuardar) { window._pkFacturarTrasGuardar = false; await window.facturarPacking(pk.id) }
+    else if (_ofrecerOS && confirm(`${pk.numero}: la tela estampada no tiene stock.\n¿Crear una Orden de Servicio de estampado para esta cotización?`)) window.crearOSdesdeCOT(pk.id)
   } catch (e) { showToast('Error: ' + e.message, 'danger', 7000) }
   finally { btn.disabled = false }
 }
@@ -1729,6 +1736,11 @@ export function numeroALetras(monto, moneda = 'PEN') {
   return `${partes.join(' ') || 'CERO'} ${mon} Y ${cent ? _menorMil(cent) : 'CERO'} CENTAVOS`
 }
 
+/** Término de despacho tal como sale IMPRESO (redacción formal; en pantalla se usan textos cortos). Igual en la app móvil. */
+const _DESPACHO_PDF = {
+  recoge_cliente: 'Recojo en nuestro almacén, por cuenta del cliente',
+  despacho: 'Entrega en el local del cliente (flete incluido en el precio)'
+}
 /** HTML del PDF del PK (lo usan la vista previa y la descarga) — 2026-11-12. */
 async function _htmlPDFPacking(pk, { cuentas = true } = {}) {
   {
@@ -1782,6 +1794,8 @@ async function _htmlPDFPacking(pk, { cuentas = true } = {}) {
     <span class="k">ORDEN DE COMPRA</span><span>${_esc(pk.orden_compra_cliente || '')}</span>
     <span class="k">F. VALIDEZ</span><span>${_esc(fechaDMY(pk.fecha_validez, ''))}</span>
     <span class="k">MONEDA</span><span>${pk.moneda === 'USD' ? 'DÓLARES' : 'SOLES'}</span>
+    ${_DESPACHO_PDF[pk.termino_despacho] ? `<span class="k">DESPACHO</span><span>${_DESPACHO_PDF[pk.termino_despacho]}</span>` : ''}
+    ${pk.termino_despacho === 'despacho' && (pk.despacho_direccion || pk.despacho_distrito) ? `<span class="k">LUGAR DE ENTREGA</span><span>${_esc([pk.despacho_direccion, pk.despacho_distrito].filter(Boolean).join(' - '))}</span>` : ''}
   </div>
   <table class="l"><thead><tr><th>Descripción</th><th class="n">N° Unid.</th><th class="n">Peso unit.</th><th class="n">Cantidad</th><th class="n">UdM</th><th class="n">${_pdfIGV.colP}</th><th class="n">${_pdfIGV.colT}</th></tr></thead><tbody>
     ${lineas.map(l => { const un = +l.cantidad_unidades || 0; const pu = un > 0 ? (+l.cantidad || 0) / un : 0
@@ -1884,4 +1898,10 @@ window._pkPrevDescargar = async function () {
     }
   } catch (e) { showToast('Error al generar PDF: ' + e.message, 'danger') }
   finally { btn.disabled = false; btn.textContent = '⬇ Descargar PDF' }
+}
+
+/** Ventas → Orden de Servicio (estampado): carga la pantalla de Compras solo cuando se necesita. */
+window.crearOSdesdeCOT = async function (packingId) {
+  try { await import('../compras/ordenes-servicio.js'); await window.osNuevaDesdeCOT(packingId) }
+  catch (e) { console.error(e); showToast('No se pudo abrir la orden de servicio: ' + e.message, 'danger', 7000) }
 }

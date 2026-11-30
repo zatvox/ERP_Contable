@@ -17,6 +17,7 @@ import { _invalidarCacheVentas } from './anulacion.js'
 import '../shared/despacho-viaje.js'
 import { _esc } from './init.js'
 import { _guiaEstaVigente } from './ventas-editar.js'
+import { reduccionDespachoPorNC } from './despacho-nc.js'
 import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js'
 
 /** Compara lo despachado (detalle_guias_despacho_venta) contra lo vendido (detalle_ventas) y actualiza ventas.estado_despacho. */
@@ -36,13 +37,22 @@ export async function _recalcularEstadoDespachoVenta(ventaId) {
     if (guiasAnuladas.has(d.guia_id)) continue
     despachadoPorDetalle[d.detalle_venta_id] = (despachadoPorDetalle[d.detalle_venta_id] || 0) + (parseFloat(d.cantidad) || 0)
   }
+  // 2026-11-28: lo que sus NC sacaron del despacho (NC total → todo; devolución por ítem → esa cantidad)
+  let red = { porDetalle: {} }
+  try { red = await reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs despacho:', e.message) }
   let totalVendido = 0, totalDespachado = 0
   for (const d of (detalles || [])) {
-    totalVendido += parseFloat(d.cantidad) || 0
-    totalDespachado += Math.min(parseFloat(d.cantidad) || 0, despachadoPorDetalle[d.id] || 0)
+    const debe = Math.max(0, (parseFloat(d.cantidad) || 0) - (red.porDetalle[d.id] || 0))
+    totalVendido += debe
+    totalDespachado += Math.min(debe, despachadoPorDetalle[d.id] || 0)
   }
+  // Guía vigente con NC total: si la mercadería NO volvió (sin reingreso) sigue "despachado";
+  // si la NC la reingresó toda al stock → no queda nada afuera → 'anulada_nc'.
+  const salido = Object.values(despachadoPorDetalle).reduce((a, q) => a + q, 0)
+  const salioAlgo = salido - (red.reingresado || 0) > 0.0001
   let estado = 'pendiente'
-  if (totalDespachado > 0 && totalDespachado + 0.0001 >= totalVendido) estado = 'despachado'
+  if (totalVendido <= 0.0001) estado = salioAlgo ? 'despachado' : 'anulada_nc'
+  else if (totalDespachado > 0 && totalDespachado + 0.0001 >= totalVendido) estado = 'despachado'
   else if (totalDespachado > 0) estado = 'parcial'
   await updateVenta(ventaId, { estado_despacho: estado })
 }

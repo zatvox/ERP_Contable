@@ -86,13 +86,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     // filtrado en vivo. El <select> original sigue existiendo oculto, así que
     // todo el código que lee .value o escucha 'change' funciona igual.
     convertirEnBuscador('ventaContactId', {
+      contactos: true,
       placeholder: 'Escribe el nombre o RUC del cliente...',
       sinResultados: 'Ningún cliente coincide',
       alCrearNuevo: { label: 'Registrar cliente nuevo', onClick: () => window.abrirFormularioCliente?.() }
     })
     convertirEnBuscador('ventaItemSelect', { placeholder: 'Escribe el producto o SKU...', sinResultados: 'Sin productos con stock' })
     convertirEnBuscador('ventaVendedor', { placeholder: 'Sin asignar — escribe para buscar...', sinResultados: 'Sin vendedores' })
-    convertirEnBuscador('cotCliente', { placeholder: 'Escribe el nombre del cliente...' })
+    convertirEnBuscador('cotCliente', { placeholder: 'Escribe el nombre del cliente...', contactos: true })
     convertirEnBuscador('gdVenta', { placeholder: 'Escribe el N° de venta o cliente...', sinResultados: 'Sin ventas pendientes de despacho' })
 
     // Cotizaciones en standby: no se precarga (tab oculto en el HTML)

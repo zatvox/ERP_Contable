@@ -89,7 +89,7 @@ export function convertirEnBuscador(selector, o = {}) {
   const host = document.createElement('div'); host.className = 'bv-block'
   select.parentNode.insertBefore(host, select); select.style.display = 'none'
   if (select.required) { select.required = false; select.dataset.eraRequired = '1' }   // oculto + required bloquearía el submit nativo
-  const leer = () => [...select.options].filter(x => x.value !== '').map(x => ({ v: x.value, l: x.textContent.trim() }))
+  const leer = () => [...select.options].filter(x => x.value !== '').map(x => ({ v: x.value, l: x.textContent.trim(), sub: o.contactos ? (window.__asocContactos?.get(String(x.value)) ? 'Contacto: ' + window.__asocContactos.get(String(x.value)) : '') : '' }))
   const nuevo = o.alCrearNuevo ? { label: o.alCrearNuevo.label, onClick: o.alCrearNuevo.onClick } : null
   const bv = crearBuscador(host, { opciones: leer(), valor: select.value, placeholder: o.placeholder || 'Buscar…', flotante: true, nuevo,
     onChange: v => { select.value = v; select.dispatchEvent(new Event('change', { bubbles: true })) } })
@@ -113,7 +113,7 @@ export async function buscadorContacto(host, { roles = null, valor = '', placeho
   const { getContacts } = await import('../supabase-data.js')
   const filtra = c => c.activo !== false && (!roles || (Array.isArray(c.tipo_contacto) ? c.tipo_contacto : [c.tipo_contacto]).some(t => roles.includes(String(t || '').toLowerCase())))
   let lista = []
-  const aOps = () => lista.map(c => ({ v: c.id, l: c.nombre || c.razon_social || ('Contacto ' + c.id), sub: [c.tipo_documento, c.nro_documento].filter(Boolean).join(' ') }))
+  const aOps = () => lista.map(c => ({ v: c.id, l: c.nombre || c.razon_social || ('Contacto ' + c.id), sub: [c.tipo_documento, c.nro_documento, window.__asocContactos?.get(String(c.id)) ? 'Contacto: ' + window.__asocContactos.get(String(c.id)) : ''].filter(Boolean).join(' · ') }))
   const cargar = async forzar => { lista = ((await getContacts(forzar)) || []).filter(filtra).sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''))) }
   await cargar(false)
   const bv = crearBuscador(host, { opciones: aOps(), valor, placeholder, flotante: true,

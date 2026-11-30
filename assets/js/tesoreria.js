@@ -622,7 +622,7 @@ window.onCambiarCategoriaGasto = function () {
   if (!cat) return
   // La categoría PRECARGA, no impone: el usuario puede cambiarlo.
   if (cat.destino_sugerido) _v('gasDestino', cat.destino_sugerido)
-  if (cat.ambito_sugerido && !_editGastoId) { _v('gasAmbito', cat.ambito_sugerido); window.onCambiarAmbitoGasto() }
+  if (cat.ambito_sugerido === 'empresa' && !_editGastoId) { _v('gasAmbito', 'empresa'); window.onCambiarAmbitoGasto() }   // familiar apagado (2026-11-28)
   _setChk('gasDeducible', !!cat.deducible_defecto && _g('gasSustento') !== 'sin_documento')
   window.onCambiarDestinoGasto()
   window.onCambiarSustentoGasto()

@@ -13,6 +13,7 @@ import { renderCompras } from './compras-lista.js'
 import { cargarCuentasGastoSelect, cargarItemsSelect, cargarProveedoresSelect } from './formularios.js'
 import { renderGuias } from './guias-ingreso-lista.js'
 import { renderOrdenes } from './ordenes-compra.js'
+import { renderOS } from './ordenes-servicio.js'
 import { renderProveedores } from './proveedores.js'
 import { construirReporteCompras } from './reportes.js'
 
@@ -123,6 +124,7 @@ function initTabsCompras() {
       }
 
       if (tab === 'ordenes') await renderOrdenes()
+      if (tab === 'servicios') await renderOS()
       if (tab === 'compras') await renderCompras()
       if (tab === 'guias') await renderGuias()
       if (tab === 'proveedores') await renderProveedores()

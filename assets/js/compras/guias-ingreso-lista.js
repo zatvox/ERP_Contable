@@ -17,6 +17,7 @@ import { _compararValoresOrden, _thOrdenable, renderCompras } from './compras-li
 import { renderDevolucionesPendientes } from './devolucion-proveedor.js'
 import { conteoAdjuntosGuias, alCambiarAdjuntosGuia } from './adjuntos-guia.js'
 import { eliminarAdjuntosDe } from '../supabase-data.js'
+import { query } from '../supabase-client.js'
 
 // ============================================================================
 // GUÍA DE REMISIÓN (recepción de mercadería de una compra ya registrada)
@@ -364,7 +365,32 @@ export async function _planRevertirGuiaIngreso(id) {
     // segundo caso no se puede borrar: hay que restar solo lo que aportó.
     const loCreoEstaGuia = lote.guia_id === id
 
+    // Lote COMPARTIDO (2026-11-25): varias guías parciales de una misma compra
+    // (p.ej. 1 por contenedor) caen en el mismo lote (UNIQUE item+lote+compra).
+    // El lote lo "creó" la primera, pero si otras guías también lo alimentan NO se
+    // puede borrar entero al eliminar la primera: se descuenta solo lo suyo y el
+    // lote pasa a pertenecer a otra de las guías (guia_id).
+    let otrasGuiasDelLote = []
     if (loCreoEstaGuia) {
+      try {
+        const dets = (await query('detalle_guias_ingreso_compra', { lote_id: lote.id })) || []
+        otrasGuiasDelLote = dets.filter(x => x.guia_id !== id)
+      } catch (e) { console.warn('Lote compartido:', e.message) }
+    }
+    const loComparte = loCreoEstaGuia && otrasGuiasDelLote.length > 0
+
+    if (loComparte) {
+      if (actual + 0.0001 < original) {
+        const item = await getItemById(dg.item_id)
+        vendidos.push(`${item?.nombre || 'Item #' + dg.item_id} (lote ${lote.numero_lote}): quedan ${actual} pero esta guía aportó ${original}`)
+      } else {
+        lotesADescontar.push({
+          lote, cantidad: original, unidades: parseFloat(dg.cantidad_unidades) || 0,
+          ubicacion_id: dg.ubicacion_id, item_id: dg.item_id,
+          reasignarGuiaA: otrasGuiasDelLote[0].guia_id
+        })
+      }
+    } else if (loCreoEstaGuia) {
       const vendido = parseFloat((original - actual).toFixed(4))
       if (vendido > 0) {
         const item = await getItemById(dg.item_id)
@@ -446,7 +472,7 @@ export async function _aplicarReversionGuiaIngreso(id, plan) {
     for (const d of plan.lotesADescontar) {
       const nuevaCant = parseFloat(Math.max(0, (parseFloat(d.lote.cantidad) || 0) - d.cantidad).toFixed(4))
       const nuevaUnid = parseFloat(Math.max(0, (parseFloat(d.lote.cantidad_unidades) || 0) - d.unidades).toFixed(4))
-      await updateLote(d.lote.id, { cantidad: nuevaCant, cantidad_unidades: nuevaUnid })
+      await updateLote(d.lote.id, { cantidad: nuevaCant, cantidad_unidades: nuevaUnid, ...(d.reasignarGuiaA ? { guia_id: d.reasignarGuiaA } : {}) })
 
       if (d.ubicacion_id) {
         const filas = await getStockUbicacionesByLote(d.lote.id)

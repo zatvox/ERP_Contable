@@ -84,11 +84,14 @@ function _reglas(d) {
     if (sinV.length) add('voucher_falta', 'alerta', 'Pagos', `Falta el voucher de ${sinV.length} pago${sinV.length > 1 ? 's' : ''} a Aduanas`,
       sinV.map(([t, e, id]) => `${esc(t)} ${ref('Subir voucher', `window.subirVoucherPago('${e}', ${id})`, 'Adjuntar el voucher del pago')}`).join(' · '))
     const tribAj = a => num(a.ad_valorem_usd) + num(a.ipm_usd) + num(a.igv_usd) + num(a.intereses_usd)
+    const menos = (d.apps || []).filter(x => ['ajuste_valor', 'ajuste_percepcion'].includes(x.doc_tipo) && /\[cierra: pagado/.test(x.concepto || ''))
+    if (menos.length) add('ajuste_pagado_menos', 'alerta', 'Aduanas', `Ajuste pagado por menos que la orden (${menos.length})`,
+      menos.map(x => `${esc(String(x.concepto).replace(/\s*\[cierra:[^\]]*\]/, ''))}: ${esc((String(x.concepto).match(/\[cierra: (pagado[^\]]*)\]/) || [])[1] || '')}`).join('<br>') + ' · Confirma con el agente si queda saldo por cobrar.')
     const ajPend = (d.ajustes || []).filter(a => a.estado === 'pendiente')
     if (ajPend.length) add('ajuste_por_pagar', 'alerta', 'Aduanas', `Ajuste de valor por pagar (${ajPend.length})`,
       ajPend.map(a => a.numero ? `Liquidación ${esc(a.numero)} · ${usd(tribAj(a))} por pagar en el banco ${ref('Ver ajuste', `window.abrirAjusteValor(${a.id})`, 'Abrir el ajuste de valor')}`
         : `Notificación ${esc(a.numero_notificacion || '')}: falta registrar la liquidación de cobranza ${ref('Ver ajuste', `window.abrirAjusteValor(${a.id})`, 'Abrir el ajuste de valor')}`).join(' · '))
-    if (!costos.some(k => !k.anulado && k.concepto_codigo === 'boletin_quimico')) add('boletin_confirmar', 'info', 'Aduanas', '¿Aduanas solicitó boletín químico?',
+    if (/naranja|rojo/i.test(dam.canal_aduanero || '') && !costos.some(k => !k.anulado && k.concepto_codigo === 'boletin_quimico')) add('boletin_confirmar', 'info', 'Aduanas', '¿Aduanas solicitó boletín químico?',
       `Confirma si te lo cobraron. Si sí: ${ref('Registrar boletín', 'window.abrirBoletinQuimico()', 'Registrar la liquidación del boletín')}. Si no, marca este aviso como revisado.`)
     if (!dam.fecha_levante) add('dam_sin_levante', 'alerta', 'Aduanas', 'Levante sin fecha',
       `Falta la fecha de levante en la ${rDAM('DAM')}. Sin ella no se aplica el costo al lote.`)
@@ -147,7 +150,7 @@ function _reglas(d) {
   }
 
   // Lotes / guía / liquidación
-  if (!guias.length) add('sin_guia', 'alerta', 'Ingreso', 'Sin guía de ingreso vinculada', `Vincula la guía de ingreso: ${rGuia('abrir guías')}.`)
+  if (!guias.length) add('sin_guia', d.dam?.fecha_levante ? 'alerta' : 'info', 'Ingreso', 'Sin guía de ingreso vinculada', `Vincula la guía de ingreso: ${rGuia('abrir guías')}.`)
   // Guías sin datos de traslado (ya se recibió la mercadería pero falta la guía de remisión del puerto al almacén)
   const sinTras = guias.filter(g => !remisiones.some(r => r.guia_ingreso_id === g.id))
   if (sinTras.length) add('guia_sin_traslado', 'alerta', 'Ingreso', `Guía de ingreso sin datos de traslado (${sinTras.length})`,
@@ -215,6 +218,12 @@ function _todas(d) {
   return [...reglas, ...notas]
 }
 
+/** Conteo de avisos vivos por gravedad (para el contador junto al selector de carpeta). */
+export function resumenObservaciones(d) {
+  const v = _todas(d || window.hcUltimo?.d).filter(f => !f.resuelta && f.sev !== 'ok')
+  return { critica: v.filter(f => f.sev === 'critica').length, alerta: v.filter(f => f.sev === 'alerta').length, info: v.filter(f => f.sev === 'info').length }
+}
+
 /** HTML del bloque. d = datos de la hoja (window.hcUltimo.d). */
 export function observacionesHtml(d) {
   const todas = _todas(d || window.hcUltimo?.d)
@@ -225,7 +234,21 @@ export function observacionesHtml(d) {
       <div class="ob-ico">${(SEV[f.sev] || SEV.info)[0]}</div>
       <div class="ob-cuerpo"><div class="ob-tit">${f.tit} ${f.cat ? `<small>${esc(f.cat)}</small>` : ''}</div><div class="ob-det">${f.det || ''}</div></div>
       <div class="ob-acc">${f.sev === 'ok' ? '' : `<button type="button" class="btn btn-secondary btn-small" title="${f.resuelta ? 'Reabrir' : 'Marcar como revisada'}" onclick="${f.nota ? `window.obResolverNota(${f.id}, ${!f.resuelta})` : `window.obResolverRegla('${f.key.slice(2)}', ${!f.resuelta})`}">${f.resuelta ? '↩' : '✓'}</button>`}</div></div>`
-  const prior = todas.filter(f => f.sev !== 'ok'), oks = todas.filter(f => f.sev === 'ok')
+  // Una línea por tipo: reglas «xxx_<id>» (un aviso por ítem) se juntan en «Título (N)»
+  const agrupar = arr => {
+    const g = new Map(), out = []
+    for (const f of arr) {
+      const m = !f.nota && /^r:(.+)_\d+$/.exec(f.key || '')
+      if (!m) { out.push(f); continue }
+      const k = m[1] + '|' + f.sev + '|' + f.resuelta
+      if (!g.has(k)) { const c = { ...f, n: 0, dets: [] }; g.set(k, c); out.push(c) }
+      const c = g.get(k); c.n++; c.dets.push(f.det)
+    }
+    return out.map(f => f.n > 1 ? { ...f, tit: `${f.tit} (${f.n})`, det: f.dets.filter(Boolean).slice(0, 4).join('<br>') + (f.n > 4 ? `<br>… y ${f.n - 4} más` : ''), key: f.key } : f)
+  }
+  const todasAg = agrupar(todas)
+  const prior = todasAg.filter(f => f.sev === 'critica' || f.sev === 'alerta'), infos = todasAg.filter(f => f.sev === 'info'), oks = todasAg.filter(f => f.sev === 'ok')
+  const nCrit = prior.filter(f => f.sev === 'critica' && !f.resuelta).length
   const sec = (tit, arr, cerrado) => arr.length ? `<details class="ob-sec" ${cerrado ? '' : 'open'}><summary>${tit} <small>(${arr.length})</small></summary>${arr.map(fila).join('')}</details>` : ''
   const form = _notaAbierta ? `<div class="ob-nota-form">
       <input id="obNotaTit" class="form-control" placeholder="Título de la nota">
@@ -235,7 +258,7 @@ export function observacionesHtml(d) {
       <button type="button" class="btn btn-secondary btn-small" onclick="window.obAgregar()">Cancelar</button></div>` : ''
   return `<div class="cr-wrap ob-wrap"><div class="cr-head">Conclusiones y alertas <span>· ${vivas.filter(f => f.sev !== 'ok').length} por revisar · calculadas con lo registrado</span> ${chips}
       <button type="button" class="btn btn-secondary btn-small" style="margin-left:auto;" onclick="window.obAgregar()">+ Nota</button></div>${form}
-    ${sec('Alertas e incongruencias', prior, false) || '<div class="dm-nota">Sin alertas: los datos registrados no muestran incongruencias.</div>'}${sec('Lo que se registró (conclusiones)', oks, true)}</div>`
+    ${sec('Alertas e incongruencias', prior, nCrit === 0) || '<div class="dm-nota">Sin alertas: los datos registrados no muestran incongruencias.</div>'}${sec('Avisos informativos 🔵', infos, true)}${sec('Lo que se registró (conclusiones)', oks, true)}</div>`
 }
 
 const _repintar = async () => { await cargarObservaciones(_carpetaId); window.renderHojaCosteo?.() }

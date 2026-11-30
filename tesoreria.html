@@ -162,7 +162,7 @@
                   <select id="gasFiltroCaja" onchange="window.cargarGastos()">
                     <option value="">-- Todas las cajas --</option>
                   </select>
-                  <select id="gasFiltroAmbito" onchange="window.cargarGastos()">
+                  <select id="gasFiltroAmbito" onchange="window.cargarGastos()" hidden><!-- 2026-11-28: Tesorería solo empresa -->
                     <option value="">Todos los ámbitos</option>
                     <option value="empresa">Empresa</option>
                     <option value="familiar">Familiar</option>
@@ -365,7 +365,7 @@
           <div class="reporte-tabs" style="margin-bottom:14px;">
             <button class="btn btn-secondary btn-small" onclick="window.reporteTes('categoria')">Por categoría</button>
             <button class="btn btn-secondary btn-small" onclick="window.reporteTes('responsable')">Por responsable</button>
-            <button class="btn btn-secondary btn-small" onclick="window.reporteTes('ambito')">Empresa vs. Familiar</button>
+            <button class="btn btn-secondary btn-small" onclick="window.reporteTes('ambito')" hidden>Empresa vs. Familiar</button>
             <button class="btn btn-secondary btn-small" onclick="window.reporteTes('deducible')">Deducible vs. no deducible</button>
             <button class="btn btn-secondary btn-small" onclick="window.reporteTes('fijo_variable')">Costo fijo vs. variable</button>
           </div>
@@ -444,12 +444,11 @@
         </div>
 
         <!-- Fila 2: ámbito | empresa | categoría | responsable -->
-        <div style="display:grid; grid-template-columns:1fr 1.2fr 1.4fr 1.4fr; gap:12px;">
-          <div class="form-group">
+        <div style="display:grid; grid-template-columns:1.2fr 1.4fr 1.4fr; gap:12px;">
+          <div class="form-group" hidden><!-- 2026-11-28: Tesorería solo empresa (ámbito fijo) -->
             <label>Ámbito *</label>
             <select id="gasAmbito" onchange="window.onCambiarAmbitoGasto()">
               <option value="empresa">Empresa</option>
-              <option value="familiar">Familiar</option>
             </select>
           </div>
           <div class="form-group" id="gasGrupoEmpresa">
@@ -745,7 +744,6 @@
             <select id="catAmbito">
               <option value="">Ambos</option>
               <option value="empresa">Empresa</option>
-              <option value="familiar">Familiar</option>
             </select>
           </div>
           <div class="form-group">

@@ -64,7 +64,7 @@ window.lcResetAnchos = function () {
   showToast('Anchos restablecidos', 'success', 1500)
 }
 
-const AMBITOS = { empresa: 'Empresa', familiar: 'Familiar' }
+const AMBITOS = { empresa: 'Empresa' }   // 2026-11-28: Tesorería solo empresa (familiar apagado)
 const DESTINOS = {
   gasto_operativo: 'Gasto operativo',
   costo_venta: 'Costo de venta',
@@ -90,7 +90,7 @@ const COLS = [
   { k: 'saldo',                 t: 'Saldo',      tipo: 'calc',     ro: true,  w: 96, soloUnaCaja: true },
   // ── a partir de aquí, las especiales
   { k: 'caja_nombre',  t: 'Caja',     tipo: 'texto', ro: true, w: 112, soloVariasCajas: true, especial: true },
-  { k: 'ambito',       t: 'Ámbito',   tipo: 'enum',  opciones: AMBITOS,  w: 84, especial: true },
+  // { k: 'ambito', … }  2026-11-28: columna Ámbito quitada (Tesorería solo empresa)
   { k: 'destino_costo',t: 'Destino',  tipo: 'enum',  opciones: DESTINOS, w: 118, especial: true },
   { k: 'deducible',    t: 'Ded.',     tipo: 'bool',  w: 46,  especial: true },
   { k: 'adjuntos',     t: '📎',       tipo: 'texto', ro: true, w: 38,  especial: true },
@@ -833,7 +833,7 @@ async function _intentarCrearFilaNueva() {
   // es familiar aunque salga de la caja de la empresa. Al revés (heredarlo de
   // la caja) es el error que mezclaría lo familiar dentro de Jhiro.
   const catSel = _buscarEnCatalogo('categorias', n.categoria_gasto_id)
-  const ambito = n.ambito || catSel?.ambito_sugerido || caja?.ambito || 'empresa'
+  const ambito = 'empresa'   // 2026-11-28: Tesorería solo empresa
   const empresaId = ambito === 'familiar' ? null : (caja?.empresa_id || empresaTrabajo() || null)
   const base = {
     ambito, empresa_id: empresaId,

@@ -777,3 +777,26 @@ body.ui-moderna .modal .pp-drop-link { display: inline !important; text-transfor
 @keyframes hcxPulso { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
 .hcx-ci-activo strong { padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--color-primary,#6366f1) 22%, transparent); color: var(--text-primary); }
 @media (prefers-reduced-motion: reduce) { .hcx-ci-on::first-letter { animation: none } }
+
+/* ── 2026-11-27 · Formularios simples de 1 columna → 2 columnas automáticas ──
+   Solo aplica a <form> cuyos hijos directos son únicamente .form-group (más
+   inputs ocultos, cabecera o pie del modal). Formularios con secciones, tablas
+   o grillas propias NO se tocan. Textareas, cabecera y pie ocupan todo el ancho. */
+body.ui-moderna .modal-content > form:not(:has(> :not(.form-group, input[type=hidden], .modal-header, .modal-footer))) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; align-items: start;
+}
+body.ui-moderna .modal-content > form:not(:has(> :not(.form-group, input[type=hidden], .modal-header, .modal-footer))) > :is(.form-group:has(textarea), .modal-header, .modal-footer) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  body.ui-moderna .modal-content > form:not(:has(> :not(.form-group, input[type=hidden], .modal-header, .modal-footer))) { grid-template-columns: 1fr; }
+}
+
+/* Secciones plegables de la hoja de costeo (Proveedor, Documentos) */
+.hc-col > summary .btn { float: right; margin-top: -3px; }
+.hc-col[open] > summary { margin-bottom: 6px; }
+
+/* Resumen en línea de la sección Proveedor cuando está plegada: oculto al abrirla (ya se ve todo) */
+.hc-col > summary .hc-rc { display: inline-block; margin: 2px 0 2px 8px; padding: 1px 9px; border-radius: 999px; font-size: .74rem; font-weight: 500; color: var(--text-secondary); background: var(--bg-tertiary, rgba(148,163,184,.12)); border: 1px solid var(--border-color); white-space: nowrap; }
+.hc-col > summary .hc-rc b { color: var(--text-primary); font-weight: 600; }
+.hc-col[open] > summary .hc-rc { display: none; }

@@ -428,9 +428,20 @@ export function invalidateContactsCache() {
   _contactsPromise = null
 }
 
+/** Contacto asociado (SQL 169): deja en window.__asocContactos un Map id → nombre del asociado, para que los buscadores
+ *  de clientes también encuentren la razón social escribiendo el nombre de la persona de contacto. */
+function _mapearAsociados(lista) {
+  try {
+    const arr = lista || [], byId = new Map(arr.map(c => [c.id, c])), m = new Map()
+    arr.forEach(c => { const a = c.contacto_asociado_id && byId.get(c.contacto_asociado_id); if (a) m.set(String(c.id), a.nombre || '') })
+    window.__asocContactos = m
+  } catch { /* sin mapa: los buscadores siguen igual */ }
+  return lista
+}
+
 export async function getContacts(forzar = false) {
   if (forzar || !_contactsPromise) {
-    _contactsPromise = getAll('contacts')
+    _contactsPromise = getAll('contacts').then(_mapearAsociados)
   }
   return await _contactsPromise
 }
@@ -885,7 +896,7 @@ export const ADJ_CONCEPTOS = {
   voucher: 'Voucher', recibo: 'Recibo', dietario: 'Dietario del banco', otro: 'Otro', swift: 'SWIFT', correo: 'Correo de confirmación', certificado_origen: 'Certificado de origen', ficha_tecnica: 'Ficha técnica', contrato: 'Contrato',
   proforma: 'Proforma Invoice (PI)', invoice: 'Commercial Invoice (CI)', bl: 'Bill of Lading (BL)', packing: 'Packing list',
   poliza: 'Póliza de seguro', dam: 'DAM / DUA', autoliquidacion: 'Autoliquidación (duda razonable)', boletin: 'Boletín químico', notificacion_aduana: 'Notificación de Aduanas (duda razonable)', garantia: 'Orden de depósito de garantía', dam_completa: 'DAM completa (hojas A, B y DAV)',
-  liquidacion: 'Liquidación del agente', cre: 'Comprobante de retención', factura_gasto: 'Factura de gasto', rh: 'Recibo por honorarios', guia: 'Guía de remisión'
+  liquidacion: 'Liquidación del agente', cre: 'Comprobante de retención', factura_gasto: 'Factura de gasto', rh: 'Recibo por honorarios', guia: 'Guía de remisión', diseno: 'Diseño (estampado)'
 }
 // Se acepta CUALQUIER tipo de archivo (PDF, fotos, Excel, correos .eml/.msg, zip...). Solo los PDF e
 // imágenes tienen previsualización; el resto se descarga. Se bloquean los ejecutables por seguridad.
@@ -2455,6 +2466,11 @@ export async function addDecolectaConsultaLog(tipo, numero, exitosa = true, mens
  * Retorna { periodo, usadas, limite, restantes, porcentaje }.
  */
 export async function getDecolectaUsoMesActual() {
+  // SQL 177: ciclo real de la cuenta (día de corte), todos los tenants, ajuste y ahorros por caché
+  try {
+    const { data, error } = await supabase.rpc('decolecta_uso_ciclo', { p_offset: 0 })
+    if (!error && data) return data
+  } catch (_) { /* sin SQL 177: cálculo antiguo por mes calendario */ }
   const hoy = new Date()
   const periodo = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`
   const desde = `${periodo}-01T00:00:00`

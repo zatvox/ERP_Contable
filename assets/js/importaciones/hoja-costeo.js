@@ -27,7 +27,7 @@ import { ojoBtn } from '../shared/ver-editar.js'
 import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js'
 import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js'
 import { sincronizarComprasCarpeta } from './ci-compra.js'
-import { cargarObservaciones, observacionesHtml } from './observaciones-carpeta.js'
+import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)
@@ -122,15 +122,17 @@ window.hcModoFD = m => {
 }
 
 // ─── Datos ──────────────────────────────────────────────────────────────────
-async function _cargar() {
+async function _cargar(carpetaArg = null, ciArg = null) {
   await esperarContextoEmpresa()
-  const carpeta = window.carpetaActual || null
-  const ci = window.costeoActual?.id ? window.costeoActual : null
+  const carpeta = carpetaArg || window.carpetaActual || null
+  const ci = carpetaArg ? ciArg : (window.costeoActual?.id ? window.costeoActual : null)
   if (!carpeta) return null
-  // Autocuración: todo CI de la carpeta debe estar en Compras + CxP (y su pagado al día). No bloquea el dibujo de la hoja.
-  sincronizarComprasCarpeta(carpeta.id).catch(e => console.warn('sync CI→Compras', e))
   const carpetaId = carpeta.id
-  await cargarObservaciones(carpetaId)
+  if (!carpetaArg) {   // solo la carpeta abierta: sincroniza y carga observaciones (el cálculo para otros reportes no tiene efectos)
+    // Autocuración: todo CI de la carpeta debe estar en Compras + CxP (y su pagado al día). No bloquea el dibujo de la hoja.
+    sincronizarComprasCarpeta(carpeta.id).catch(e => console.warn('sync CI→Compras', e))
+    await cargarObservaciones(carpetaId)
+  }
   // Ola 1: TODO lo que depende solo de la carpeta/CI, en paralelo (antes eran ~25 viajes uno tras otro).
   const [cisAll, pi, costos, pagos, dams, bls, items, prov, adjs, liqs, guias, estRows, lotesC, lineasRaw, docsAll, lineasPI, vDam, vAut, vDoc, appsRaw, contRaw, familias, famLotes] = await Promise.all([
     query('comercial_invoices', { carpeta_importacion_id: carpetaId }),
@@ -180,7 +182,31 @@ async function _cargar() {
   for (const d of docsAll || []) if (docIds.has(d.id)) docs[d.id] = d
   const mapaItems = {}; for (const i of items || []) mapaItems[i.id] = i
   const vouchers = { dam: vDam, aut: vAut, doc: vDoc }
-  return { cis: cisL, damsAll, lineasPI: lineasPI || [], tcInfo, carpeta, ci, pi: piRow, costos: costosOk, pagos: pagos || [], remisiones, apps: appsRaw || [], contenedores: (contRaw || []).filter(c => (bls || []).some(b => b.id === c.bl_id)), dam: damRow, ajustes, liq, abonosAg, guias, lotesC, familias: familias || [], famLotes: famLotes || [], estadia, bls: bls || [], lineas: lineas || [], docs, mapaItems, adjuntos: [...(adjs || []), ...(adjLiq || [])], vouchers, proveedor: (prov || [])[0] || null, estimado: !ci }
+  // Archivos de los pagos al proveedor (voucher/SWIFT) y de las facturas de gasto: alimentan «Documentos de la carpeta»
+  const [advPagos, advDocs] = await Promise.all([
+    Promise.all((pagos || []).map(p => getAdjuntos('importacion_pago', p.id).catch(() => []))).then(r => r.flat()),
+    Promise.all([...docIds].map(id => getAdjuntos('documento_importacion', id).catch(() => []))).then(r => r.flat())
+  ])
+  return { cis: cisL, damsAll, lineasPI: lineasPI || [], tcInfo, carpeta, ci, pi: piRow, costos: costosOk, pagos: pagos || [], remisiones, apps: appsRaw || [], contenedores: (contRaw || []).filter(c => (bls || []).some(b => b.id === c.bl_id)), dam: damRow, ajustes, liq, abonosAg, guias, lotesC, familias: familias || [], famLotes: famLotes || [], estadia, bls: bls || [], lineas: lineas || [], docs, mapaItems, adjuntos: [...(adjs || []), ...(adjLiq || []), ...advPagos, ...advDocs], vouchers, proveedor: (prov || [])[0] || null, estimado: !ci }
+}
+
+/** Costo Perú por artículo de la HOJA DE COSTEO (US$/kg, costo de gestión) para cualquier carpeta; lo usa el Resumen final.
+ *  Devuelve { porItem: {itemId: costo}, estado: 'completo'|'sin_dam'|'sin_gastos'|'sin_ci', motivo } */
+export async function costoHojaCarpeta(carpeta) {
+  const cis = (await query('comercial_invoices', { carpeta_importacion_id: carpeta.id })) || []
+  if (!cis.length) return { porItem: {}, estado: 'sin_ci', motivo: 'Aún no hay Commercial Invoice: no hay costo real.' }
+  const acum = {}; let hayDam = false, hayGastos = false
+  for (const ci of cis.sort((a, b) => a.id - b.id)) {
+    const d = await _cargar(carpeta, ci); if (!d) continue
+    const r = _calcular(d)
+    hayDam = hayDam || !!d.dam; hayGastos = hayGastos || !!(r.locales.length || r.financ.length || r.trib.length)
+    if (r.fdUsd == null) continue
+    for (const a of r.art) { const k = a.itemId, c = a.unit * r.fdUsd; if (!k || !(a.kg > 0)) continue; const x = acum[k] || (acum[k] = { kg: 0, cs: 0 }); x.kg += a.kg; x.cs += c * a.kg }
+  }
+  const porItem = {}; for (const [k, x] of Object.entries(acum)) if (x.kg > 0) porItem[k] = x.cs / x.kg
+  const estado = !hayGastos ? 'sin_gastos' : !hayDam ? 'sin_dam' : 'completo'
+  const motivo = estado === 'sin_gastos' ? 'Hay CI pero aún no hay DAM ni gastos: el costo es solo el valor de la factura (provisional).' : estado === 'sin_dam' ? 'Falta la DAM: el costo no incluye tributos reales (provisional).' : ''
+  return { porItem, estado, motivo }
 }
 
 // ─── Cálculo ────────────────────────────────────────────────────────────────
@@ -400,7 +426,7 @@ window.hcLineasDoc = function (tipo) {
 function pagosPorTipos(d, tipos) {
   const validos = (d.pagos || []).filter(p => p.estado !== 'observado')
   if (!(d.apps || []).length) return validos.filter(p => tipos.includes(p.tipo))
-  const DOC = { anticipo: 'oc_anticipo', saldo: 'ci_saldo', pago_total: 'ci_saldo', tributos: 'dam_tributos', percepcion: 'dam_percepcion', ajuste_valor: 'ajuste_valor', agente: 'agente' }
+  const DOC = { anticipo: 'oc_anticipo', saldo: 'ci_saldo', pago_total: 'ci_saldo', tributos: 'dam_tributos', percepcion: 'dam_percepcion', ajuste_valor: 'ajuste_valor', ajuste_percepcion: 'ajuste_percepcion', agente: 'agente' }
   const docs = new Set(tipos.map(t => DOC[t]).filter(Boolean))
   const ids = new Set(d.apps.filter(a => docs.has(a.doc_tipo)).map(a => a.pago_id))
   return validos.filter(p => ids.has(p.id))
@@ -559,6 +585,7 @@ function _slotsDocs(d) {
   const costosDe = cod => (d.costos || []).filter(k => k.concepto_codigo === cod)
   const bolP = costosDe('boletin_quimico')
   const abAg = d.abonosAg || []
+  const nDocsGasto = new Set((d.costos || []).map(k => k.documento_id).filter(Boolean)).size
   return [
     { ico: '📄', tit: 'Proforma (PI)', sube: 'proforma', ok: !!pi, abrir: pi ? `window.verPI(${pi.id})` : null, pago: pagoDe(['anticipo'], 'Anticipo pagado'), match: car('proforma'), sub: pi ? `${esc(pi.numero_proforma_proveedor || pi.numero)} · ${fechaDMY(pi.fecha)}` : 'Sin registrar', reg: pi ? _btnReg('👁 Registro', `window.verPI(${pi.id})`) : '' },
     { ico: '🧾', tit: 'Commercial Invoice', sube: 'invoice', ok: !!ci, abrir: ci ? 'window.verCI()' : (pi ? 'window.abrirRegistrarCI()' : null), pago: pagoDe(['saldo', 'pago_total'], 'Saldo pagado'), match: car('invoice'), sub: ci ? `${esc(ci.invoice_number)} · ${fechaDMY(ci.fecha)}` : 'Aún no registrado', reg: ci ? _btnReg('👁 Registro', 'window.verCI()') : (pi ? _btnReg('+ Registrar CI', 'window.abrirRegistrarCI()') : '') },
@@ -573,22 +600,33 @@ function _slotsDocs(d) {
       sub: dam ? `${esc(dam.numero_dam)} · ${fechaDMY(dam.fecha_dam)}` : (ci ? 'Sin registrar' : 'Requiere el CI'),
       reg: dam ? _btnReg('👁 Registro', `window.editarDAM('${dam.id}')`) : (ci ? _btnReg('+ Registrar', 'window.abrirNuevaDAM()') : '') },
     { ico: '⚗️', tit: 'Boletín químico', sube: 'boletin', opcional: true, abrir: bolP.length ? `window.abrirBoletinQuimico(${bolP[0].id})` : 'window.abrirBoletinQuimico()', pago: bolP.length ? { txt: `Pagado · S/ ${n2(bolP.reduce((t, k) => t + num(k.monto_pen), 0))}`, fn: `window.abrirBoletinQuimico(${bolP[0].id})` } : null, match: car('boletin') },
-    { ico: '🏦', tit: 'Constancias de pago', sube: 'voucher', abrir: 'window.abrirPagosProveedor()', match: a => (['voucher', 'swift', 'correo'].includes(a.concepto) && a.entidad === 'carpeta_importacion') || String(a.entidad || '').startsWith('liq_abono_') },
+    { ico: '🏦', tit: 'Constancias de pago', sube: 'voucher', abrir: 'window.abrirPagosProveedor()', ok: (d.pagos || []).length > 0 || abAg.length > 0,
+      sub: [(d.pagos || []).length ? `${d.pagos.length} pago${d.pagos.length > 1 ? 's' : ''} al proveedor` : '', abAg.length ? `${abAg.length} abono${abAg.length > 1 ? 's' : ''} al agente` : ''].filter(Boolean).join(' · ') || 'Sin pagos registrados',
+      match: a => a.entidad === 'importacion_pago' || (['voucher', 'swift', 'correo'].includes(a.concepto) && ['carpeta_importacion', 'liquidacion_agente'].includes(a.entidad)) || String(a.entidad || '').startsWith('liq_abono_') },
     { ico: '🚚', tit: 'Guía de ingreso', sube: 'guia', ok: gs.length > 0, abrir: 'window.abrirGuiaCarpeta()', match: car('guia'), sub: gs.length ? gs.map(g => esc(g.numero_guia)).join(', ') : 'Sin vincular', reg: _btnReg(gs.length ? '👁 Registro' : '🔗 Vincular', 'window.abrirGuiaCarpeta()') },
     { ico: '⏱️', tit: 'Constancia de estadía', sube: 'estadia', opcional: true, abrir: 'window.abrirEstadia()', ok: !!d.estadia, match: car('estadia'), sub: d.estadia ? 'Días libres registrados' : '', reg: _btnReg(d.estadia ? '👁 Registro' : '+ Registrar', 'window.abrirEstadia()') },
     { ico: '📝', tit: 'Proforma del agente', subeFn: 'window.abrirLiquidacionAgente()', abrir: 'window.abrirLiquidacionAgente()', ok: !!d.liq?.proforma_numero, match: a => a.entidad === 'liquidacion_agente' && a.concepto === 'proforma', sub: d.liq?.proforma_numero ? `N° ${esc(d.liq.proforma_numero)}` : '', reg: _btnReg('👁 Registro', 'window.abrirLiquidacionAgente()') },
     { ico: '📑', tit: 'Liquidación del agente', subeFn: 'window.abrirLiquidacionAgente()', abrir: 'window.abrirLiquidacionAgente()', pago: abAg.length ? { txt: `${abAg.length} abono(s) al agente · ${fechaDMY(abAg.map(a => a.fecha).sort().pop())}`, fn: 'window.abrirLiquidacionAgente()' } : null, ok: !!d.liq?.numero, match: a => a.concepto === 'liquidacion', sub: d.liq?.numero ? `N° ${esc(d.liq.numero)}` : '', reg: _btnReg('👁 Registro', 'window.abrirLiquidacionAgente()') },
-    { ico: '🧾', tit: 'Facturas de gastos', sube: 'factura_gasto', match: a => ['factura_gasto', 'rh', 'recibo'].includes(a.concepto) }
+    { ico: '🧾', tit: 'Facturas de gastos', sube: 'factura_gasto', abrir: 'window.abrirAdjuntosCarpeta(\'Facturas de gastos\')', ok: nDocsGasto > 0, sub: nDocsGasto ? `${nDocsGasto} documento${nDocsGasto > 1 ? 's' : ''} de gasto registrado${nDocsGasto > 1 ? 's' : ''}` : 'Sin registrar',
+      match: a => a.entidad === 'documento_importacion' || ['factura_gasto', 'rh', 'recibo'].includes(a.concepto) }
   ]
 }
 window.hcDocSlots = _slotsDocs
 
+// ─── Secciones plegables (misma flecha ▸ de «Alertas» y «Conclusiones»); el estado se recuerda por sección ───
+const _colCerrada = id => { try { return localStorage.getItem('zv_col_' + id) === '1' } catch { return false } }
+window.hcColGuardar = el => { try { el.open ? localStorage.removeItem('zv_col_' + el.dataset.col) : localStorage.setItem('zv_col_' + el.dataset.col, '1') } catch {} }
+function _colapsable(id, titulo, resumen, cuerpo, extraSummary = '') {
+  return `<details class="ob-sec hc-col" data-col="${id}" ${_colCerrada(id) ? '' : 'open'} ontoggle="window.hcColGuardar(this)"><summary>${titulo} <small>${resumen}</small>${extraSummary}</summary>${cuerpo}</details>`
+}
+
 function _documentosHtml(d) {
   const slots = _slotsDocs(d), adjs = d.adjuntos || []
   const hechos = slots.filter(sl => sl.ok || adjs.some(a => sl.match(a))).length
-  return `<div class="cr-wrap"><div class="cr-head">Documentos de la carpeta <span>· ${hechos} de ${slots.length} tipos · 📎 ${adjs.length} archivo${adjs.length === 1 ? '' : 's'}</span>
-      <button type="button" class="btn btn-secondary btn-small" style="margin-left:auto;" onclick="window.abrirAdjuntosCarpeta()" title="Ver en grande, descargar, subir, reclasificar o quitar">⚙ Gestionar</button></div>
-    ${window.acTarjetas ? window.acTarjetas(slots, adjs, { compacto: true }) : ''}</div>`
+  const gest = `<button type="button" class="btn btn-secondary btn-small" style="margin-left:auto;" onclick="event.preventDefault();event.stopPropagation();window.abrirAdjuntosCarpeta()" title="Ver en grande, descargar, subir, reclasificar o quitar">⚙ Gestionar</button>`
+  const resumen = `· ${hechos} de ${slots.length} tipos · 📎 ${adjs.length} archivo${adjs.length === 1 ? '' : 's'}`
+  const cuerpo = window.acTarjetas ? window.acTarjetas(slots, adjs, { compacto: true }) : ''
+  return `<div class="cr-wrap">${_colapsable('docs', 'Documentos de la carpeta', resumen, cuerpo, gest)}</div>`
 }
 
 
@@ -807,6 +845,18 @@ function _html(d, r) {
       </div>
     </div>`
 
+  // Resumen de una línea para cuando la sección «Proveedor» está plegada
+  const _rc = (t, tit = '') => t ? `<span class="hc-rc" title="${esc(tit)}">${t}</span>` : ''
+  const resumenProv = [
+    _rc(`<b>${esc(prov) || dash}</b>`),
+    r.art.length ? _rc(esc(r.art[0].nombre) + (r.art.length > 1 ? ` +${r.art.length - 1}` : ''), 'Producto') : '',
+    pi ? _rc(`PI ${esc(pi.numero_proforma_proveedor || pi.numero)} · ${mon$} ${n2(pi.total_oc)}`, 'Proforma') : '',
+    ci ? _rc(`CI ${esc(ci.invoice_number)} · ${mon$} ${n2(ci.valor_total_final_ci)}${multiCI ? ` (+${cisL.length - 1} CI)` : ''}`, 'Commercial invoice') : '',
+    cr?.embFecha ? _rc(`🚢 ${fechaDMY(cr.embFecha)}${bls[0]?.fecha_eta ? ` → ETA ${fechaDMY(bls[0].fecha_eta)}` : ''}`, 'Embarque / ETA') : '',
+    dam?.numero_dam ? _rc(`🏛️ DAM ${esc(dam.numero_dam)}${dam.canal_aduanero ? ` · ${esc((CANAL_E3[dam.canal_aduanero] || [dam.canal_aduanero])[0])}` : ''}`, 'DAM y canal') : '',
+    blTxt ? _rc(`BL ${blTxt}`, 'Bill of Lading') : ''
+  ].filter(Boolean).join('')
+
   // 1. Descripción
   const totKg = r.art.reduce((t, a) => t + a.kg, 0)
   const FAM = _artPorFamilia(d, r.art, tc)
@@ -936,7 +986,7 @@ function _html(d, r) {
         ${ci ? '<button class="btn btn-danger btn-small" onclick="eliminarImportacion()" title="Elimina el Commercial Invoice y sus detalles">🗑️ Eliminar CI</button>' : ''}
       </div></div>
     <div style="padding:0 16px 16px;">
-      <div class="hc-top"><div class="hc-cab">${cabecera}
+      <div class="hc-top"><div class="hc-cab">${_colapsable('prov', 'Proveedor y datos de la carpeta', resumenProv, cabecera)}
       ${_documentosHtml(d)}${observacionesHtml(d)}</div>${tlHtml}</div>
       <div class="hc-grid">
         <div class="hc-formato">
@@ -967,6 +1017,10 @@ export async function renderHojaCosteo() {
     const cal = d ? _calcular(d) : null
     window.hcUltimo = d ? { d, c: cal } : null
     host.innerHTML = d ? _html(d, cal) : ''
+    try {   // contador de avisos junto al selector de carpeta
+      const chip = document.getElementById('costeoAlertasChip')
+      if (chip) { const r = d ? resumenObservaciones(d) : null; chip.innerHTML = r ? `${r.critica ? `<span class="ob-chip" style="--c:#ef4444">🔴 ${r.critica}</span>` : ''}${r.alerta ? `<span class="ob-chip" style="--c:#f59e0b">🟠 ${r.alerta}</span>` : ''}${r.info ? `<span class="ob-chip" style="--c:#3b82f6" title="Avisos informativos">🔵 ${r.info}</span>` : ''}${!r.critica && !r.alerta ? '<span class="ob-chip" style="--c:#10b981">✔ sin alertas</span>' : ''}` : '' }
+    } catch { /* sin contador */ }
     window.hcVerMas?.(host)
     _ordenables(host)
     if (d) { window.renderEtapa4Liquidacion?.(); window.renderCostosLote?.() }

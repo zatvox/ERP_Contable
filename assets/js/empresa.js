@@ -33,6 +33,9 @@ const LS_FAMILIAR = 'jhiro_ambito_familiar'
 let _empresas = []      // todas las que este usuario puede ver
 let _activas  = []      // ids marcados en el switch (lectura)
 let _trabajo  = null    // id de la empresa de trabajo (escritura)
+// 2026-11-28 (Luis): Tesorería es SOLO de empresa. El ámbito familiar queda APAGADO
+// (no se borra el código ni las reglas de la BD: poner true para retomarlo).
+export const FAMILIAR_HABILITADO = false
 let _familiar = false   // ámbito FAMILIAR activo (filas con empresa_id NULL)
 let _listo    = false
 
@@ -145,7 +148,7 @@ export async function initEmpresaContexto() {
   // Restaura la última selección, descartando ids que ya no puede ver.
   const guardado = _leer()
   const idsOk = new Set(_empresas.map(e => e.id))
-  _familiar = !!guardado.familiar
+  _familiar = FAMILIAR_HABILITADO && !!guardado.familiar
   _activas = (guardado.activas || []).filter(id => idsOk.has(id))
   if (!_activas.length) _activas = [_trabajo && idsOk.has(_trabajo) ? _trabajo : _empresas[0].id]
 
@@ -215,6 +218,7 @@ window.empresaTodas      = () => aplicarSeleccion(_empresas.map(e => e.id), _tra
  */
 window.empresaToggleFamiliar = () => {
   if (!_listo) { console.warn('[multiempresa] cambio ignorado: el contexto aún no está listo'); return }
+  if (!FAMILIAR_HABILITADO) return
   _familiar = !_familiar
   _guardar()
   window.location.reload()
@@ -306,7 +310,7 @@ window._empAbrirPanel = function (boton, ev) {
   // El ámbito FAMILIAR no es una empresa (no tiene RUC ni emite comprobantes):
   // es el cajón de las cajas y gastos sin dueño fiscal. Va separado por una
   // línea para que nadie lo confunda con Jhiro/Benji/Rama.
-  const filaFamiliar = `
+  const filaFamiliar = !FAMILIAR_HABILITADO ? '' : `
     <div class="acciones-separador"></div>
     <div class="emp-fila${_familiar ? ' activa' : ''}">
       <label class="emp-check" title="Ver/ocultar la caja y los gastos familiares">

@@ -94,10 +94,38 @@ export async function renderResumenFinal() {
   }
 
   _filas = an.filas
+  await _costosDeLaHoja(_filas)
   _cuadre = cuadre
   if (!_empresas.length) _empresas = (await query('empresa_config', {})) || []
 
   _pintar()
+}
+
+/** El COSTO sale de la Hoja de costeo (la misma cifra del «Costo Perú» de cada carpeta), en US$ por kg, y de ahí se rearman margen y ventas.
+ *  Carpeta sin CI / sin gastos queda marcada (no se inventa costo). */
+const _cacheHoja = {}
+async function _costosDeLaHoja(filas) {
+  const { costoHojaCarpeta } = await import('./hoja-costeo.js')
+  const ids = [...new Set(filas.map(f => f.carpeta_id))]
+  const cars = (await query('carpetas_importacion', {})) || []
+  await Promise.all(ids.map(async id => {
+    if (_cacheHoja[id]) return
+    const c = cars.find(x => x.id === id); if (!c) return
+    try { _cacheHoja[id] = await costoHojaCarpeta(c) } catch (e) { console.warn('costo hoja', id, e); _cacheHoja[id] = null }
+  }))
+  for (const f of filas) {
+    const h = _cacheHoja[f.carpeta_id]
+    f._estado = h?.estado || 'sin_hoja'; f._motivo = h ? (h.motivo || '') : 'No se pudo leer la hoja de costeo de esta carpeta.'
+    const c = h?.porItem?.[f.item_id]
+    if (h && c > 0) {
+      const m = num(f.margen), st = num(f.stock)
+      f.costo_kg = c; f.valor_venta_kg = m < 1 ? c / (1 - m) : c; f.utilidad_kg = f.valor_venta_kg - c; f.precio_con_igv = f.valor_venta_kg * 1.18
+      f.utilidad_recuperable = f.utilidad_kg * st; f.venta_potencial = f.valor_venta_kg * st; f.inventario_valorizado = c * st
+    } else {
+      f.costo_kg = 0; f.valor_venta_kg = 0; f.utilidad_kg = 0; f.precio_con_igv = 0; f.utilidad_recuperable = 0; f.venta_potencial = 0; f.inventario_valorizado = 0
+      if (h && !f._motivo) f._motivo = 'Este artículo no está en el detalle del CI.'
+    }
+  }
 }
 
 function _aviso(titulo, detalle = '') {
@@ -149,10 +177,10 @@ function _pintar() {
     `<th style="cursor:pointer; ${der ? 'text-align:right;' : ''}" onclick="window.ordenarAnalisisGeneral('${key}')">${label} ${_orden.campo === key ? (_orden.dir === 'asc' ? '▲' : '▼') : '⇅'}</th>`
 
   host.innerHTML = `
-    ${descuadres.length || sinBase ? _aviso(
-      `${descuadres.length ? `${descuadres.length} carpeta(s) con el prorrateo descuadrado` : ''}${descuadres.length && sinBase ? ' · ' : ''}${sinBase ? `${sinBase} línea(s) de costo sin base para repartir` : ''}`,
-      'Suele ser una línea de la Commercial Invoice sin peso o sin FOB: ese costo no se reparte y el costo por kg sale bajo. Revisa el tab 1 (detalle de productos).'
-    ) : ''}
+    <div style="font-size:.8rem; color:var(--text-secondary); margin-bottom:10px;">
+      💲 <b>Moneda: US$ por kg.</b> El COSTO es el «Costo Perú» (costo de gestión) de la <b>Hoja de costeo</b> de cada carpeta.
+      <span class="badge badge-warning">prov.</span> = aún sin DAM o sin gastos (solo valor de factura) · <b>—</b> = sin costo: la carpeta no tiene CI o el artículo no está en su detalle (pasa el mouse sobre la celda).
+    </div>
 
     <!-- KPIs -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:10px; margin-bottom:14px;">
@@ -171,7 +199,7 @@ function _pintar() {
             ${th('empresa_inicial', 'IMP.')}
             ${th('contenedor', 'CONT.')}
             ${th('articulo', 'ARTICULO')}
-            ${th('costo_kg', 'COSTO', true)}
+            ${th('costo_kg', 'COSTO US$/kg', true)}
             <th style="text-align:right">% UTILIDAD</th>
             ${th('utilidad_kg', 'UTI POR KG', true)}
             ${th('valor_venta_kg', 'VALOR VENTA', true)}
@@ -245,7 +273,7 @@ function _filaA(f) {
       <td><span class="badge">${f.empresa_inicial || '?'}</span></td>
       <td>${f.contenedor || '—'}</td>
       <td>${f.articulo}${f.inventariable === false ? ' <span class="badge badge-warning" title="No inventariable: muestra o embalaje">no vendible</span>' : ''}${f.lote_costo_provisional ? ' <span class="badge badge-warning" title="El lote tiene costo provisional">prov.</span>' : ''}</td>
-      <td style="text-align:right">${sinCosto ? '—' : n4(f.costo_kg)}</td>
+      <td style="text-align:right" title="${sinCosto ? (f._motivo || 'Sin costo').replace(/"/g, '&quot;') : 'US$ por kg — Costo Perú de la hoja de costeo' + (f._motivo ? ' · ' + f._motivo.replace(/"/g, '&quot;') : '')}">${sinCosto ? '—' : n4(f.costo_kg)}${!sinCosto && f._estado && f._estado !== 'completo' ? ' <span class="badge badge-warning">prov.</span>' : ''}</td>
       <td style="text-align:right">
         <input type="number" value="${pct.toFixed(0)}" min="0" max="95" step="1"
                style="width:62px; text-align:right; padding:2px 4px;"

@@ -305,11 +305,15 @@ window.onSeleccionarVentaGuiaDespacho = async function () {
       despachadoPorDetalle[d.detalle_venta_id] = (despachadoPorDetalle[d.detalle_venta_id] || 0) + (parseFloat(d.cantidad) || 0)
     }
 
+    // NC de la venta (2026-11-28): lo devuelto/anulado ya no se despacha
+    let _redNC = { porDetalle: {} }
+    try { _redNC = await (await import('./despacho-nc.js')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
+
     S._guiaDespachoLineas = (detalles || [])
       .map(d => {
         const cantidadVendida = parseFloat(d.cantidad) || 0
         const yaDespachado = despachadoPorDetalle[d.id] || 0
-        const pendiente = parseFloat((cantidadVendida - yaDespachado).toFixed(4))
+        const pendiente = Math.max(0, parseFloat((cantidadVendida - (_redNC.porDetalle[d.id] || 0) - yaDespachado).toFixed(4)))
         const itemRef = (S._items || []).find(it => it.id === d.item_id)
         return {
           detalle_venta_id: d.id,

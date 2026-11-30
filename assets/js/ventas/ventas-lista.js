@@ -11,6 +11,7 @@ import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js'
 import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js'
 import { _nombreCliente, _nombreVendedor } from './helpers.js'
 import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js'
+import './despacho-nc.js'   // window.resolverDespachoNC (2026-11-28)
 import { getSeries } from '../series.js'
 import { supabase } from '../supabase-client.js'
 import { badgeEmpresa, textoEmpresa } from '../empresa.js'
@@ -136,7 +137,7 @@ function _celdaPagoVenta(v) {
   return `<span class="badge ${cls}">${_LBL_PAGO[p.estado] || p.estado}</span>${extra.length ? `<br><small style="color:var(--text-secondary); white-space:nowrap;">${extra.join(' · ')}</small>` : ''}`
 }
 let _seriesNoCPE = new Set()        // 'tipo|serie' de series físicas (es_cpe=false): no se envían a NUBEFACT
-const _ORDEN_DESPACHO = { pendiente: 0, parcial: 1, despachado: 2, na: 3 }
+const _ORDEN_DESPACHO = { pendiente: 0, parcial: 1, despachado: 2, anulada_nc: 3, na: 4 }
 
 function _estadoDespachoVenta(v) {
   if (estaAnulado(v) || esNota(v.tipo_comprobante) || v.tipo_venta === 'anticipo') return 'na'
@@ -148,6 +149,7 @@ function _badgeDespachoVenta(v) {
   if (est === 'na') return '<span style="color:var(--text-secondary);">—</span>'
   const badge = est === 'despachado' ? '<span class="badge badge-success">Despachado</span>'
     : est === 'parcial' ? '<span class="badge badge-warning">Parcial</span>'
+    : est === 'anulada_nc' ? '<span class="badge" style="background:var(--bg-tertiary);color:var(--text-secondary);" title="Su Nota de Crédito la anuló: no hay mercadería por despachar">Sin despacho (NC)</span>'
     : '<span class="badge badge-danger">Pendiente</span>'
   const guias = _guiasPorVentaCache.get(v.id) || []
   if (!guias.length) return badge
@@ -462,6 +464,7 @@ function _pintarFilasVentas() {
                 !v.asiento_id && { label: 'Generar asiento', icono: '📑', onclick: `window.generarAsientoDeVenta(${v.id})` },
                 !esNota(v.tipo_comprobante) && { label: 'Ver detalle', icono: '📋', onclick: `window.editarVenta(${v.id})` },
                 ['pendiente', 'parcial'].includes(_estadoDespachoVenta(v)) && { label: _estadoDespachoVenta(v) === 'parcial' ? 'Emitir guía (saldo pendiente)' : 'Emitir guía de despacho', icono: '🚚', onclick: `window.emitirGuiaDesdeVenta(${v.id})` },
+                _ventaRevertidaPorNC(v) && !(_guiasPorVentaCache.get(v.id) || []).length && { label: 'Despacho con NC total…', icono: '🧾', onclick: `window.resolverDespachoNC(${v.id})` },
                 { separador: true },
                 { label: 'Nota de Crédito', icono: '↩️', onclick: `window.abrirModalNotaCredito(${v.id})` },
                 { label: 'Nota de Débito', icono: '↪️', onclick: `window.abrirModalNotaDebito(${v.id})` },

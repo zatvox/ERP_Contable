@@ -112,7 +112,7 @@ async function _cadenaVenta(v) {
     { ok: !!v.asiento_id, t: v.asiento_id ? 'Asiento generado' : 'Sin asiento contable' },
     ...(asientos.length ? [{ ok: cuadra, t: cuadra ? 'Asientos cuadrados' : 'Asiento descuadrado' }] : []),
     ...(['01', '03'].includes(String(v.tipo_comprobante).padStart(2, '0')) ? [{ ok: v.cpe_estado === 'aceptado', t: v.cpe_estado === 'aceptado' ? 'SUNAT aceptó' : `SUNAT: ${v.cpe_estado || 'sin enviar'}` }] : []),
-    ...(v.tipo_venta === 'anticipo' ? [] : [{ ok: vigGuias.length > 0 || v.estado_despacho === 'despachado', t: vigGuias.length ? 'Despachado con guía' : 'Sin guía de despacho' }]),
+    ...(v.tipo_venta === 'anticipo' ? [] : [{ ok: vigGuias.length > 0 || ['despachado', 'anulada_nc'].includes(v.estado_despacho), t: vigGuias.length ? 'Despachado con guía' : (v.estado_despacho === 'anulada_nc' ? 'No requiere guía (NC total)' : 'Sin guía de despacho') }]),
     ...(cxc ? [{ ok: saldo <= 0.01, t: saldo <= 0.01 ? 'Cobrado al 100 %' : `Saldo por cobrar ${_fm(saldo, mon)}` }] : [{ ok: false, t: 'Sin cuenta por cobrar' }]),
     ...(conBanco ? [{ ok: movs.length >= conBanco, t: movs.length >= conBanco ? 'Cobros en banco' : 'Cobro sin mov. bancario' }] : [])
   ]

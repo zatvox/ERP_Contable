@@ -31,7 +31,12 @@ const _enCurso = new Set()
 
 async function _compraDelCI(ci, carpetaId) {
   const todas = (await query('compras', { carpeta_importacion_id: carpetaId })) || []
-  return todas.find(c => !c.anulado && c.comprobante_anulado !== true && esMerc(c) && norm(c.numero) === norm(ci.invoice_number)) || null
+  // Se reconoce por número, por la referencia (única por empresa) o por el número sin prefijo
+  // («INVOICE-0098100104» ↔ «0098100104»): antes esas compras no se hallaban y se intentaba
+  // crearlas de nuevo → error «duplicate key … ux_compras_empresa_referencia».
+  const inv = norm(ci.invoice_number)
+  const mismo = c => norm(c.numero) === inv || norm(c.referencia) === inv || (norm(c.numero).length >= 6 && inv.endsWith(norm(c.numero)))
+  return todas.find(c => !c.anulado && c.comprobante_anulado !== true && esMerc(c) && mismo(c)) || null
 }
 
 /** Lo ya pagado de ESTE CI según los pagos de la carpeta: su parte del anticipo + el saldo. */

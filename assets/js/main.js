@@ -563,6 +563,8 @@ function iniciarCampanita() {
   const revisar = () => {
     if (getCurrentUser()) {
       import('./shared/campanita.js').then(m => m.initCampanita()).catch(() => {})
+        // 💱 T.C. compra/venta del día (2026-11-26): va a la izquierda de la campanita
+        .finally(() => import('./shared/tc-cabecera.js').then(m => m.initTcCabecera()).catch(e => console.warn('tc-cabecera:', e.message)))
       return
     }
     if (++intentos < 30) setTimeout(revisar, 150)

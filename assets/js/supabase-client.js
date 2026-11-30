@@ -72,6 +72,8 @@ export const TABLAS_EMPRESA = new Set([
   'notificaciones',
   // RRHH (R0, 2026-11-05): cada empresa tiene su propia planilla
   'empleados', 'asistencias',
+  // Órdenes de servicio / transformación (SQL 178, 2026-11-26)
+  'ordenes_servicio', 'os_envios', 'os_recepciones',
   // Documentos y correlativos
   'series_documentos', 'secuencias_documentos',
   // Contabilidad

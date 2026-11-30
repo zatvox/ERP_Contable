@@ -7,8 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Inventario</title>
   <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css">
 </head>
-<body class="mod-inventario">
+<body class="mod-inventario ui-moderna">
   <div class="app-container">
     <aside class="sidebar">
       <div class="sidebar-logo">JHIRO</div>
@@ -356,7 +357,7 @@
 
   <!-- MODAL NUEVO PRODUCTO -->
   <div id="modal-nuevo-producto" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="modalProductoTitle">Nuevo Producto</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-producto')">✕</button>
@@ -413,7 +414,7 @@
 
   <!-- MODAL NUEVO LOTE -->
   <div id="modal-nuevo-lote" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nuevo Lote</h3>
         <button class="modal-close" onclick="closeModal('modal-nuevo-lote')">✕</button>
@@ -488,7 +489,7 @@
 
   <!-- MODAL EDITAR LOTE -->
   <div id="modal-editar-lote" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Editar Lote</h3>
         <button class="modal-close" onclick="closeModal('modal-editar-lote')">✕</button>
@@ -543,7 +544,7 @@
 
   <!-- MODAL NUEVA CATEGORÍA -->
   <div id="modal-nueva-categoria" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva Categoría</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-categoria')">✕</button>
@@ -632,7 +633,7 @@
   </div>
 
   <div id="modal-nueva-marca" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva Marca</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-marca')">✕</button>
@@ -670,7 +671,7 @@
 
    <!-- MODAL NUEVA PARTIDA -->
   <div id="modal-nueva-partida" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Nueva Partida</h3>
         <button class="modal-close" onclick="closeModal('modal-nueva-partida')">✕</button>
@@ -720,7 +721,7 @@
   </div>
   <!-- MODAL NUEVO/EDITAR ALMACÉN -->
   <div id="modal-nuevo-almacen" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="modalAlmacenTitle">Nuevo Almacén</h3>
         <button class="modal-close" onclick="window.closeModal('modal-nuevo-almacen')">✕</button>
@@ -767,7 +768,7 @@
 
   <!-- MODAL NUEVA/EDITAR ZONA (ubicación) -->
   <div id="modal-nueva-zona" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title" id="modalZonaTitle">Nueva Zona</h3>
         <button class="modal-close" onclick="window.closeModal('modal-nueva-zona')">✕</button>
@@ -809,7 +810,7 @@
 
   <!-- MODAL TRASLADO INTERNO (mover stock entre zonas, sin tocar el costeo) -->
   <div id="modal-traslado-interno" class="modal">
-    <div class="modal-content" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 900px); max-width:min(96vw, 900px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Traslado Interno entre Zonas</h3>
         <button class="modal-close" onclick="window.closeModal('modal-traslado-interno')">✕</button>
@@ -877,7 +878,7 @@
 
   <!-- SUB-MODAL: Agregar Producto al Traslado -->
   <div id="modal-detalle-traslado" class="modal">
-    <div class="modal-content">
+    <div class="modal-content" style="width:min(96vw, 640px); max-width:min(96vw, 640px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Agregar Producto al Traslado</h3>
         <button class="modal-close" onclick="window.closeModal('modal-detalle-traslado')">✕</button>
@@ -923,7 +924,7 @@
 
   <!-- MODAL: Importar Traslados Internos Masivos (desde Excel/CSV) -->
   <div id="modal-importar-traslados" class="modal">
-    <div class="modal-content" style="max-width: 700px; max-height: 90vh; overflow-y: auto;">
+    <div class="modal-content" style="width:min(96vw, 700px); max-width:min(96vw, 700px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3 class="modal-title">Importar Traslados Internos (masivo)</h3>
         <button class="modal-close" onclick="window.closeModal('modal-importar-traslados')">✕</button>
@@ -955,7 +956,7 @@
 
   <!-- MODAL: Ajuste de Inventario (Kardex) -->
   <div id="modal-ajuste-kardex" class="modal">
-    <div class="modal-content" style="max-width:480px;">
+    <div class="modal-content" style="width:min(96vw, 620px); max-width:min(96vw, 620px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3>Ajuste de Inventario</h3>
         <button class="modal-close" onclick="window.closeModal('modal-ajuste-kardex')">&times;</button>
