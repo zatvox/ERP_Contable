@@ -40,6 +40,7 @@ export const ROLES_CONTACTO = [
 
 let _tiene4ta = false
 let _tieneDetr = false
+let _tieneAval = false
 let _editId = null
 let _rolesSel = new Set()
 let _rolesExtra = []        // roles fuera de los chips (empleado/otro): se conservan al guardar
@@ -209,6 +210,25 @@ function _asegurarModal() {
             <div class="form-group"><label>Cuenta de detracciones (Banco de la Nación)</label><input type="text" id="ctDetrCuenta" maxlength="40" placeholder="N° de cuenta"></div>
           </div>
         </div>
+        <div class="ct-card" id="ctAvalBox" title="Persona que avala las letras de cambio de este cliente (sale impresa en cada letra).">
+          <div class="ct-card-t">🖋 Aval permanente <small>se imprime en sus letras de cambio</small></div>
+          <div class="form-group" style="margin:0;">
+            <label>Aval (búscalo en tus contactos)</label>
+            <div id="ctAvalHost"></div>
+            <a href="#" style="font-size:0.82rem;" onclick="window._ctAvalNuevo(event)">＋ Crear contacto nuevo para el aval</a>
+          </div>
+          <div id="ctAvalMini" style="display:none; margin-top:8px; padding:10px; border:1px dashed var(--border-color); border-radius:var(--radius-md);">
+            <div class="ct-grid">
+              <div class="form-group"><label>Nombre *</label><input type="text" id="ctAvalNNombre" autocomplete="off"></div>
+              <div class="form-group"><label>DNI / RUC *</label><input type="text" id="ctAvalNDoc" autocomplete="off" maxlength="11" data-sin-miles></div>
+              <div class="form-group" style="grid-column:1/-1;"><label>Domicilio</label><input type="text" id="ctAvalNDom" autocomplete="off"></div>
+            </div>
+            <button type="button" class="btn btn-small btn-primary" onclick="window._ctAvalCrear()">Crear y usar como aval</button>
+            <button type="button" class="btn btn-small" onclick="window._ctAvalNuevo(event)">Cancelar</button>
+          </div>
+          <div id="ctAvalDatos" style="display:none; margin-top:8px; padding:8px 12px; border-radius:var(--radius-md); background:var(--bg-secondary); font-size:0.85rem; line-height:1.5;"></div>
+          <input type="hidden" id="ctAvalNombre"><input type="hidden" id="ctAvalDoc"><input type="hidden" id="ctAvalDomicilio">
+        </div>
         <div id="ctFiscVacio" class="ct-vacio" style="display:none;">Para este tipo de documento no hay datos fiscales adicionales: la retención IGV y la detracción aplican a RUC, y la suspensión de 4ta a RUC 10 (persona natural con negocio).</div>
       </section>
     </form>
@@ -264,6 +284,63 @@ async function _asocPintar(valor) {
   _asocBv = crearBuscador($('ctAsocHost'), { opciones: await _asocOpciones(), valor: valor ?? '', placeholder: 'Sin contacto asociado — busca por nombre o documento…', flotante: true })
   $('ctAsocHost').classList.add('bv-block')
 }
+// ─── Aval permanente (SQL 190): se elige de la lista de contactos, igual que el contacto asociado ───
+let _avalBv = null, _tieneAvalId = false, _avalTodos = []
+async function _avalPintar(valor, inicial = false) {
+  $('ctAvalMini').style.display = 'none'
+  _avalTodos = (await getContacts(true).catch(() => [])) || []
+  _tieneAvalId = _avalTodos.some(x => 'aval_contacto_id' in x)
+  // Aval escrito a mano antes (SQL 189): si su DNI ya existe en contactos, se enlaza solo
+  if (!valor && $('ctAvalDoc').value) valor = _avalTodos.find(x => String(x.nro_documento) === String($('ctAvalDoc').value).trim())?.id || ''
+  const ops = _avalTodos.filter(x => x.activo !== false && x.id !== _editId)
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || '')))
+    .map(x => ({ v: x.id, l: x.nombre || ('Contacto ' + x.id), sub: [x.tipo_documento, x.nro_documento].filter(Boolean).join(' ') }))
+  _avalBv = crearBuscador($('ctAvalHost'), { opciones: ops, valor: valor ?? '', placeholder: 'Sin aval — busca por nombre o DNI…', flotante: true, onChange: () => _avalDatos() })
+  $('ctAvalHost').classList.add('bv-block')
+  _avalDatos(inicial)
+}
+/** Muestra (en vivo) los datos del aval elegido y los copia a los campos de respaldo del SQL 189. */
+function _avalDatos(inicial = false) {
+  const id = Number(_avalBv?.get() || 0)
+  const a = _avalTodos.find(x => x.id === id)
+  const box = $('ctAvalDatos')
+  if (!a) {
+    // Al abrir: si había un aval escrito a mano (sin contacto), se conserva y se ofrece pasarlo a contactos
+    if (inicial && $('ctAvalNombre').value) {
+      box.style.display = ''
+      box.innerHTML = `Aval cargado a mano: <b>${_esc($('ctAvalNombre').value)}</b> ${_esc($('ctAvalDoc').value)}<br><span style="color:var(--color-warning);">⚠ No está en tus contactos: créalo con «＋ Crear contacto nuevo» para que se actualice solo.</span>`
+      return
+    }
+    box.style.display = 'none'
+    $('ctAvalNombre').value = ''; $('ctAvalDoc').value = ''; $('ctAvalDomicilio').value = ''
+    return
+  }
+  const dom = [a.direccion, a.distrito].filter(Boolean).join(' - ')
+  $('ctAvalNombre').value = a.nombre || ''; $('ctAvalDoc').value = a.nro_documento || ''; $('ctAvalDomicilio').value = dom
+  box.style.display = ''
+  box.innerHTML = `<b>${_esc(a.nombre)}</b> · ${_esc(a.tipo_documento || '')} ${_esc(a.nro_documento || '')}<br>
+    <span style="color:var(--text-secondary);">Domicilio:</span> ${dom ? _esc(dom) : '<span style="color:var(--color-warning);">⚠ sin domicilio en su ficha — complétalo para que salga en la letra</span>'}`
+}
+window._ctAvalNuevo = (ev) => {
+  ev?.preventDefault?.()
+  const m = $('ctAvalMini'); const abrir = m.style.display === 'none'
+  m.style.display = abrir ? '' : 'none'
+  // Si había un aval escrito a mano, se precarga para pasarlo a contactos con un clic
+  if (abrir) { $('ctAvalNNombre').value = $('ctAvalNombre').value; $('ctAvalNDoc').value = $('ctAvalDoc').value; $('ctAvalNDom').value = $('ctAvalDomicilio').value; setTimeout(() => $('ctAvalNNombre').focus(), 30) }
+}
+window._ctAvalCrear = async () => {
+  const nombre = ($('ctAvalNNombre').value || '').trim(), nro = ($('ctAvalNDoc').value || '').trim(), dom = ($('ctAvalNDom').value || '').trim()
+  if (!nombre) return showToast('Escribe el nombre del aval', 'warning')
+  if (!/^\d{8}$|^\d{11}$/.test(nro)) return showToast('El DNI debe tener 8 dígitos (o RUC de 11)', 'warning')
+  const dup = _avalTodos.find(c => String(c.nro_documento) === nro)
+  if (dup) { await _avalPintar(dup.id); showToast(`${dup.nombre} ya existía: queda como aval`, 'info'); return }
+  try {
+    const r = await addContact({ nombre, tipo_documento: nro.length === 11 ? 'RUC' : 'DNI', nro_documento: nro, numero: '0', direccion: dom, distrito: '', pais: 'Perú', activo: true, tipo_contacto: ['otro'] })
+    if (!r || !r.id) { const er = ultimoErrorInsert(); return showToast('No se pudo crear: ' + (er?.mensaje || 'error'), 'danger', 7000) }
+    await _avalPintar(r.id); showToast('Aval creado y asignado', 'success')
+  } catch (e) { showToast(e.message, 'danger', 7000) }
+}
+
 window._ctAsocNuevo = (ev) => {
   ev?.preventDefault?.()
   const m = $('ctAsocMini'); const abrir = m.style.display === 'none'
@@ -388,12 +465,13 @@ window._ctRefrescar = () => {
 
   // Campos fiscales según tipo de documento y rol
   const esRuc = tipo === 'RUC', esRuc10 = esRuc && nro.startsWith('10')
-  const v4 = esRuc10, vRet = esRuc, vDetr = esRuc && _rolesSel.has('proveedor')
+  const v4 = esRuc10, vRet = esRuc, vDetr = esRuc && _rolesSel.has('proveedor'), vAval = _rolesSel.has('cliente')
   $('ctCard4ta').style.display = v4 ? '' : 'none'
   $('ctSwRet').style.display = vRet ? '' : 'none'
   $('ctDetrBox').style.display = vDetr ? '' : 'none'
-  $('ctFiscVacio').style.display = (v4 || vRet || vDetr) ? 'none' : ''
-  window._ctVis = { v4, vRet, vDetr }
+  $('ctAvalBox').style.display = vAval ? '' : 'none'
+  $('ctFiscVacio').style.display = (v4 || vRet || vDetr || vAval) ? 'none' : ''
+  window._ctVis = { v4, vRet, vDetr, vAval }
 
   // Estado de cada pestaña: ✓ completa · ⚠ falta lo obligatorio
   const ok0 = _rolesSel.size && nro && nombre
@@ -406,7 +484,7 @@ window._ctRefrescar = () => {
 }
 
 // ─── Abrir ──────────────────────────────────────────────────────────────────
-export async function abrirModalContacto({ id = null, roles = [] } = {}) {
+export async function abrirModalContacto({ id = null, roles = [], tab = null, foco = null } = {}) {
   _asegurarModal()
   document.body.appendChild($('modal-contacto'))   // siempre encima de otros modales abiertos (PK, Nueva Venta…)
   $('ctForm').reset()
@@ -444,6 +522,9 @@ export async function abrirModalContacto({ id = null, roles = [] } = {}) {
   $('ctRetencion').checked = !!c?.sujeto_retencion
   $('ct4taAnio').value = c?.suspension_4ta_anio || ''; $('ct4taRef').value = c?.suspension_4ta_constancia || ''; _tiene4ta = !!c && 'suspension_4ta_anio' in c
   _tieneDetr = !!c && 'detraccion_codigo' in c
+  _tieneAval = !!c && 'aval_nombre' in c
+  $('ctAvalNombre').value = c?.aval_nombre || ''; $('ctAvalDoc').value = c?.aval_doc || ''; $('ctAvalDomicilio').value = c?.aval_domicilio || ''
+  _avalPintar(c?.aval_contacto_id || '', true)
   _poblarDetraccion(c)
   $('ctActivo').checked = c ? c.activo !== false : true
   _asocPintar(c?.contacto_asociado_id || '')
@@ -451,8 +532,9 @@ export async function abrirModalContacto({ id = null, roles = [] } = {}) {
   $('ctTipoDoc').dispatchEvent(new Event('change'))   // visibilidad bloque SUNAT + placeholder
   window._ctOnMaps()
   window._ctIr(0); window._ctRefrescar()
+  if (tab != null) window._ctIr(tab)   // ej. desde "Imprimir letras": directo a Fiscal → Aval permanente
   window.openModal('modal-contacto')
-  setTimeout(() => (c ? $('ctNombre') : $('ctNroDoc'))?.focus(), 60)
+  setTimeout(() => (foco ? $(foco) : (c ? $('ctNombre') : $('ctNroDoc')))?.focus(), 60)
 }
 
 // ─── Guardar ────────────────────────────────────────────────────────────────
@@ -520,6 +602,9 @@ window._ctGuardar = async () => {
     // Renta 4ta (SQL 142): solo se envía si la columna existe o el usuario llenó el dato (así no rompe si falta el SQL)
     ...(((window._ctVis?.v4) && (_tiene4ta || $('ct4taAnio').value)) ? { suspension_4ta_anio: parseInt($('ct4taAnio').value) || null, suspension_4ta_constancia: ($('ct4taRef').value || '').trim() || null } : {}),
     // Detracción (SQL 157): solo si la columna existe o el usuario llenó algo (no rompe si falta el SQL)
+    // Aval permanente de letras (SQL 189): solo si la columna existe o el usuario llenó algo
+    ...(((window._ctVis?.vAval) && (_tieneAval || $('ctAvalNombre').value || $('ctAvalDoc').value || $('ctAvalDomicilio').value)) ? { aval_nombre: ($('ctAvalNombre').value || '').trim() || null, aval_doc: ($('ctAvalDoc').value || '').trim() || null, aval_domicilio: ($('ctAvalDomicilio').value || '').trim() || null } : {}),
+    ...(((window._ctVis?.vAval) && (_tieneAvalId || _avalBv?.get())) ? { aval_contacto_id: _avalBv?.get() ? Number(_avalBv.get()) : null } : {}),
     ...(((window._ctVis?.vDetr) && (_tieneDetr || $('ctDetrCodigo').value || $('ctDetrCuenta').value || $('ctDetrQuien').value)) ? { detraccion_codigo: $('ctDetrCodigo').value || null, detraccion_pct: parseFloat($('ctDetrPct').value) || null, detraccion_paga_habitual: $('ctDetrQuien').value || null, detraccion_cuenta_bn: ($('ctDetrCuenta').value || '').trim() || null } : {})
   }
 

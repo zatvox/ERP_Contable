@@ -44,7 +44,9 @@ function _pintar(id) {
   const st = _inst[id]; const { cfg, sort, q } = st
   const cuerpo = document.getElementById(`${id}-cuerpo`); if (!cuerpo) return
   const txt = q.trim().toLowerCase()
-  let filas = (cfg.filas || []).filter(f => !txt || cfg.cols.some(c => String(c.val ? c.val(f) : '').toLowerCase().includes(txt)))
+  // Estándar de buscador: varias palabras = todas deben aparecer (en cualquier columna de la fila)
+  const palabras = txt.split(/\s+/).filter(Boolean)
+  let filas = (cfg.filas || []).filter(f => { if (!palabras.length) return true; const h = cfg.cols.map(c => String(c.val ? c.val(f) : '')).join(' ').toLowerCase(); return palabras.every(w => h.includes(w)) })
   const col = cfg.cols.find(c => c.key === sort.col)
   if (col) {
     const dir = sort.dir === 'asc' ? 1 : -1
@@ -62,7 +64,7 @@ function _pintar(id) {
   }
   const td = (c, f) => `<td data-col-tabla="${cfg.nombre}" data-col="${c.key}" style="${c.der ? 'text-align:right;' : ''}${colStyle(cfg.nombre, c.key) ? ' display:none;' : ''}">${c.html(f)}</td>`
   cuerpo.innerHTML = `<table${cfg.claseTabla ? ` class="${cfg.claseTabla}"` : ''}><thead><tr>${cfg.cols.map(th).join('')}${cfg.acciones ? `<th data-col-tabla="${cfg.nombre}" data-col="acciones" style="width:60px;${colStyle(cfg.nombre, 'acciones') ? ' display:none;' : ''}">Acciones</th>` : ''}</tr></thead>
-    <tbody>${filas.map(f => `<tr style="${cfg.estiloFila ? cfg.estiloFila(f) : ''}" ${cfg.dobleClic ? `ondblclick="${cfg.dobleClic(f)}"` : ''}>${cfg.cols.map(c => td(c, f)).join('')}${cfg.acciones ? `<td data-col-tabla="${cfg.nombre}" data-col="acciones" class="col-acciones"${colStyle(cfg.nombre, 'acciones')}>${menuAccionesFila(cfg.acciones(f))}</td>` : ''}</tr>`).join('')}</tbody></table>
+    <tbody>${filas.map(f => `<tr style="${cfg.estiloFila ? cfg.estiloFila(f) : ''}" ${cfg.dobleClic ? `ondblclick="${cfg.dobleClic(f)}"` : ''}>${cfg.cols.map(c => td(c, f)).join('')}${cfg.acciones ? `<td data-col-tabla="${cfg.nombre}" data-col="acciones" class="col-acciones"${colStyle(cfg.nombre, 'acciones')}>${menuAccionesFila(cfg.acciones(f))}</td>` : ''}</tr>`).join('')}</tbody>${cfg.pie ? `<tfoot>${cfg.pie(filas)}</tfoot>` : ''}</table>
     <div style="padding:8px 16px; color:var(--text-secondary); font-size:0.82rem;">${filas.length} registro(s)</div>`
 }
 

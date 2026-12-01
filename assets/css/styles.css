@@ -2973,3 +2973,10 @@ div.modal-content.ct-modal > .modal-footer.ct-foot { position:static !important;
 .rp-xsticky { position: sticky; left: 0; background: var(--bg-secondary); z-index: 1; min-width: 190px; text-align: left; }
 .rp-x thead .rp-xsticky { z-index: 3; background: var(--bg-tertiary); }
 .rp-x tfoot td { position: sticky; bottom: 0; background: var(--bg-tertiary); }
+
+/* Menú ⋮ de columnas dentro del encabezado de una sección de la Hoja de costeo */
+.col-menu.card-corner-menu.hc-inline-menu { position: relative; top: auto; right: auto; display: inline-block; }
+/* Hoja de costeo · tabla de gastos locales: concepto legible, importes sin partirse, ancho completo aunque se oculten columnas */
+#hc-tbl-gl { width: 100% !important; table-layout: auto; }
+#hc-tbl-gl th:first-child, #hc-tbl-gl td:first-child { min-width: 260px; }
+#hc-tbl-gl th:not(:first-child), #hc-tbl-gl td:not(:first-child) { white-space: nowrap; }

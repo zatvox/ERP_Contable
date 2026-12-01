@@ -63,8 +63,17 @@ function _estadoDesdeVista(config, v, base) {
     limite:   v.limite ?? base.limite,
     vista: ['arbol', 'cruzada', 'plana'].includes(v.vista) ? v.vista : base.vista, nivelAbierto: v.nivelAbierto ?? base.nivelAbierto, exc: { ...(v.exc || {}) },
     pesa: !!v.pesa, soloAlertas: false, medCruz: v.medCruz && meds.has(v.medCruz) ? v.medCruz : null,
-    gran:     { ...base.gran, ...(v.gran || {}) }
+    gran:     { ...base.gran, ...(v.gran || {}) },
+    ordenMed: Array.isArray(v.ordenMed) ? v.ordenMed.filter(k => meds.has(k)) : []
   }
+}
+
+// Orden de las columnas (2026-11-30): el usuario arrastra los chips de «Columnas»; se guarda en la vista ⭐.
+function _medsOrden(config, estado) {
+  const ord = estado?.ordenMed || []
+  if (!ord.length) return config.medidas
+  const pos = k => { const i = ord.indexOf(k); return i < 0 ? 1e6 : i }
+  return config.medidas.map((m, i) => [m, i]).sort((a, b) => (pos(a[0].key) - pos(b[0].key)) || (a[1] - b[1])).map(x => x[0])
 }
 
 async function _guardarVista(id) {
@@ -436,8 +445,8 @@ export function crearReporte(containerId, config) {
         <div class="reporte-filtro">
           <label>Columnas</label>
           <div class="reporte-chips" id="rp-meds-${id}">
-            ${config.medidas.map(m => `
-              <button type="button" class="reporte-chip ${estado.medidas.includes(m.key) ? 'on' : ''}"
+            ${_medsOrden(config, estado).map(m => `
+              <button type="button" class="reporte-chip ${estado.medidas.includes(m.key) ? 'on' : ''}" draggable="true" title="Clic: mostrar/ocultar · Arrastra para cambiar el orden"
                       data-rp-med="${_esc(m.key)}" data-rp-id="${id}">${_esc(m.label)}</button>`).join('')}
           </div>
         </div>` : ''}
@@ -480,7 +489,7 @@ export function refrescarReporte(id) {
   const { config, estado } = reg
 
   const filtrados = aplicarFiltros(config.datos || [], config.filtros || [], estado.filtros)
-  const medidasSel = config.medidas.filter(m => estado.medidas.includes(m.key))
+  const medidasSel = _medsOrden(config, estado).filter(m => estado.medidas.includes(m.key))
   const medidasUsar = medidasSel.length ? medidasSel : config.medidas
 
   let grupos = agrupar(filtrados, estado.agrupar, medidasUsar, _resolverDims(config, estado))
@@ -786,6 +795,19 @@ function _bindEventos(id) {
         }
         refrescarReporte(id)
       })
+      // Arrastrar y soltar: cambia el ORDEN de las columnas (se ve al soltar; ⭐ lo guarda)
+      btn.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/rp-med', btn.getAttribute('data-rp-med')); ev.dataTransfer.effectAllowed = 'move' })
+      btn.addEventListener('dragover', ev => { if (ev.dataTransfer.types.includes('text/rp-med')) { ev.preventDefault(); btn.classList.add('rp-drop') } })
+      btn.addEventListener('dragleave', () => btn.classList.remove('rp-drop'))
+      btn.addEventListener('drop', ev => {
+        ev.preventDefault(); btn.classList.remove('rp-drop')
+        const de = ev.dataTransfer.getData('text/rp-med'), a = btn.getAttribute('data-rp-med')
+        if (!de || de === a) return
+        const ord = _medsOrden(config, estado).map(m => m.key)
+        ord.splice(ord.indexOf(de), 1); ord.splice(ord.indexOf(a), 0, de)
+        estado.ordenMed = ord
+        crearReporte(reg.containerId, config)
+      })
     })
   }
 
@@ -821,7 +843,7 @@ function _matrizExport(id) {
   if (!reg) return null
   const { config, estado } = reg
   const filtrados = aplicarFiltros(config.datos || [], config.filtros || [], estado.filtros)
-  const medidasSel = config.medidas.filter(m => estado.medidas.includes(m.key))
+  const medidasSel = _medsOrden(config, estado).filter(m => estado.medidas.includes(m.key))
   const medidas = medidasSel.length ? medidasSel : config.medidas
   let grupos = agrupar(filtrados, estado.agrupar, medidas, _resolverDims(config, estado))
   // mismo orden que la tabla en pantalla (por etiqueta asc si no hay otro)
@@ -1022,7 +1044,7 @@ async function imprimirReporte(id) {
   const { abrirImprimirReporte } = await import('./shared/imprimir-reporte.js')
   const { config, estado } = reg
   const filtrados = aplicarFiltros(config.datos || [], config.filtros || [], estado.filtros)
-  const ms = config.medidas.filter(m => estado.medidas.includes(m.key)), medidas = ms.length ? ms : config.medidas
+  const ms = _medsOrden(config, estado).filter(m => estado.medidas.includes(m.key)), medidas = ms.length ? ms : config.medidas
   const c = _ctxReporte(id, filtrados, medidas), M0 = medidas[0], res = c.resolver
   const grupos = agrupar(filtrados, estado.agrupar, medidas, res)
   const dimR = estado.agrupar.find(k => !_esFechaDim(config, k)) || estado.agrupar[0]

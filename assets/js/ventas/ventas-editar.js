@@ -19,7 +19,7 @@ import { _ventasListaEnriquecida, renderVentas } from './ventas-lista.js'
 import { getSeries, seriesDeTipo, getSerie, siguienteCorrelativo, NOMBRE_TIPO_SERIE, poblarSelectSeries, esClienteDNI } from '../series.js'
 import { generarNumeroVenta, getContactById } from '../supabase-data.js'
 import { supabase } from '../supabase-client.js'
-import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, habilitarSeccion, leerPkDespacho, validarPkDespacho } from './venta-pk-despacho.js'
+import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, habilitarSeccion, leerPkDespacho, validarPkDespacho, resolverPkEscrito } from './venta-pk-despacho.js'
 
 // ─── Editar Venta (solo cabecera: no se tocan líneas/stock ya descontado) ────
 
@@ -606,6 +606,7 @@ window.guardarEdicionVenta = async function () {
     const descripcion   = document.getElementById('evDescripcion')?.value?.trim() || null
     const observaciones = document.getElementById('evObservaciones')?.value?.trim() || null
     if (!esNota(c.venta.tipo_comprobante) && c.venta.tipo_venta !== 'anticipo') {
+      if (!(await resolverPkEscrito('ev', c.venta.id))) return   // 2026-11-30: PK escrito que existe
       const e = validarPkDespacho(leerPkDespacho('ev'))
       if (e) { showToast(e, 'warning', 7000); return }
     }

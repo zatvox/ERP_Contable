@@ -602,12 +602,13 @@
         <div style="padding-top:12px; border-top:1px solid var(--border-color);">
           <strong style="display:block; margin:4px 0 8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">Generar letras</strong>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; align-items:end;">
-            <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" id="letCantidad" min="1" max="60" step="1" value="1"></div>
+            <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" id="letCantidad" min="1" max="60" step="1" value="1" data-sin-miles></div>
             <div class="form-group" style="margin:0;"><label>Prefijo del N°</label><input type="text" id="letPrefijo" placeholder="Ej: LT.376-"></div>
             <div class="form-group" style="margin:0;"><label>Fecha de emisión *</label><input type="date" id="letFechaEmision" onchange="window._letPintarExt && window._letPintarExt()"></div>
             <div class="form-group" style="margin:0;"><label>1er vencimiento *</label><input type="date" id="letPrimerVenc"></div>
-            <div class="form-group" style="margin:0;"><label>Cada (días)</label><input type="number" id="letIntervalo" min="1" step="1" value="30"></div>
+            <div class="form-group" style="margin:0;"><label>Cada (días)</label><input type="number" id="letIntervalo" min="1" step="1" value="30" data-sin-miles></div>
             <button type="button" class="btn btn-secondary" style="height:38px; white-space:nowrap;" onclick="window._letGenerar()" title="Reparte el saldo de la cuota en partes iguales (la última absorbe los centavos)">⚡ Generar</button>
+            <button type="button" class="btn btn-primary" id="letBtnImprimir" style="height:38px; white-space:nowrap; display:none;" onclick="window._letImprimir()" title="Vista previa de las letras con el formato físico y descarga en PDF (3 por hoja)">🖨 Letras</button>
           </div>
           <small style="color:var(--text-secondary); font-size:0.72rem;">Reparte el saldo en partes iguales; luego puedes ajustar cada N°, monto y vencimiento en la tabla.</small>
         </div>
@@ -1035,10 +1036,10 @@
         <div style="padding-top:12px; border-top:1px solid var(--border-color);">
           <strong style="display:block; margin:4px 0 8px; color:var(--text-primary); font-size:0.85rem; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;">4. Letras nuevas</strong>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:10px; align-items:end;">
-            <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" id="rfinCantidad" min="1" max="60" step="1" value="1"></div>
+            <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" id="rfinCantidad" min="1" max="60" step="1" value="1" data-sin-miles></div>
             <div class="form-group" style="margin:0;"><label>Prefijo del N°</label><input type="text" id="rfinPrefijo" placeholder="Vacío = N°-R"></div>
             <div class="form-group" style="margin:0;"><label>1er vencimiento *</label><input type="date" id="rfinPrimerVenc"></div>
-            <div class="form-group" style="margin:0;"><label>Cada (días)</label><input type="number" id="rfinIntervalo" min="1" step="1" value="30"></div>
+            <div class="form-group" style="margin:0;"><label>Cada (días)</label><input type="number" id="rfinIntervalo" min="1" step="1" value="30" data-sin-miles></div>
             <div class="form-group" style="margin:0;"><label>T.C. letras nuevas</label>
               <div style="display:flex; gap:6px;"><input type="number" id="rfinTCNueva" step="0.0001" min="0" oninput="window._rfinTC_edit()" style="flex:1; min-width:0;">
                 <button type="button" class="btn btn-small btn-secondary" title="Volver al promedio ponderado" onclick="window._rfinTCSugerido()">↺</button></div></div>

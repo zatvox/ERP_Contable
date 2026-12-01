@@ -296,7 +296,7 @@ function _asegurarModal() {
           <div class="form-group"><label>Cuenta de gasto *</label><select id="gfCuenta"><option value="">— Selecciona —</option></select></div>
         </div>
 
-        <strong class="mod-sec">Ítem 1 · glosa del gasto <span class="bl-en">(hereda el concepto del costeo)</span></strong>
+        <strong class="mod-sec">Ítem 1 · glosa del gasto * <span class="bl-en">(hereda el concepto del costeo)</span></strong>
         <div class="form-group"><input type="text" id="gfGlosa" maxlength="200"></div>
 
         <strong class="mod-sec">Importes</strong>

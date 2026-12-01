@@ -78,7 +78,7 @@ function _valorOrdenVenta({ v, cliente, vendedor }, campo) {
     case 'total':        return parseFloat(v.total) || 0
     case 'cpe':          return v.cpe_estado || ''
     case 'despacho':     return _ORDEN_DESPACHO[_estadoDespachoVenta(v)] ?? 9
-    case 'packing':      return _packingPorIdCache.get(v.packing_id)?.numero || v.packing_ref || ''
+    case 'packing':      return _packingPorIdCache.get(v.packing_id)?.numero || _pkPorRefCache.get(_digitosPK(v.packing_ref))?.numero || v.packing_ref || ''
     case 'pago':         return _ORDEN_PAGO[_estadoPagoVenta(v)?.estado] ?? 9
     case 'notas':        return (_notasPorVenta().get(v.id) || []).length || (v.venta_referencia_id ? -1 : 0)
     default: return ''
@@ -110,6 +110,9 @@ let _aplicadoPorAnticipoVentaCache = new Map()
 // Debajo se listan los N° de las guías VIGENTES de esa venta.
 let _guiasPorVentaCache = new Map() // venta_id -> ['T001-00000743', ...]
 let _packingPorIdCache = new Map() // packing.id -> { id, numero, estado }
+let _pkPorRefCache = new Map()      // dígitos del N° de PK -> { id, numero, estado } (para packing_ref escrito a mano)
+let _ventasPorIdLista = new Map()   // venta.id -> venta (NC/ND muestran el PK del comprobante que modifican)
+const _digitosPK = n => String(n || '').replace(/\D/g, '').replace(/^0+/, '')
 let _cxcPorVentaCache = new Map()   // venta.id -> cuenta por cobrar (estado de pago)
 
 // ── Estado de pago (mismos estados que Cuentas x Cobrar) ─────────────────────
@@ -183,6 +186,15 @@ export async function renderVentas(forzar = false) {
           for (const p of (pks || [])) _packingPorIdCache.set(p.id, p)
         } catch (e) { console.warn('Packing vinculado:', e) }
       }
+      // PK escrito a mano que SÍ existe en el ERP (2026-11-30): se compara solo el número (PK-18716 = PK-018716)
+      _pkPorRefCache = new Map()
+      if ((ventas || []).some(v => v.packing_ref && !v.packing_id)) {
+        try {
+          const { data: todos } = await supabase.from('packing').select('id, numero, estado').not('numero', 'is', null).range(0, 9999)
+          for (const p of (todos || [])) { const k = _digitosPK(p.numero); if (k) _pkPorRefCache.set(k, p) }
+        } catch (e) { console.warn('PK por N° escrito:', e) }
+      }
+      _ventasPorIdLista = new Map((ventas || []).map(v => [v.id, v]))
       // Estado de pago: cuenta por cobrar de cada venta
       _cxcPorVentaCache = new Map()
       try {
@@ -301,10 +313,21 @@ export async function renderVentas(forzar = false) {
  * tipo_venta='anticipo' — espejo del badgeStock de compras.js. Vacío para
  * ventas de mercadería normales. */
 /** Celda "Packing": N° del PK vinculado (clic → abre el packing). */
-function _celdaPackingVenta(v) {
-  if (!v.packing_id) return v.packing_ref
-    ? `<em style="white-space:nowrap; color:var(--text-secondary);" title="PK escrito a mano: no está registrado en el ERP">${_esc(v.packing_ref)}</em>`
-    : '<span style="color:var(--text-secondary);">—</span>'
+function _celdaPackingVenta(v, prof = 0) {
+  if (!v.packing_id && v.packing_ref) {
+    // Escrito a mano: si ese N° existe en el ERP (p.ej. PK re-facturado a otra razón social) → enlace
+    const real = _pkPorRefCache.get(_digitosPK(v.packing_ref))
+    if (real) return `<a href="#" onclick="event.preventDefault(); event.stopPropagation(); window.abrirModalPacking?.(${real.id})"
+       title="PK escrito a mano en esta factura; existe en el ERP (${_esc(real.numero)}${real.estado ? ' · ' + real.estado : ''})"
+       style="font-weight:600; color:var(--color-info); white-space:nowrap; font-style:italic;">✍ ${_esc(real.numero)}</a>`
+    return `<em style="white-space:nowrap; color:var(--text-secondary);" title="PK escrito a mano: no está registrado en el ERP">${_esc(v.packing_ref)}</em>`
+  }
+  if (!v.packing_id) {
+    // NC/ND: el PK del comprobante que modifican (en gris)
+    const ref = prof < 1 && v.venta_referencia_id && _ventasPorIdLista.get(v.venta_referencia_id)
+    const html = ref ? _celdaPackingVenta(ref, 1) : ''
+    return html && !html.includes('—') ? `<span style="opacity:.6;" title="PK de ${_esc(ref.numero || 'la factura de referencia')}">${html}</span>` : '<span style="color:var(--text-secondary);">—</span>'
+  }
   const pk = _packingPorIdCache.get(v.packing_id)
   if (!pk) return `<small style="color:var(--text-secondary);">PK #${v.packing_id}</small>`
   const anulado = pk.estado === 'anulado'

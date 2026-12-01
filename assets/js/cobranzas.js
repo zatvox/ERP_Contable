@@ -40,6 +40,7 @@ import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } fro
 import { cacheado, invalidarVarios } from './data-cache.js'
 import { renderEstadoCuentaCliente } from './estado-cuenta.js'
 import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js'
 import { initRetencionCRE } from './retencion-cre.js'
 import { columnasAuto } from './col-menu.js'
 import { badgeEmpresa } from './empresa.js'
@@ -88,7 +89,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       { id: 'cobroSelectCxC',   placeholder: 'Escribe el cliente o el N° de comprobante...',   sinResultados: 'Sin cuentas por cobrar pendientes' },
       { id: 'pagoSelectCompra', placeholder: 'Escribe el proveedor o el N° de comprobante...', sinResultados: 'Sin cuentas por pagar pendientes' },
       { id: 'cobroBanco',       placeholder: 'Escribe el banco o N° de cuenta...',             sinResultados: 'Sin cuentas bancarias' },
-      { id: 'pagoBanco',        placeholder: 'Escribe el banco o N° de cuenta...',             sinResultados: 'Sin cuentas bancarias' }
+      { id: 'pagoBanco',        placeholder: 'Escribe el banco o N° de cuenta...',             sinResultados: 'Sin cuentas bancarias' },
+      // Canje en letras: buscador en vivo por cliente/proveedor, comprobante o monto (2026-12-01)
+      { id: 'letCuota',         placeholder: 'Escribe el cliente, el N° de comprobante o el monto...', sinResultados: 'Sin documentos con saldo pendiente' }
     ])
 
     const [contactos, bancos] = await Promise.all([
@@ -569,7 +572,7 @@ window.irARegistrarCobro = function(cxcId) { window.abrirRegistrarCobro(cxcId) }
 // Enter = siguiente campo útil · Ctrl+Enter = registrar · Ctrl+V = pegar voucher.
 // Orden pensado para el uso real: importe → fecha → medio → banco → N° op → recibo.
 const _ORDEN_TECLADO_COBRO = ['cobroMontoRecibido', 'cobroMonto', 'cobroFecha', 'cobroMedioPago', 'cobroBanco', 'cobroReferencia', 'cobroNumeroRecibo']
-const _inputBuscador = id => document.getElementById(id)?.previousElementSibling?.querySelector?.('.bsq-input') || null
+const _inputBuscador = id => document.getElementById(id)?.parentElement?.querySelector?.('.bsq-input') || null
 function _focoImporteCobro() {
   const el = document.getElementById('cobroMontoRecibido')
   if (el && el.offsetParent) { el.focus(); el.select?.() }
@@ -2561,6 +2564,7 @@ window.onCambiarTipoLetra = function () {
     sel.innerHTML = '<option value="">-- Selecciona --</option>' + docs.map(o =>
       `<option value="${o.id}" data-saldo="${o.saldo}" data-ncuotas="${o.n}" data-contact="${o.contactId}" data-moneda="${o.moneda}" data-tc="${o.tipoCambio}">${_esc(o.label)}</option>`
     ).join('')
+    refrescarBuscador('letCuota')
     _letFilas = []; _letPintar()
     const info0 = document.getElementById('letCuotaInfo'); if (info0) info0.style.display = 'none'
     document.getElementById('letCuotaAviso').textContent = docs.length ? '' : 'No hay documentos con saldo pendiente para este tipo.'
@@ -2581,6 +2585,7 @@ window.onCambiarTipoLetra = function () {
   sel.innerHTML = '<option value="">-- Selecciona --</option>' + opciones.map(o =>
     `<option value="${o.id}" data-saldo="${o.saldo}" data-contact="${o.contactId}" data-moneda="${o.moneda}" data-tc="${o.tipoCambio}">${_esc(o.label)}</option>`
   ).join('')
+  refrescarBuscador('letCuota')
 
   _letFilas = []; _letPintar()
   const info = document.getElementById('letCuotaInfo'); if (info) info.style.display = 'none'
@@ -2697,7 +2702,29 @@ window._letSet = function (i, campo, valor) {
   _letResumen()
 }
 
+/** 🖨 Letras: vista previa / PDF con el formato físico (solo letras emitidas a clientes). */
+function _letBotonImprimir() {
+  const b = document.getElementById('letBtnImprimir'); if (!b) return
+  const tipo = document.getElementById('letTipo')?.value || 'emitida'
+  b.style.display = (_letFilas.length && tipo === 'emitida') ? '' : 'none'
+}
+window._letImprimir = async function () {
+  const c = _letCuotaSel()
+  if (!c || !_letFilas.length) { showToast('Primero genera las letras', 'warning'); return }
+  const q = c.esDoc ? null : _cuotasCache.find(x => x.id === c.id)
+  const doc = _cxcList.find(d => d.id === (c.esDoc ? c.docId : q?.cxc_id))
+  if (!doc) { showToast('No se encontró la factura de la cuota', 'warning'); return }
+  const sinNum = _letFilas.find(f => !String(f.numero || '').trim() || !(parseFloat(f.monto) > 0) || !f.venc)
+  if (sinNum) { showToast('Completa N°, monto y vencimiento de todas las letras', 'warning'); return }
+  await abrirPrevisualizarLetras({
+    letras: _letFilas.map(f => ({ numero: String(f.numero).trim(), monto: _r2(f.monto), venc: f.venc })),
+    moneda: c.moneda || doc.moneda || 'PEN', contactId: doc.contact_id, empresaId: doc.empresa_id, doc,
+    fechaGiro: document.getElementById('letFechaEmision')?.value
+  })
+}
+
 function _letPintar() {
+  _letBotonImprimir()
   const tb = document.getElementById('letFilasBody')
   if (!tb) return
   const emi = document.getElementById('letFechaEmision')?.value

@@ -167,3 +167,53 @@ export function validarPkDespacho(datos) {
   if (datos.despacho_maps_url && !/^https?:\/\//i.test(datos.despacho_maps_url)) return 'El link de Maps debe empezar con https://'
   return null
 }
+
+/**
+ * 2026-11-30 · PK escrito a mano ("Otro N°") que SÍ existe en el ERP. Se compara solo el número
+ * (PK-18716 = PK-018716). Regla (Luis): solo se puede re-facturar un PK si TODAS sus facturas
+ * fueron neutralizadas por Nota de Crédito (NC ≥ total). Entonces se ofrece vincularlo (packing_id),
+ * aunque sea de otro cliente. Si no → alerta y NO deja guardar.
+ * @returns {Promise<boolean>} false = bloquear el guardado
+ */
+export async function resolverPkEscrito(pfx, ventaActualId = null) {
+  const sel = $(`${pfx}PkSel`), refEl = $(`${pfx}PkRef`)
+  if (!sel || sel.value !== PK_OTRO) return true
+  const dig = String(refEl?.value || '').replace(/\D/g, '').replace(/^0+/, '')
+  if (!dig) return true
+  const { data } = await supabase.from('packing').select('id, numero, estado, contact_id')
+    .ilike('numero', `%${dig}`).neq('estado', 'anulado').limit(20)
+  const pk = (data || []).find(p => String(p.numero).replace(/\D/g, '').replace(/^0+/, '') === dig)
+  if (!pk) return true                                   // no existe en el ERP: queda como referencia escrita
+  let cli = ''
+  try { const { data: c } = await supabase.from('contacts').select('nombre').eq('id', pk.contact_id).maybeSingle(); cli = c?.nombre || '' } catch (_) {}
+  // Facturas vigentes del PK (sin la que se está editando) y sus NC
+  const { data: facs } = await supabase.from('ventas').select('id, numero, total, comprobante_anulado, estado_comprobante, estado')
+    .eq('packing_id', pk.id).not('tipo_comprobante', 'in', '(07,08)')
+  const vig = (facs || []).filter(f => f.id !== ventaActualId && !f.comprobante_anulado && f.estado !== 'anulada')
+  let neutralizadas = []
+  if (vig.length) {
+    const { data: ncs } = await supabase.from('ventas').select('venta_referencia_id, total, comprobante_anulado, estado')
+      .in('venta_referencia_id', vig.map(f => f.id)).eq('tipo_comprobante', '07')
+    const ncPor = {}
+    ;(ncs || []).filter(n => !n.comprobante_anulado && n.estado !== 'anulada').forEach(n => { ncPor[n.venta_referencia_id] = (ncPor[n.venta_referencia_id] || 0) + (parseFloat(n.total) || 0) })
+    neutralizadas = vig.filter(f => (ncPor[f.id] || 0) + 0.01 >= (parseFloat(f.total) || 0))
+  }
+  const todasConNC = vig.length > 0 && neutralizadas.length === vig.length
+  if (!todasConNC) {
+    const pend = vig.filter(f => !neutralizadas.includes(f)).map(f => f.numero)
+    alert(`⛔ El ${pk.numero} ya existe en el ERP${cli ? ` (cliente ${cli})` : ''}${pend.length ? ` y está facturado en ${pend.join(', ')} sin Nota de Crédito total` : ' y no fue anulado por Nota de Crédito'}.\n\nSolo se puede re-facturar un PK cuando todas sus facturas fueron anuladas con NC total. Elige el PK correcto o revisa el N° escrito.`)
+    refEl?.focus()
+    return false
+  }
+  const msg = `El ${pk.numero} existe en el ERP${cli ? ` (cliente ${cli})` : ''} y sus facturas fueron anuladas por NC total (${neutralizadas.map(f => f.numero).join(', ')}).\n\n¿Vincular esta factura al PK real? (así sale en el PK y en los reportes)`
+  if (!confirm(msg)) return true                        // sigue como N° escrito
+  if (![...sel.options].some(o => o.value === String(pk.id))) {
+    const o = document.createElement('option'); o.value = pk.id; o.textContent = `${pk.numero}${cli ? ' — ' + cli : ''}`
+    sel.insertBefore(o, sel.querySelector(`option[value="${PK_OTRO}"]`))
+  }
+  sel.value = String(pk.id)
+  if (refEl) { refEl.value = ''; refEl.style.display = 'none' }
+  refrescarBuscador(`${pfx}PkSel`)
+  const info = $(`${pfx}PkInfo`); if (info) info.textContent = `Re-facturación del PK de ${cli || 'otro cliente'} (anulado por NC).`
+  return true
+}

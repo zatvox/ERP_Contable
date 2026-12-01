@@ -202,6 +202,7 @@ function initTabsCosteo() {
       
       if (tab === 'cabecera') await cargarCabecera()
       if (tab === 'detalle-ci') await renderDetalleCI()
+      const _sel = document.querySelector('.costeo-header-controls'); if (_sel) _sel.style.display = tab === 'consolidado' ? 'none' : ''   // el consolidado es de todas las carpetas: no usa el selector
       if (tab === 'consolidado') await renderConsolidado()
       if (tab === 'billoflading') { await renderBillOfLadings(); await renderDAM() }
       if (tab === 'dam') await renderDAM()

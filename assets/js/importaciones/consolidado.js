@@ -12,6 +12,10 @@
 // Solo lee: no modifica nada.
 // ============================================================================
 import { query } from '../supabase-client.js'
+import { getItems } from '../supabase-data.js'
+import { montarTabla, confirmarPequeno } from '../rrhh/tabla.js'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js'
+import { colStyle } from '../col-menu.js'
 import { formatNumber, fechaDMY } from '../helpers.js'
 import { getTipoCambioDia } from '../sunat-api.js'
 import { anticipoDeCI } from './ci-multi.js'
@@ -29,6 +33,20 @@ const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/L
 const _dm = iso => iso ? fechaDMY(iso).slice(0, 5) : ''
 
 let _verTodas = false
+let _filasCache = [], _tcCache = { tc: 0, origen: '' }, _pctCache = 30
+
+/** Productos del CI como «(SKU) Nombre»; 1–2 se muestran completos, más de 2 → los 2 primeros y «…» (todos en el tooltip). */
+function _productosCI(D, ci, car) {
+  const por = new Map()
+  for (const l of D.lineas.filter(x => x.comercial_invoice_id === ci.id)) {
+    const id = l.product_id ?? l.item_id
+    const it = D.items.find(i => i.id === id)
+    const nom = it ? (it.sku ? `(${it.sku}) ${it.nombre}` : it.nombre) : (l.descripcion || '')
+    if (nom && !por.has(nom)) por.set(nom, true)
+  }
+  const lista = [...por.keys()]
+  return lista.length ? lista : [_articulo(car, ci)]
+}
 
 /** Producto: lo toma de la etiqueta del selector («Carpeta N - CI xxx - PRODUCTO - DAM yyy»), que ya sabe armarlo. */
 function _articulo(car, ci) {
@@ -50,12 +68,12 @@ async function _tc() {
 }
 
 async function _datos() {
-  const [carpetas, cis, bls, conts, pagos, apps, liqs, abonos, dams, guias, ocs] = await Promise.all([
+  const [carpetas, cis, bls, conts, pagos, apps, liqs, abonos, dams, guias, ocs, lineas, items] = await Promise.all([
     query('carpetas_importacion', {}), query('comercial_invoices', {}), query('bill_of_ladings', {}), query('bl_contenedores', {}),
     query('importacion_pagos', {}), query('importacion_pago_aplicaciones', {}), query('importacion_liquidaciones_agente', {}),
-    query('importacion_liquidacion_abonos', {}), query('dams', {}), query('guias_ingreso_compra', {}), query('orden_compra', {})
+    query('importacion_liquidacion_abonos', {}), query('dams', {}), query('guias_ingreso_compra', {}), query('orden_compra', {}), query('detalle_comercial_invoice', {}), getItems().catch(() => [])
   ])
-  return { carpetas: carpetas || [], cis: cis || [], bls: bls || [], conts: conts || [], pagos: pagos || [], apps: apps || [], liqs: liqs || [], abonos: abonos || [], dams: dams || [], guias: guias || [], ocs: ocs || [] }
+  return { carpetas: carpetas || [], cis: cis || [], bls: bls || [], conts: conts || [], pagos: pagos || [], apps: apps || [], liqs: liqs || [], abonos: abonos || [], dams: dams || [], guias: guias || [], ocs: ocs || [], lineas: lineas || [], items: items || [] }
 }
 
 /** Filas: una por B/L; carpeta con CI pero sin B/L = fila vacía con alerta suave. */
@@ -103,7 +121,7 @@ function _filas(D, tcVal, pctImp) {
         const impReal = damC && num(damC.total_liquidacion_sol) > 0 ? num(damC.total_liquidacion_sol) * (blsCI.length > 1 ? k : 1) : null
         const impEst = tcVal > 0 ? cif * k * tcVal * pctImp / 100 : 0
         filas.push({
-          carpeta: car, ci, bl: b, articulo: _articulo(car, ci), kg: kgCI * k, cnts,
+          carpeta: car, ci, bl: b, productos: _productosCI(D, ci, car), kg: kgCI * k, cnts,
           balance: balanceCI * k, local: idx === 0 ? local : 0, localInfo,
           fPago: eta ? _suma(eta, -10) : null, cif: cif * k, imp: impReal ?? impEst, impReal: impReal != null,
           fImp: eta ? _suma(eta, -5) : null, fAlm: eta ? _suma(eta, 7) : null, eta, almacenado,
@@ -115,67 +133,75 @@ function _filas(D, tcVal, pctImp) {
   return filas
 }
 
+function _articuloHtml(f) {
+  const p = f.productos, mas = p.length > 2
+  const vis = p.slice(0, 2).map(x => `<div>${esc(x)}</div>`).join('') + (mas ? '<div title="' + esc(p.join('\n')) + '">…</div>' : '')
+  return `<div style="min-width:300px;" title="${esc(p.join('\n'))}">${vis}</div><div style="font-size:.7rem; color:var(--text-secondary);">Carpeta ${esc(f.carpeta.numero_carpeta || f.carpeta.id)} · ${esc(f.ci.invoice_number || '')}</div>`
+}
+
+function _montar() {
+  const hoy = _hoy(), pct = _pctCache
+  const fd = iso => iso ? fechaDMY(iso) : '<span style="color:var(--text-secondary);">—</span>'
+  const guion = '<span style="color:var(--text-secondary);">—</span>'
+  const filas = _verTodas ? _filasCache : _filasCache.filter(f => !f.almacenado)
+  const rojo = 'color:#ef4444;'
+  const T = _tcCache
+  const cols = [
+    { key: 'Empresa', label: 'Empresa', val: f => textoEmpresa(f.carpeta.empresa_id), html: f => badgeEmpresa(f.carpeta.empresa_id) },
+    { key: 'Artículo', label: 'Artículo', val: f => f.productos.join(' ') + ' ' + (f.carpeta.numero_carpeta || '') + ' ' + (f.ci.invoice_number || ''), html: _articuloHtml },
+    { key: 'BL', label: 'BL', val: f => f.bl?.nro_bill_lading || '',
+      html: f => (f.bl ? `<a href="#" onclick="event.preventDefault(); window.consIrCarpeta(${f.carpeta.id})">${esc(f.bl.nro_bill_lading)}</a>` : guion) + (f.sinBL ? '<div style="font-size:.7rem; color:#f59e0b;">⚠ Falta registrar el B/L</div>' : f.sinETA ? '<div style="font-size:.7rem; color:#f59e0b;">⚠ B/L sin ETA: actualiza el rastreo</div>' : '') },
+    { key: 'Cnt', label: 'Cnt', der: true, val: f => f.cnts, html: f => f.cnts || guion },
+    { key: 'Cantidad kg', label: 'Cantidad kg', der: true, val: f => f.kg, html: f => n0(f.kg) },
+    { key: 'Balance US$', label: 'Balance US$', der: true, val: f => f.balance, html: f => f.balance > 0.01 ? n2(f.balance) : guion },
+    { key: 'Local US$', label: 'Local US$', der: true, val: f => f.local, html: f => f.local > 0.01 ? `<span title="${esc(f.localInfo)}">${n2(f.local)}</span>` : guion },
+    { key: 'Fecha pago', label: 'Fecha pago', der: true, val: f => f.fPago || '9999-12-31', html: f => f.fPago ? `<span style="${f.fPago < hoy && !f.almacenado ? rojo : ''}">${fd(f.fPago)}</span>` : guion },
+    { key: 'CIF US$', label: 'CIF US$', der: true, val: f => f.cif, html: f => n2(f.cif) },
+    { key: 'Impuestos S/', label: 'Impuestos S/', der: true, val: f => f.imp, html: f => `<span title="${f.impReal ? 'Liquidado en la DAM' : 'Estimado al ' + pct + '% del CIF'}">${f.impReal ? '' : '≈ '}${n0(f.imp)}</span>` },
+    { key: 'Fecha imp.', label: 'Fecha imp.', der: true, val: f => f.fImp || '9999-12-31', html: f => f.fImp ? `<span style="${rojo}">${fd(f.fImp)}</span>` : guion },
+    { key: 'Almacén', label: 'Almacén', der: true, val: f => f.fAlm || '9999-12-31', html: f => fd(f.fAlm) },
+    { key: 'ETA', label: 'ETA', der: true, val: f => f.eta || '9999-12-31', html: f => f.eta ? `<b>${fd(f.eta)}</b>` : guion }
+  ]
+  const sub = `<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:.85rem;">
+      <span>T.C. <b>${T.tc ? formatNumber(T.tc, 3) : '—'}</b> <small style="color:var(--text-secondary);">(${esc(T.origen)})</small> <button type="button" class="btn btn-secondary btn-small" onclick="window.consCambiarTC()" title="Cambiar T.C.">✎</button></span>
+      <span>Impuestos efectivos <b>${pct}%</b> del CIF <button type="button" class="btn btn-secondary btn-small" onclick="window.consCambiarPct()" title="Cambiar %">✎</button></span>
+      <label style="display:flex; align-items:center; gap:6px; margin-left:auto; cursor:pointer;"><input type="checkbox" style="width:auto; margin:0;" ${_verTodas ? 'checked' : ''} onchange="window.consVerTodas(this.checked)"> Ver todas (${_filasCache.length})</label></div>`
+  const pie = fs => {
+    const S = fs.reduce((a, f) => ({ kg: a.kg + f.kg, cnt: a.cnt + f.cnts, bal: a.bal + f.balance, loc: a.loc + f.local, cif: a.cif + f.cif, imp: a.imp + f.imp }), { kg: 0, cnt: 0, bal: 0, loc: 0, cif: 0, imp: 0 })
+    const v = { 'Artículo': `Total · ${fs.length} B/L`, 'Cnt': S.cnt, 'Cantidad kg': n0(S.kg), 'Balance US$': n2(S.bal), 'Local US$': n2(S.loc), 'Fecha pago': `<small style="font-weight:400; color:var(--text-secondary);">a pagar ${n2(S.bal + S.loc)}</small>`, 'CIF US$': n2(S.cif), 'Impuestos S/': n0(S.imp) }
+    return `<tr style="background:var(--bg-secondary,#1f2937); font-weight:700;">${cols.map(c => `<td data-col-tabla="imp-consolidado" data-col="${c.key}" style="${c.der ? 'text-align:right;' : ''}${colStyle('imp-consolidado', c.key) ? ' display:none;' : ''}">${v[c.key] ?? ''}</td>`).join('')}</tr>`
+  }
+  montarTabla('cons-card', {
+    nombre: 'imp-consolidado', titulo: 'Consolidado de contenedores en camino', buscar: true,
+    placeholder: 'Buscar: artículo, BL, carpeta, CI, empresa… (varias palabras = todas deben aparecer)',
+    botones: '<button type="button" class="btn btn-primary btn-small" onclick="window.renderConsolidado()">↻ Actualizar</button>',
+    sub, cols, filas, pie, sort: { col: 'ETA', dir: 'asc' },
+    vacio: 'No hay contenedores pendientes de ingresar al almacén.'
+  })
+}
+
 export async function renderConsolidado() {
-  const cont = document.getElementById('contenido-consolidado'); if (!cont) return
-  cont.innerHTML = '<div style="padding:20px; text-align:center; color:var(--text-secondary);">Cargando consolidado…</div>'
+  const card = document.getElementById('cons-card'); if (!card) return
+  if (!card.innerHTML.trim()) card.innerHTML = '<p style="text-align:center; padding:24px; color:var(--text-secondary);">Cargando consolidado…</p>'
   try {
     const [D, T] = await Promise.all([_datos(), _tc()])
-    const pct = num(LS('zv_cons_pct', '30')) || 30
-    let filas = _filas(D, T.tc, pct)
-    const total = filas.length
-    if (!_verTodas) filas = filas.filter(f => !f.almacenado)
-    const hoy = _hoy()
-    const S = filas.reduce((a, f) => ({ kg: a.kg + f.kg, cnt: a.cnt + f.cnts, bal: a.bal + f.balance, loc: a.loc + f.local, cif: a.cif + f.cif, imp: a.imp + f.imp }), { kg: 0, cnt: 0, bal: 0, loc: 0, cif: 0, imp: 0 })
-    const TH = 'padding:7px 10px; background:var(--bg-tertiary,#2a3447); color:var(--text-primary); font-size:.74rem; text-transform:uppercase; letter-spacing:.02em; text-align:right; white-space:nowrap;'
-    const TD = 'padding:6px 10px; border-bottom:1px solid var(--border-color); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;'
-    const TDL = TD.replace('text-align:right;', 'text-align:left;')
-    const rojo = 'color:#ef4444;'
-    const fila = f => {
-      const vencida = d => d && d < hoy && !f.almacenado ? rojo : ''
-      const alerta = f.sinBL ? 'Falta registrar el B/L' : f.sinETA ? 'B/L sin ETA — actualiza con el rastreo' : ''
-      return `<tr title="Carpeta ${esc(f.carpeta.numero_carpeta || f.carpeta.id)}${f.localInfo ? ' · LOCAL: ' + esc(f.localInfo) : ''}${f.impReal ? '' : ' · impuestos estimados al ' + pct + '%'}">
-        <td style="${TDL}">${esc(f.articulo)}<div style="font-size:.7rem; color:var(--text-secondary);">Carpeta ${esc(f.carpeta.numero_carpeta || f.carpeta.id)} · ${esc(f.ci.invoice_number || '')}</div></td>
-        <td style="${TDL}">${f.bl ? `<a href="#" onclick="event.preventDefault(); window.consIrCarpeta(${f.carpeta.id})">${esc(f.bl.nro_bill_lading)}</a>` : `<span style="color:var(--text-secondary);">—</span>`}${alerta ? `<div style="font-size:.7rem; color:#f59e0b;">⚠ ${alerta}</div>` : ''}</td>
-        <td style="${TD}">${f.cnts || '—'}</td>
-        <td style="${TD}">${n0(f.kg)}</td>
-        <td style="${TD}">${f.balance > 0.01 ? n2(f.balance) : '—'}</td>
-        <td style="${TD}">${f.local > 0.01 ? n2(f.local) : '—'}</td>
-        <td style="${TD}${vencida(f.fPago)}">${f.fPago ? _dm(f.fPago) : '—'}</td>
-        <td style="${TD}">${n2(f.cif)}</td>
-        <td style="${TD}" title="${f.impReal ? 'Liquidado en la DAM' : 'Estimado'}">${f.impReal ? '' : '≈ '}${n0(f.imp)}</td>
-        <td style="${TD}${rojo}">${f.fImp ? _dm(f.fImp) : '—'}</td>
-        <td style="${TD}">${f.fAlm ? _dm(f.fAlm) : '—'}</td>
-        <td style="${TD}font-weight:600;">${f.eta ? fechaDMY(f.eta) : '—'}</td>
-      </tr>`
-    }
-    const pie = `<tr style="font-weight:700; background:var(--bg-secondary,#1f2937);">
-      <td style="${TDL}" colspan="2">Total · ${filas.length} B/L</td><td style="${TD}">${S.cnt}</td><td style="${TD}">${n0(S.kg)}</td>
-      <td style="${TD}">${n2(S.bal)}</td><td style="${TD}">${n2(S.loc)}</td><td style="${TD}">${n2(S.bal + S.loc)}</td>
-      <td style="${TD}">${n2(S.cif)}</td><td style="${TD}">${n0(S.imp)}</td><td style="${TD}" colspan="3"></td></tr>`
-    cont.innerHTML = `
-      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:10px;">
-        <span style="font-size:.85rem;">T.C. <b>${T.tc ? formatNumber(T.tc, 3) : '—'}</b> <small style="color:var(--text-secondary);">(${esc(T.origen)})</small>
-          <button type="button" class="btn btn-secondary btn-small" onclick="window.consCambiarTC()">✎</button></span>
-        <span style="font-size:.85rem;">Impuestos efectivos <b>${pct}%</b> del CIF
-          <button type="button" class="btn btn-secondary btn-small" onclick="window.consCambiarPct()">✎</button></span>
-        <label style="margin-left:auto; display:flex; align-items:center; gap:6px; font-size:.85rem; cursor:pointer;"><input type="checkbox" ${_verTodas ? 'checked' : ''} onchange="window.consVerTodas(this.checked)"> Ver todas (${total})</label>
-        <button type="button" class="btn btn-primary btn-small" onclick="window.renderConsolidado()">↻ Actualizar</button>
-      </div>
-      ${filas.length ? `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse;">
-        <thead><tr><th style="${TH}text-align:left;">Artículo</th><th style="${TH}text-align:left;">BL</th><th style="${TH}">Cnt</th><th style="${TH}">Cantidad kg</th>
-          <th style="${TH}">Balance US$</th><th style="${TH}">Local US$</th><th style="${TH}">Fecha pago</th><th style="${TH}">CIF US$</th>
-          <th style="${TH}">Impuestos S/</th><th style="${TH}${rojo}">Fecha imp.</th><th style="${TH}">Almacén</th><th style="${TH}">ETA</th></tr></thead>
-        <tbody>${filas.map(fila).join('')}</tbody><tfoot>${pie}</tfoot></table></div>
-        <div style="margin-top:8px; font-size:.75rem; color:var(--text-secondary);">Fecha pago ≈ ETA − 10 d · Fecha imp. ≈ ETA − 5 d · Almacén ≈ ETA + 7 d. «≈» = impuestos estimados (aún sin DAM). Pasa el mouse sobre una fila para ver el detalle.</div>`
-        : '<div style="padding:20px; text-align:center; color:var(--text-secondary); border:1px dashed var(--border-color); border-radius:8px;">No hay contenedores pendientes de ingresar al almacén.</div>'}`
+    _tcCache = T; _pctCache = num(LS('zv_cons_pct', '30')) || 30
+    _filasCache = _filas(D, T.tc, _pctCache)
+    _montar()
   } catch (e) {
-    cont.innerHTML = `<div style="padding:16px; color:#ef4444;">No se pudo armar el consolidado: ${esc(e.message || e)}</div>`
+    card.innerHTML = `<div style="padding:16px; color:#ef4444;">No se pudo armar el consolidado: ${esc(e.message || e)}</div>`
   }
 }
 window.renderConsolidado = renderConsolidado
-window.consVerTodas = v => { _verTodas = !!v; renderConsolidado() }
-window.consCambiarPct = () => { const v = prompt('% efectivo de impuestos sobre el CIF (mientras no exista la DAM):', LS('zv_cons_pct', '30')); if (v != null && num(v) > 0) { LSset('zv_cons_pct', String(num(v))); renderConsolidado() } }
-window.consCambiarTC = () => { const v = prompt('T.C. a usar (vacío = el de SUNAT):', LS('zv_cons_tc', '')); if (v != null) { LSset('zv_cons_tc', v.trim() === '' ? '' : String(num(v))); renderConsolidado() } }
+window.consVerTodas = v => { _verTodas = !!v; _montar() }
+window.consCambiarPct = async () => {
+  const r = await confirmarPequeno({ titulo: '% efectivo de impuestos', texto: 'Porcentaje del CIF que se estima en impuestos mientras no exista la DAM.', okLabel: 'Guardar', campo: { label: '% sobre el CIF', type: 'number', valor: LS('zv_cons_pct', '30') } })
+  if (r.ok && num(r.valor) > 0) { LSset('zv_cons_pct', String(num(r.valor))); renderConsolidado() }
+}
+window.consCambiarTC = async () => {
+  const r = await confirmarPequeno({ titulo: 'T.C. del consolidado', texto: 'Déjalo vacío para usar el de SUNAT del día.', okLabel: 'Guardar', campo: { label: 'T.C. (S/ por US$)', type: 'number', valor: LS('zv_cons_tc', '') } })
+  if (r.ok) { LSset('zv_cons_tc', String(r.valor || '').trim() === '' ? '' : String(num(r.valor))); renderConsolidado() }
+}
 window.consIrCarpeta = id => {
   const s = document.getElementById('costeoSelector'); if (!s) return
   document.querySelector('#costeoTabs .tab-btn[data-tab="cabecera"]')?.click()

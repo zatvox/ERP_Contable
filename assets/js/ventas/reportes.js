@@ -84,10 +84,21 @@ export async function construirReporteVentas(panelId) {
       const { data } = await supabase.from('packing').select('id, numero, fecha_emision').in('id', ch)
       ;(data || []).forEach(r => { pkNum[r.id] = r.numero; pkFecha[r.id] = r.fecha_emision })
     }
+    // PK escrito a mano (packing_ref) que SÍ existe en el ERP (2026-11-30, ej. PK re-facturado a otra
+    // razón social): "PK-18716" → "PK-018716" (se compara solo el número) para que agrupe con el real.
+    const pkPorNumero = new Map()
+    {
+      const refs = [...new Set((ventas || []).map(v => v.packing_ref).filter(Boolean))]
+      if (refs.length) {
+        const { data } = await supabase.from('packing').select('id, numero').not('numero', 'is', null).range(0, 9999)
+        ;(data || []).forEach(p => { const k = String(p.numero).replace(/\D/g, '').replace(/^0+/, ''); if (k) pkPorNumero.set(k, p.numero) })
+      }
+    }
+    const _refNorm = ref => pkPorNumero.get(String(ref || '').replace(/\D/g, '').replace(/^0+/, '')) || ref
     const _pkDe = (v, d) => {
       const id = (d?.detalle_packing_id && dpAPk[d.detalle_packing_id]) || v.packing_id
       if (id) return pkNum[id] || `PK #${id}`
-      return v.venta_referencia_id ? pkDeVenta(v) : '-'   // NC/ND: el PK de la factura/NV que modifica
+      return pkDeVenta(v)   // PK escrito a mano · NC/ND: el PK de la factura/NV que modifica
     }
 
     // Packing de la VENTA (2026-11-25, Evolución/Clientes/Despacho): PK de cabecera; si la factura
@@ -109,7 +120,7 @@ export async function construirReporteVentas(panelId) {
     const pkDeVenta = (v) => {
       const set = new Set(_pkVenta[v.id] || [])
       if (v.packing_id) set.add(pkNum[v.packing_id] || `PK #${v.packing_id}`)
-      if (!set.size && v.packing_ref) set.add(v.packing_ref)
+      if (!set.size && v.packing_ref) set.add(_refNorm(v.packing_ref))
       if (set.size) return [...set].join(', ')
       // NC/ND (2026-11-25): sin PK propio → el PK del comprobante que modifican (FFFI/BBOL o NV)
       const ref = v.venta_referencia_id && ventaMap[v.venta_referencia_id]
@@ -512,6 +523,24 @@ export async function construirReporteVentas(panelId) {
           : (mon === 'USD' ? cuPen / tcLote : cuPen)
         return { cu: mon === 'USD' ? cuOrig : (tcC > 0 ? cuOrig / tcC : 0), tc: tcC }
       }
+      // Costo CONTABLE y COMERCIAL por kg en USD (2026-11-30, definido con Luis):
+      //  · Contable: costo final de la carpeta (lotes.costo_real) si ya se aplicó; si no, el de la factura de compra.
+      //  · Comercial: importación con carpeta → lotes.costo_comercial (✔ Carpeta);
+      //    importación sin carpeta → el de la factura (⚠ Falta carpeta);
+      //    compra local → TOTAL de la factura (con IGV) ÷ cantidad, prorrateado por línea (🏪 Local).
+      //    Es solo indicador: muestra un margen menor a propósito.
+      const _costosLote = (lote) => {
+        if (!lote) return { cont: 0, com: 0, origen: '(sin lote)', tc: 0 }
+        const { cu, tc } = _costoLoteUSD(lote)
+        const compra = compraMap[lote.compra_id]
+        const esImp = !!lote.carpeta_importacion_id || !!lote.costo_carpeta_id || compra?.tipo_compra === 'importacion'
+        const real = parseFloat(lote.costo_real) || 0, comer = parseFloat(lote.costo_comercial) || 0
+        const cont = real > 0 && lote.costo_carpeta_aplicado_at ? real : cu
+        if (esImp) return comer > 0 ? { cont, com: comer, origen: '✔ Carpeta', tc } : { cont, com: cont, origen: '⚠ Falta carpeta', tc }
+        const base = parseFloat(compra?.subtotal) || ((parseFloat(compra?.base_imponible_gravada) || 0) + (parseFloat(compra?.base_imponible_no_gravada) || 0))
+        const fIgv = base > 0 && parseFloat(compra?.total) > 0 ? parseFloat(compra.total) / base : 1
+        return { cont, com: cu * fIgv, origen: '🏪 Local', tc }
+      }
 
       const filasVend = []
       activas.forEach(v => {
@@ -552,8 +581,9 @@ export async function construirReporteVentas(panelId) {
           const _aUSD = (x) => v.moneda === 'USD' ? x : (tcV > 0 ? x / tcV : 0)
           const igvUSD = _aUSD((totalDoc - baseDoc) * p * sg)
           const totalUSD = _aUSD(totalDoc * p * sg)
-          const { cu: cuUSD, tc: tcC } = _costoLoteUSD(lote)
+          const { cont: cuUSD, com: cuComUSD, origen: origenCosto, tc: tcC } = _costosLote(lote)
           const costoUSD = cant * cuUSD * sg
+          const costoComUSD = cant * cuComUSD * sg
           filasVend.push({
             ...comun,
             producto: d ? (it.nombre || `Item ${d.item_id}`) : '(sin detalle)',
@@ -572,6 +602,9 @@ export async function construirReporteVentas(panelId) {
             base_usd: baseUSD,
             costo_usd: costoUSD,
             margen_usd: baseUSD - costoUSD,
+            costo_com_usd: costoComUSD,
+            margen_com_usd: baseUSD - costoComUSD,
+            origen_costo: d ? origenCosto : '-',
             cobrado: parseFloat((cobradoDoc * p * tcConv).toFixed(2)),
             pendiente: parseFloat((pendienteDoc * p * tcConv).toFixed(2)),
             ticket_den: nota ? 0 : p,
@@ -588,21 +621,27 @@ export async function construirReporteVentas(panelId) {
         dimensiones: [
           _dimVendedor, _dimFecha, { key: 'cliente', label: 'Cliente' },
           _dimComprobante, _dimTipo, _dimMoneda,
-          { key: 'producto', label: 'Producto' }, { key: 'lote', label: 'Lote' }, { key: 'packing', label: 'Packing (PK)' }
+          { key: 'producto', label: 'Producto' }, { key: 'lote', label: 'Lote' }, { key: 'packing', label: 'Packing (PK)' },
+          { key: 'origen_costo', label: 'Origen del costo' }
         ],
         medidas: [
           // Solo lo que se usa para COMISIÓN, todo en USD, por comprobante (2026-11-25)
           { key: 'kg', label: 'Cantidad KG', agg: 'sum', formato: 'qty' },
           { key: 'unid', label: 'Cantidad Unid', agg: 'sum', formato: 'qty' },
-          { key: 'pu_venta_usd', label: 'Precio unit. (USD)', agg: 'ratio', formato: 'money4', num: f => f.base_usd, den: f => f.kg },
+          { key: 'pu_venta_usd', label: 'Precio unit. (USD)', agg: 'ratio', formato: 'money4', num: f => f.total_usd, den: f => f.kg },   // 2026-11-30: precio FINAL (inc. IGV) ÷ kg
           { key: 'base_usd', label: 'Base imp. (USD)', agg: 'sum', formato: 'money' },
           { key: 'igv_usd', label: 'IGV (USD)', agg: 'sum', formato: 'money' },
           { key: 'total_usd', label: 'Total venta (USD)', agg: 'sum', formato: 'money' },
           { key: 'tc_venta', label: 'T.C. (venta)', agg: 'ratio', formato: 'tc', num: f => Math.abs(f.kg) * f.tc, den: f => Math.abs(f.kg) },
-          { key: 'cu_usd', label: 'Costo unit. (USD)', agg: 'ratio', formato: 'money4', num: f => f.costo_usd, den: f => f.kg },
-          { key: 'costo_usd', label: 'Costo total (USD)', agg: 'sum', formato: 'money' },
-          { key: 'margen_usd', label: 'Margen (USD)', agg: 'sum', formato: 'money', semaforo: true },
-          { key: 'margen_usd_pct', label: 'Margen %', agg: 'ratio', num: f => f.margen_usd * 100, den: f => f.base_usd, formato: 'pct' }
+          { key: 'cu_usd', label: 'Costo unit. contable (USD)', agg: 'ratio', formato: 'money4', num: f => f.costo_usd, den: f => f.kg },
+          { key: 'costo_usd', label: 'Costo contable (USD)', agg: 'sum', formato: 'money' },
+          { key: 'cu_com_usd', label: 'Costo unit. comercial (USD)', agg: 'ratio', formato: 'money4', num: f => f.costo_com_usd, den: f => f.kg },
+          { key: 'costo_com_usd', label: 'Costo comercial (USD)', agg: 'sum', formato: 'money' },
+          { key: 'margen_usd', label: 'Margen contable (USD)', agg: 'sum', formato: 'money', semaforo: true },
+          { key: 'margen_usd_pct', label: 'Margen contable %', agg: 'ratio', num: f => f.margen_usd * 100, den: f => f.base_usd, formato: 'pct' },
+          { key: 'margen_com_usd', label: 'Margen comercial (USD)', agg: 'sum', formato: 'money', semaforo: true },
+          { key: 'margen_com_pct', label: 'Margen comercial %', agg: 'ratio', num: f => f.margen_com_usd * 100, den: f => f.base_usd, formato: 'pct' },
+          { key: 'origen_costo', label: 'Origen costo', agg: 'texto', formato: 'texto', plural: 'orígenes' }
         ],
         filtros: [
           { key: 'buscar', label: 'Buscar', tipo: 'texto', campos: ['vendedor', 'cliente', 'comprobante', 'producto', 'lote', 'packing'], placeholder: 'Vendedor, cliente, comprobante, producto, lote o PK...' },
@@ -610,16 +649,19 @@ export async function construirReporteVentas(panelId) {
           { key: 'rango', label: 'Emisión', tipo: 'rango', campo: 'fecha' }
         ],
         agruparPorDefecto: ['vendedor', 'comprobante'],
-        medidasPorDefecto: ['kg', 'unid', 'pu_venta_usd', 'base_usd', 'igv_usd', 'total_usd', 'tc_venta', 'cu_usd', 'costo_usd', 'margen_usd', 'margen_usd_pct'],
+        medidasPorDefecto: ['kg', 'unid', 'pu_venta_usd', 'base_usd', 'igv_usd', 'total_usd', 'tc_venta', 'cu_usd', 'costo_usd', 'cu_com_usd', 'costo_com_usd', 'margen_usd', 'margen_usd_pct', 'margen_com_usd', 'margen_com_pct', 'origen_costo'],
         kpis: (f) => {
           const base = f.reduce((s, x) => s + x.base_usd, 0)
           const marg = f.reduce((s, x) => s + x.margen_usd, 0)
           const sinC = f.reduce((s, x) => s + x.sin_costo, 0)
+          const margC = f.reduce((s, x) => s + (x.margen_com_usd || 0), 0)
+          const faltaCarp = f.filter(x => x.origen_costo === '⚠ Falta carpeta').length
           return [
             { label: 'Base imp. (USD)', valor: base, formato: 'money' },
-            { label: 'Margen (USD)', valor: marg, formato: 'money', color: marg >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
-              sub: sinC ? `⚠ ${sinC} línea(s) sin costo inflan el margen` : '' },
-            { label: 'Margen %', valor: base ? marg / base * 100 : 0, formato: 'pct' },
+            { label: 'Margen contable (USD)', valor: marg, formato: 'money', color: marg >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
+              sub: `${base ? (marg / base * 100).toFixed(1) : '0.0'} %` + (sinC ? ` · ⚠ ${sinC} línea(s) sin costo` : '') },
+            { label: 'Margen comercial (USD)', valor: margC, formato: 'money', color: margC >= 0 ? 'var(--color-success)' : 'var(--color-danger)',
+              sub: `${base ? (margC / base * 100).toFixed(1) : '0.0'} %` + (faltaCarp ? ` · ⚠ ${faltaCarp} línea(s) sin carpeta` : '') },
             { label: 'Comprobantes', valor: new Set(f.map(x => x.comprobante)).size, formato: 'int' },
             { label: 'Vendedores', valor: new Set(f.map(x => x.vendedor)).size, formato: 'int' }
           ]

@@ -13,7 +13,7 @@ import { getModuloConfig } from '../config-modulo.js'
 import { _actualizarAvisoRetencionVenta, _actualizarAvisoStockLineaVenta, _poblarSelectClientes, _poblarSelectItems, _refrescarStockLoteEnVivo, _stockTotalPorItem, _sugerirUnidadesLineaVenta } from './helpers.js'
 import { calcLineaIGV, tipoIGVUI, precioUI } from './helpers.js'
 import { registrarPesaje, cargarPesaje } from './linea-pesaje.js'
-import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, despachoDePK, leerPkDespacho, validarPkDespacho } from './venta-pk-despacho.js'
+import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, despachoDePK, leerPkDespacho, validarPkDespacho, resolverPkEscrito } from './venta-pk-despacho.js'
 import { _aplicarAnticiposVentaSeleccionados } from './venta-anticipo.js'
 import { _setEv } from './ventas-editar.js'
 import { renderVentas } from './ventas-lista.js'
@@ -425,6 +425,7 @@ window.guardarNuevaVenta = async function() {
 
     if (!contactId)           { showToast('Selecciona un cliente', 'warning'); return }
     // Packing asociado obligatorio (PK del ERP o N° escrito) + término de despacho
+    if (!S._packingOrigen?.id && !(await resolverPkEscrito('venta'))) return   // 2026-11-30: PK escrito que existe
     const pkDesp = leerPkDespacho('venta', S._packingOrigen)
     { const e = validarPkDespacho(pkDesp); if (e) { showToast(e, 'warning', 7000); return } }
     if (tipoComp === '01' && !(await validarPerfilContacto(contactId, { rol: 'cliente' }))) return   // solo facturas (boleta = DNI)

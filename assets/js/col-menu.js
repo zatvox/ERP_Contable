@@ -136,8 +136,9 @@ if (!window._colMenuOutsideListener) {
  * POSICIÓN con un <style> propio, así sobrevive a cada re-render del <tbody>
  * sin tener que marcar cada <td>. El ⋮ va en la esquina del .card.
  *   columnasAuto(tabla, 'cob_cobros', { ocultas: ['Asiento'] })
+ *   pieAlineado:true → el <tfoot> tiene UNA celda por columna (sin colspan): se oculta en la misma posición que el encabezado.
  */
-export function columnasAuto(tabla, nombre, { ocultas = [], card = null } = {}) {
+export function columnasAuto(tabla, nombre, { ocultas = [], card = null, pieAlineado = false } = {}) {
   if (!tabla || tabla.dataset.colAuto) return
   tabla.dataset.colAuto = nombre
   if (!tabla.id) tabla.id = `tbl-${nombre}`
@@ -154,7 +155,7 @@ export function columnasAuto(tabla, nombre, { ocultas = [], card = null } = {}) 
     // La columna Empresa también oculta su celda vacía del <tfoot> (los
     // totales reservan una celda propia para ella en la misma posición).
     const sel = defs.filter(d => !vis[d.key]).map(d => `#${tid} thead tr > :nth-child(${d.i + 1}), #${tid} tbody tr > :nth-child(${d.i + 1})` +
-      (_esColEmpresa(d.key) ? `, #${tid} tfoot tr > :nth-child(${d.i + 1})` : ''))
+      ((pieAlineado || _esColEmpresa(d.key)) ? `, #${tid} tfoot tr > :nth-child(${d.i + 1})` : ''))
     style.textContent = sel.length ? `${sel.join(',\n')} { display: none !important; }` : ''
   }
   _aplicadores[nombre]()

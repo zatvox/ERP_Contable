@@ -24,6 +24,7 @@ import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos,
 import { getCurrentUser } from '../auth-supabase.js'
 import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js'
 import { ojoBtn } from '../shared/ver-editar.js'
+import { columnasAuto, colMenuHtml } from '../col-menu.js'
 import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js'
 import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js'
 import { sincronizarComprasCarpeta } from './ci-compra.js'
@@ -61,6 +62,8 @@ try { _modoFD = localStorage.getItem('hojaCosteoModoFD') === 'contable' ? 'conta
 let _sec5 = null
 let _etapaUlt = null   // etapa actual de la carpeta (la fija _timelineHtml)
 // Todas las tablas de la hoja se ordenan asc/desc al pulsar el encabezado
+// Menú ⋮ de columnas de «Gastos de cadena local»: hay que re-aplicarlo en CADA repintado de la hoja (la tabla es nueva cada vez)
+const _colsGL = () => { try { columnasAuto(document.getElementById('hc-tbl-gl'), 'hc_gastos_locales', { card: document.createElement('div'), pieAlineado: true }) } catch { /* sin menú */ } }
 const _ordenables = root => (root || document).querySelectorAll('#hoja-costeo table, table').forEach(t => { if (t.tHead && t.closest('#hoja-costeo, .hc-formato')) hacerTablaOrdenable(t) })
 // Agrupar por familia (inventario › Familias, SQL 66): un lote = producto + N° lote; un lote pertenece a UNA familia.
 let _agrFam = true
@@ -69,7 +72,7 @@ window.hcAgrFam = on => {
   _agrFam = !!on
   try { localStorage.setItem('hojaCosteoAgrFam', _agrFam ? '1' : '0') } catch { /* */ }
   const h = document.getElementById('hoja-costeo'), u = window.hcUltimo
-  if (h && u) { h.innerHTML = _html(u.d, u.c); window.hcVerMas?.(h); _ordenables(h) } else window.renderHojaCosteo?.()
+  if (h && u) { h.innerHTML = _html(u.d, u.c); window.hcVerMas?.(h); _ordenables(h); _colsGL() } else window.renderHojaCosteo?.()
 }
 window.hcFamToggle = btn => {
   const id = btn.dataset.fam, abre = btn.dataset.ab !== '1'
@@ -117,7 +120,7 @@ window.hcModoFD = m => {
   _modoFD = m === 'contable' ? 'contable' : 'comercial'
   try { localStorage.setItem('hojaCosteoModoFD', _modoFD) } catch { /* */ }
   const h = document.getElementById('hc-sec5')
-  if (h && _sec5) { h.innerHTML = _sec5(); window.hcVerMas?.(h); _ordenables(h) }      // solo la sección 5
+  if (h && _sec5) { h.innerHTML = _sec5(); window.hcVerMas?.(h); _ordenables(h); _colsGL() }      // solo la sección 5
   else window.renderHojaCosteo?.()
 }
 
@@ -922,11 +925,11 @@ function _html(d, r) {
   const orig = c => c.moneda === 'PEN' ? ' <span class="cr-chip" style="--c:#6b7280;" title="Factura emitida en soles">S/</span>' : ''
   const rev = c => docs[c.documento_id]?.sustentado === false ? ' <span class="cr-chip" style="--c:#f59e0b;" title="Falta el comprobante: no se encuentra el documento. Súbelo o regularízalo en la línea de costo.">Por revisar</span>' : ''
   const ATTR = c => `data-costo="${c.id}" data-doc="${c.documento_id || ''}" title="Clic derecho o doble clic: editar gasto"`
-  const filaGasto = c => fila([esc(c.concepto) + orig(c) + rev(c), docNum(c), docFecha(c), n3(c.tipo_cambio), '$ ' + n2(c.monto_usd), '$ ' + n2(igvUsd(c)), 'S/ ' + n2(c.monto_pen), 'S/ ' + n2(igvPen(c))], '', ATTR(c))
+  const filaGasto = c => fila([esc(c.concepto) + orig(c) + rev(c), docNum(c), docFecha(c), n3(c.tipo_cambio), '$ ' + n2(c.monto_usd), '$ ' + n2(igvUsd(c)), 'S/ ' + n2(c.monto_pen), 'S/ ' + n2(igvPen(c)), '$ ' + n2(num(c.monto_usd) + igvUsd(c)), 'S/ ' + n2(num(c.monto_pen) + igvPen(c))], '', ATTR(c))
   const sumL = f => r.locales.reduce((t, c) => t + f(c), 0)
-  const s3 = r.locales.length ? tabla(['Concepto', 'N° doc.', 'Fecha', 'T.C.', 'Costo $', 'IGV $', 'Costo S/', 'IGV S/'],
+  const s3 = r.locales.length ? tabla(['Concepto', 'N° doc.', 'Fecha', 'T.C.', 'Costo $', 'IGV $', 'Costo S/', 'IGV S/', 'Total $', 'Total S/'],
       r.locales.map(filaGasto).join(''),
-      fila(['TOTAL', '', '', '', '$ ' + n2(sumL(c => num(c.monto_usd))), '$ ' + n2(sumL(igvUsd)), 'S/ ' + n2(sumL(c => num(c.monto_pen))), 'S/ ' + n2(sumL(igvPen))], TOT)) : sinRegistros()
+      fila(['TOTAL', '', '', '', '$ ' + n2(sumL(c => num(c.monto_usd))), '$ ' + n2(sumL(igvUsd)), 'S/ ' + n2(sumL(c => num(c.monto_pen))), 'S/ ' + n2(sumL(igvPen)), '$ ' + n2(sumL(c => num(c.monto_usd) + igvUsd(c))), 'S/ ' + n2(sumL(c => num(c.monto_pen) + igvPen(c)))], TOT)).replace('<table ', '<table id="hc-tbl-gl" ') : sinRegistros()
 
   // 4. Gastos financieros
   const s4 = r.financ.length ? tabla(['Concepto', 'N° doc.', 'Fecha', 'T.C.', 'Costo $', 'Costo S/'],
@@ -993,7 +996,7 @@ function _html(d, r) {
           ${seccion(tit1, s1c, true, _chkFam(FAM.hayFam))}
           ${seccion('2.- Valor de aduana (OMC)', s2, true)}
           ${seccion('3.- Tributos de despacho', s2b)}
-          ${seccion('4.- Gastos de cadena local', s3, false, '<button type="button" class="btn btn-secondary btn-small" onclick="window.hcNuevoGasto()" title="Registrar una factura, boleta o recibo por honorarios de esta carpeta: pasa sola a Compras y Cuentas por Pagar">＋ Nuevo gasto</button>')}
+          ${seccion('4.- Gastos de cadena local', s3, false, '<button type="button" class="btn btn-secondary btn-small" onclick="window.hcNuevoGasto()" title="Registrar una factura, boleta o recibo por honorarios de esta carpeta: pasa sola a Compras y Cuentas por Pagar">＋ Nuevo gasto</button>' + (r.locales.length ? '<span id="hc-gl-menu" style="position:relative;display:inline-block;">' + colMenuHtml('hc_gastos_locales', 'colmenu-hc_gastos_locales', 'colmenu-dd-hc_gastos_locales').replace('card-corner-menu', 'card-corner-menu hc-inline-menu') + '</span>' : ''))}
           ${seccion('5.- Gastos financieros', s4)}
           <div id="hc-sec5">${sec5()}</div>
         </div>
@@ -1023,6 +1026,7 @@ export async function renderHojaCosteo() {
     } catch { /* sin contador */ }
     window.hcVerMas?.(host)
     _ordenables(host)
+    _colsGL()
     if (d) { window.renderEtapa4Liquidacion?.(); window.renderCostosLote?.() }
   } catch (e) {
     console.error('renderHojaCosteo:', e)
