@@ -15,6 +15,8 @@ import { _nombreCliente } from './helpers.js'
 import { _guiaEstaVigente } from './ventas-editar.js'
 import { renderVentas } from './ventas-lista.js'
 import { serieDefault, getSerie, siguienteCorrelativo, registrarUsoSerie, seriesDeTipo } from '../series.js'
+// SQL 192 — ND ↔ refinanciación de letras y NC → letras (la deuda no se duplica)
+import { refinSinND, vincularNDaRefin, letrasDeCxC, repartoSugeridoNC, aplicarNCaLetras, saldoCxC, estadoCxC } from '../shared/notas-letras.js'
 
 // ============================================================================
 // NOTAS DE CRÉDITO Y DÉBITO — EMITIDAS AL CLIENTE
@@ -26,6 +28,15 @@ import { serieDefault, getSerie, siguienteCorrelativo, registrarUsoSerie, series
 // Efecto sobre la Cuenta por Cobrar del comprobante origen:
 //   NC → sube `monto_notas_credito` (baja el saldo exigible)
 //   ND → sube `monto_notas_debito`  (sube el saldo exigible)
+//
+// FACTURA YA CANJEADA EN LETRAS (2026-12-03, SQL 192) — que nada se cobre dos veces:
+//   ND por INTERÉS DE REFINANCIACIÓN: si el cliente tiene una refinanciación con interés
+//     sin ND, se ofrece vincularla (prellena motivo 01, importe y descripción). Al emitir,
+//     la ND queda vinculada y su importe pasa a CANJEADO (la deuda ya está en las letras).
+//   NC: lo que exceda el saldo LIBRE de la CxC (lo no canjeado) se APLICA a letras en
+//     cartera (abono 'nota_credito', sin banco), desde la última letra hacia atrás; la
+//     CxC devuelve ese tramo del canje. Si no se aplica, queda saldo a favor (campanita).
+//   Saldo de la CxC = fórmula única saldoCxC() (incluye monto_canjeado).
 // Si el motivo anula la operación (01, 02 o 06 del Catálogo 09), además se
 // marca la venta original como anulada y su CxC como 'anulado'.
 
@@ -341,11 +352,17 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
 
     const cxcs = await getCuentasCobrarByVenta(ventaId)
     const cxc = (cxcs || [])[0] || null
-    const saldo = cxc
-      ? parseFloat(cxc.monto_total || 0) + parseFloat(cxc.monto_notas_debito || 0)
-        - parseFloat(cxc.monto_notas_credito || 0) - parseFloat(cxc.monto_cobrado || 0) - parseFloat(cxc.monto_retenido || 0)
-        - parseFloat(cxc.monto_anticipo_aplicado || 0)
-      : totalOrigen
+    // 2026-12-03: incluye lo canjeado en letras (antes se ignoraba → saldo inflado)
+    const saldo = cxc ? saldoCxC(cxc) : totalOrigen
+
+    // ── SQL 192: contexto de letras ──
+    // ND: refinanciaciones del cliente con interés aún sin ND (caso A)
+    _ndRefins = []; _ndRefinSel = null; _ncLetras = []; _ncCxc = cxc
+    if (tipoNota === TIPO_ND) _ndRefins = await refinSinND(venta.contact_id, venta.moneda || 'PEN')
+    // NC: letras en las que vive la deuda de esta factura (si está canjeada)
+    if (tipoNota === TIPO_NC && cxc && parseFloat(cxc.monto_canjeado || 0) > 0) {
+      try { _ncLetras = await letrasDeCxC(cxc.id) } catch (e) { console.warn('letras de la CxC:', e.message) }
+    }
 
     const cliente = await _nombreCliente(venta.contact_id)
     const cfg = getModuloConfig('ventas')
@@ -408,7 +425,7 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
       // (soloReposicionar): el detalle de devolución trae cantidades/lotes,
       // no el precio de venta, así que no hay de dónde sumar el importe solo.
       anchoAmplio: _ncDevTieneDespacho,
-      renderExtra: () => _renderDevolucionStockNota(),
+      renderExtra: () => _renderDevolucionStockNota() + (tipoNota === TIPO_ND ? _renderNDRefin(cxc) : _renderNCLetras()),
       onMotivoCambio: (motivo, anulaTotal) => {
         window.setModoDetalleNota?.(_ncDevTieneDespacho, { soloReposicionar: true })
         // Los motivos '06' (devolución total) y '07' (devolución por ítem)
@@ -432,6 +449,8 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
         window._actualizarAvisoMotivoIncorrectoNota()
       },
       validarExtra: () => {
+        const rLet = tipoNota === TIPO_ND ? _validarNDRefin() : _validarNCLetras()
+        if (rLet.ok === false) return rLet
         if (!_ncDevTieneDespacho) return { ok: true }
         const sel = document.getElementById('notaMotivo')
         const motivo = sel?.value
@@ -690,18 +709,31 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
               : { monto_notas_debito:  parseFloat((parseFloat(cxc.monto_notas_debito || 0) + d.importe).toFixed(2)) }
 
             // Si la NC deja el saldo en cero, la cuenta queda saldada.
-            const nuevoSaldo = parseFloat(cxc.monto_total || 0)
-              + parseFloat(cxc.monto_notas_debito || 0) + (tipoNota === TIPO_ND ? d.importe : 0)
-              - parseFloat(cxc.monto_notas_credito || 0) - (tipoNota === TIPO_NC ? d.importe : 0)
-              - parseFloat(cxc.monto_cobrado || 0) - parseFloat(cxc.monto_retenido || 0)
-              - parseFloat(cxc.monto_anticipo_aplicado || 0)
-            if (nuevoSaldo <= 0.01) campos.estado = d.anulaTotal ? 'anulado' : 'cobrado'
+            // 2026-12-03: saldo con la fórmula única (incluye canjeado en letras) y estado coherente
+            const despues = { ...cxc, ...campos }
+            const nuevoSaldo = saldoCxC(despues)
+            campos.estado = nuevoSaldo <= 0.01 && d.anulaTotal && !_ncLetras.length ? 'anulado' : estadoCxC(despues)
+            void nuevoSaldo
 
             await updateCuentaCobrar(cxc.id, campos)
           } catch (e) {
             console.warn('CxC no ajustada por la nota:', e.message)
             showToast('Nota emitida ⚠️ no se pudo ajustar la Cuenta por Cobrar: ' + e.message, 'warning')
           }
+        }
+
+        // 2b. SQL 192 — vínculos con letras (después de ajustar la CxC)
+        if (nota?.id && tipoNota === TIPO_ND && _ndRefinSel) {
+          try {
+            const r = await vincularNDaRefin(nota.id, _ndRefinSel.id)
+            showToast(`🔗 ND vinculada a la refinanciación #${_ndRefinSel.id}: ${formatNumber(r.canjeado)} canjeados en letras (no se cobra dos veces)`, 'info', 8000)
+          } catch (e) { showToast(`Nota emitida ⚠️ no se pudo vincular a la refinanciación #${_ndRefinSel.id}: ${e.message}. Vincúlala desde el detalle de una letra.`, 'warning', 12000) }
+        }
+        if (nota?.id && tipoNota === TIPO_NC && cxc && _ncRepartoFinal) {
+          try {
+            const r = await aplicarNCaLetras({ nota: { ...nota, numero: nota.numero || `${d.serie}-${d.numero}` }, cxcId: cxc.id, reparto: _ncRepartoFinal, fecha: d.fecha })
+            if (r.aplicado > 0) showToast(`NC aplicada a letras: ${formatNumber(r.aplicado)} (bajó el saldo de las letras, sin banco)`, 'info', 8000)
+          } catch (e) { showToast('Nota emitida ⚠️ no se pudo aplicar a las letras: ' + e.message + ' — la CxC queda con saldo a favor (ver campanita).', 'warning', 12000) }
         }
 
         // 3. Ya NO se marca el comprobante origen como anulado aquí (hasta
@@ -826,4 +858,122 @@ window.verDetalleNotaVenta = async function (notaId) {
     console.error('verDetalleNotaVenta:', e)
     showToast('Error al cargar el detalle de la nota: ' + e.message, 'danger')
   }
+}
+
+
+// ============================================================================
+// SQL 192 — NOTAS ↔ LETRAS (ND de interés de refinanciación · NC sobre factura canjeada)
+// ============================================================================
+let _ndRefins = []          // refinanciaciones del cliente con interés sin ND
+let _ndRefinSel = null      // la elegida para vincular
+let _ncLetras = []          // letras (con saldo) de la CxC de esta factura
+let _ncCxc = null
+let _ncRepartoFinal = null  // { letraId: monto } validado al emitir
+const _r2n = v => Math.round((parseFloat(v) || 0) * 100) / 100
+const _escN = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+// ── ND: caso A (la refinanciación ya existe y su interés espera la ND) ──
+function _renderNDRefin(cxc) {
+  const canjeada = cxc && parseFloat(cxc.monto_canjeado || 0) > 0
+  if (!_ndRefins.length) return canjeada
+    ? `<div class="nota-aviso" style="margin-top:12px; padding:8px 10px; border-radius:8px; background:rgba(59,130,246,.12); font-size:0.82rem;">ℹ Esta factura está canjeada en letras: la ND quedará como <b>saldo aparte</b> en su CxC (no entra a las letras). Si es el interés de una refinanciación, primero regístrala en Letras y se vinculará aquí.</div>` : ''
+  return `<div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:rgba(245,158,11,.14); font-size:0.84rem;">
+    <b>🔗 Interés de refinanciación pendiente de Nota de Débito</b>
+    <div style="color:var(--text-secondary); font-size:0.78rem; margin:2px 0 6px;">Si esta ND sustenta ese interés, elígelo: se prellenan motivo, importe y descripción, y al emitir su importe queda <b>canjeado en letras</b> (el cliente no lo paga dos veces).</div>
+    ${_ndRefins.map(r => `<label style="display:flex; gap:8px; align-items:center; cursor:pointer; margin:4px 0;">
+      <input type="radio" name="ndRefinSel" value="${r.id}" style="width:auto; margin:0;" onchange="window._ndElegirRefin(${r.id})">
+      ${r.modalidad === 'renovacion' ? 'Renovación' : 'Unificación'} #${r.id} · ${fechaDMY(r.fecha)} · <b>${r.moneda} ${formatNumber(r.interes_refin)}</b>
+      <small style="color:var(--text-secondary);">(base ${formatNumber(r.interes_base || 0)} + IGV ${formatNumber(r.interes_igv || 0)})</small></label>`).join('')}
+    <label style="display:flex; gap:8px; align-items:center; cursor:pointer; margin:4px 0;"><input type="radio" name="ndRefinSel" value="" checked style="width:auto; margin:0;" onchange="window._ndElegirRefin(null)"> No, es otro concepto</label>
+  </div>`
+}
+window._ndElegirRefin = function (id) {
+  _ndRefinSel = id ? _ndRefins.find(r => r.id === id) || null : null
+  if (!_ndRefinSel) return
+  const sel = document.getElementById('notaMotivo')
+  if (sel && [...sel.options].some(o => o.value === '01')) { sel.value = '01'; window.onCambiarMotivoNota?.() }
+  const imp = document.getElementById('notaImporte')
+  if (imp) { imp.value = _r2n(_ndRefinSel.interes_refin).toFixed(2); window.onCambiarTotalesNota?.('importe') }
+  const desc = document.getElementById('notaDescripcion')
+  if (desc && !desc.value.trim()) desc.value = `Intereses por refinanciación de letras (${_ndRefinSel.modalidad === 'renovacion' ? 'renovación' : 'unificación'} #${_ndRefinSel.id} del ${fechaDMY(_ndRefinSel.fecha)})`
+}
+function _validarNDRefin() {
+  if (!_ndRefinSel) return { ok: true }
+  const imp = _r2n(document.getElementById('notaImporte')?.value)
+  if (Math.abs(imp - _r2n(_ndRefinSel.interes_refin)) >= 0.01
+    && !window.confirm(`El importe de la ND (${formatNumber(imp)}) no es igual al interés de la refinanciación #${_ndRefinSel.id} (${formatNumber(_ndRefinSel.interes_refin)}).\nSe vinculará igual y se canjeará en letras como máximo el saldo libre de la factura.\n\n¿Continuar?`))
+    return { ok: false, mensaje: 'Ajusta el importe de la ND o elige «No, es otro concepto».' }
+  return { ok: true }
+}
+
+// ── NC sobre factura canjeada: aplicar a letras ──
+// Analogía: la deuda se mudó a las letras; si la NC es más grande que lo que quedó en la
+// factura, el resto tiene que ir a buscarla a las letras (si no, sería un saldo a favor
+// mientras las letras siguen pidiendo el total).
+function _libreNC() { return _ncCxc ? Math.max(0, saldoCxC(_ncCxc)) : 0 }
+function _renderNCLetras() {
+  _ncRepartoFinal = null
+  if (!_ncLetras.length) return ''
+  setTimeout(() => {   // el input del importe ya existe: aviso en vivo
+    const imp = document.getElementById('notaImporte')
+    if (imp && !imp.dataset.ncLetras) { imp.dataset.ncLetras = '1'; imp.addEventListener('input', () => window._ncLetrasAviso()) }
+    window._ncLetrasAviso()
+  }, 0)
+  const mon = _ncCxc?.moneda || ''
+  return `<div style="margin-top:12px; padding:10px 12px; border-radius:8px; background:rgba(59,130,246,.10); font-size:0.84rem;">
+    <b>🔁 Esta factura está canjeada en letras</b>
+    <div style="color:var(--text-secondary); font-size:0.78rem; margin:2px 0 6px;">Saldo libre en la factura (no canjeado): <b>${mon} ${formatNumber(_libreNC())}</b>. Lo que la NC exceda se aplica a estas letras (baja su saldo, sin banco). Solo letras en cartera; las que están en el banco no se tocan.</div>
+    <div id="ncLetAviso" style="font-size:0.8rem; margin-bottom:6px;"></div>
+    <table style="width:100%; font-size:0.8rem; border-collapse:collapse;">
+      <tr style="color:var(--text-secondary);"><th style="text-align:left;">Letra</th><th style="text-align:left;">Vence</th><th style="text-align:left;">Estado</th><th style="text-align:right;">Saldo</th><th style="text-align:right;">Aplicar NC</th></tr>
+      ${_ncLetras.map(l => `<tr style="border-top:1px solid var(--border-color);">
+        <td>${_escN(l.numero_letra)}</td><td>${fechaDMY(l.fecha_vencimiento)}</td><td>${_escN(l.estado)}</td>
+        <td style="text-align:right;">${formatNumber(l.saldo)}</td>
+        <td style="text-align:right;">${l.aplicable ? `<input type="number" step="0.01" min="0" max="${l.saldo}" id="ncLet-${l.id}" style="width:110px; text-align:right;" oninput="this.dataset.manual='1'; window._ncLetrasAviso(true)">` : '<small style="color:var(--text-secondary);">en banco</small>'}</td></tr>`).join('')}
+    </table>
+    <button type="button" class="btn btn-sm btn-secondary" style="margin-top:6px;" onclick="window._ncLetrasSugerir()">↻ Repartir sugerido (desde la última letra)</button>
+  </div>`
+}
+const _ncExceso = () => Math.max(0, _r2n(_r2n(document.getElementById('notaImporte')?.value) - _libreNC()))
+const _ncSumaInputs = () => _r2n(_ncLetras.reduce((s, l) => s + _r2n(document.getElementById(`ncLet-${l.id}`)?.value), 0))
+window._ncLetrasSugerir = function () {
+  const { reparto } = repartoSugeridoNC(_ncLetras, _ncExceso())
+  for (const l of _ncLetras) { const el = document.getElementById(`ncLet-${l.id}`); if (el) { el.value = reparto[l.id] ? reparto[l.id].toFixed(2) : ''; delete el.dataset.manual } }
+  window._ncLetrasAviso(true)
+}
+window._ncLetrasAviso = function (sinAuto) {
+  const box = document.getElementById('ncLetAviso')
+  if (!box) return
+  const exc = _ncExceso()
+  const manual = _ncLetras.some(l => document.getElementById(`ncLet-${l.id}`)?.dataset.manual)
+  if (!sinAuto && !manual) {   // mientras no toque nada, el reparto sigue al importe
+    const { reparto } = repartoSugeridoNC(_ncLetras, exc)
+    for (const l of _ncLetras) { const el = document.getElementById(`ncLet-${l.id}`); if (el) el.value = reparto[l.id] ? reparto[l.id].toFixed(2) : '' }
+  }
+  const suma = _ncSumaInputs()
+  box.innerHTML = exc <= 0.005 && suma <= 0.005
+    ? '<span style="color:var(--color-success);">✔ La NC entra en el saldo libre de la factura: no toca las letras.</span>'
+    : `La NC excede el saldo libre en <b>${formatNumber(exc)}</b> · aplicado a letras <b>${formatNumber(suma)}</b>`
+      + (Math.abs(suma - exc) < 0.01 ? ' <span style="color:var(--color-success);">✔ cuadra</span>'
+        : suma < exc ? ` <span style="color:var(--color-warning);">⚠ ${formatNumber(_r2n(exc - suma))} quedará como saldo a favor</span>`
+        : ' <span style="color:var(--color-warning);">⚠ aplicas a letras más que el exceso (la factura conservará saldo por cobrar)</span>')
+}
+function _validarNCLetras() {
+  _ncRepartoFinal = null
+  if (!_ncLetras.length) return { ok: true }
+  const importe = _r2n(document.getElementById('notaImporte')?.value)
+  const exc = _ncExceso()
+  const reparto = {}
+  for (const l of _ncLetras) {
+    const v = _r2n(document.getElementById(`ncLet-${l.id}`)?.value)
+    if (v < 0) return { ok: false, mensaje: `Letra ${l.numero_letra}: el monto no puede ser negativo` }
+    if (v > l.saldo + 0.005) return { ok: false, mensaje: `Letra ${l.numero_letra}: aplicas ${formatNumber(v)} y su saldo es ${formatNumber(l.saldo)}` }
+    if (v > 0) reparto[l.id] = v
+  }
+  const suma = _r2n(Object.values(reparto).reduce((s, v) => s + v, 0))
+  if (suma > importe + 0.005) return { ok: false, mensaje: `Aplicas a letras ${formatNumber(suma)}, más que el importe de la NC (${formatNumber(importe)})` }
+  if (exc - suma > 0.01 && !window.confirm(`La NC excede el saldo libre de la factura en ${formatNumber(exc)} y solo aplicas ${formatNumber(suma)} a letras.\nLa diferencia (${formatNumber(_r2n(exc - suma))}) quedará como SALDO A FAVOR del cliente mientras las letras siguen completas (aparecerá en la campanita).\n\n¿Continuar así?`))
+    return { ok: false, mensaje: 'Reparte el exceso en las letras (↻ Repartir sugerido).' }
+  _ncRepartoFinal = suma > 0 ? reparto : null
+  return { ok: true }
 }

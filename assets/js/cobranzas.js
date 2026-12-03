@@ -41,6 +41,8 @@ import { cacheado, invalidarVarios } from './data-cache.js'
 import { renderEstadoCuentaCliente } from './estado-cuenta.js'
 import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js'
 import { abrirPrevisualizarLetras } from './letras-imprimir.js'
+// ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js'
 import { initRetencionCRE } from './retencion-cre.js'
 import { columnasAuto } from './col-menu.js'
 import { badgeEmpresa } from './empresa.js'
@@ -404,6 +406,7 @@ function _saldoCxP(c) {
 // CxC — LISTADO
 // ============================================================================
 
+let _porConfirmarCxC = {}   // cxc_id → { monto, vouchers, ultima_fecha, subido_por } (vouchers de la app por confirmar)
 function _filtrarCxC() {
   const buscar  = (document.getElementById('cxc-buscar')?.value || '').toLowerCase().trim()
   const estado  = document.getElementById('cxc-filtro-estado')?.value || ''
@@ -415,7 +418,8 @@ function _filtrarCxC() {
   const diasAviso = parseInt(_cfg.diasAlertaVenc) || 7
 
   return _cxcList.filter(c => {
-    if (estado && c.estado !== estado) return false
+    if (estado === 'por_confirmar') { if (!_porConfirmarCxC[c.id] || c.estado === 'anulado') return false }
+    else if (estado && c.estado !== estado) return false
     if (moneda && (c.moneda || 'PEN') !== moneda) return false
     if (desde && (c.fecha_emision || '') < desde) return false
     if (hasta && (c.fecha_emision || '') > hasta) return false
@@ -441,6 +445,12 @@ window.cargarCxC = async function() {
     _letrasCache = await cacheado('letras_cambio', getLetrasCambio)
     await _cargarCuotas()
     await _cargarPackings(_cxcList.map(c => c.venta_id))
+    // Vouchers subidos desde la app que oficina aún no confirma (SQL 193). Sin la vista, no se muestra nada.
+    _porConfirmarCxC = {}
+    try {
+      const { data: pc, error: ePc } = await supabase.from('v_cxc_por_confirmar').select('cxc_id,monto,vouchers,ultima_fecha,subido_por')
+      if (!ePc) for (const x of (pc || [])) _porConfirmarCxC[x.cxc_id] = x
+    } catch (_) { /* sin SQL 193 */ }
     const lista = _filtrarCxC().sort((a, b) => (a.fecha_vencimiento || 'zzzz').localeCompare(b.fecha_vencimiento || 'zzzz'))
     const hoy = new Date().toISOString().split('T')[0]
 
@@ -460,6 +470,7 @@ window.cargarCxC = async function() {
       }
     }
 
+    const porConfirmar = _porConfirmarCxC
     const tbody = document.getElementById('tbody-cxc')
     const tfoot = document.getElementById('tfoot-cxc')
     if (!tbody) return
@@ -506,7 +517,7 @@ window.cargarCxC = async function() {
         <td style="text-align:right;">${formatNumber(total)}</td>
         <td style="text-align:right;">${formatNumber(cobrado)}${retenido > 0 ? `<br><small style="color:var(--color-warning);">+ret. ${formatNumber(retenido)}</small>` : ''}${notasCr > 0 ? `<br><small style="color:var(--color-danger);">−NC ${formatNumber(notasCr)}</small>` : ''}${notasDb > 0 ? `<br><small style="color:var(--color-success);">+ND ${formatNumber(notasDb)}</small>` : ''}${parseFloat(cxc.monto_canjeado || 0) > 0 ? `<br><small style="color:var(--color-info);" title="Canjeado en letras: la deuda sigue en las letras">⇄ letras ${formatNumber(cxc.monto_canjeado)}</small>` : ''}${retPendienteSustentar > 0 ? `<br><span class="badge badge-warning" title="Retención de ${formatNumber(retPendienteSustentar)} aplicada al cobrar, sin N° de comprobante de retención del cliente todavía">⚠ pendiente sustentar ret.</span>` : ''}</td>
         <td style="text-align:right; font-weight:bold;">${formatNumber(pendiente)}</td>
-        <td><span class="badge ${badge}">${cxc.estado}</span></td>
+        <td><span class="badge ${badge}">${cxc.estado}</span>${!anulado && porConfirmar[cxc.id] ? `<br><span class="badge badge-info" style="margin-top:3px; white-space:nowrap;" title="${_esc(`${porConfirmar[cxc.id].vouchers} voucher(s) subidos desde la app por ${porConfirmar[cxc.id].subido_por || '?'} · último ${fechaDMY(porConfirmar[cxc.id].ultima_fecha)}. Aún no descuenta la deuda: se confirma en Cobranza.`)}">⏳ Por confirmar ${_esc(cxc.moneda === 'USD' ? 'US$' : 'S/')} ${formatNumber(porConfirmar[cxc.id].monto)}</span>` : ''}</td>
         <td style="white-space:nowrap;">${_menuDocCP('cxc', cxc)}</td>
       </tr>`
     }).join('')
@@ -4175,9 +4186,9 @@ function _pintarMonedas(contId, monLetra, bancoId) {
 const _ubicacionDeLetra = l => ['banco', 'cobranza'].includes(l?.estado) ? 'banco' : 'cartera'
 const _MEDIOS_LETRA = {
   transferencia: 'Transferencia', deposito: 'Depósito en cuenta', efectivo: 'Efectivo', cheque: 'Cheque',
-  yape_plin: 'Yape / Plin', banco_letra: 'Cobro de letra en banco', otro: 'Otro'
+  yape_plin: 'Yape / Plin', banco_letra: 'Cobro de letra en banco', nota_credito: 'Nota de crédito (sin banco)', otro: 'Otro'
 }
-const _TIPOS_ABONO = { total: 'Cobro total', parcial: 'Abono parcial', renovacion: 'Renovación', unificacion: 'Unificación' }
+const _TIPOS_ABONO = { total: 'Cobro total', parcial: 'Abono parcial', renovacion: 'Renovación', unificacion: 'Unificación', nota_credito: 'Nota de crédito' }
 
 function _errSQL77(e) {
   const m = e?.message || String(e)
@@ -4250,7 +4261,13 @@ async function _reciboLibreGlobal(numero, contactId, excluir = {}) {
  * abono:    { bancoId, amort, interes, portes, comision, otros, ubicacion, tcDia } | null
  * El banco va por el NETO; la diferencia de T.C. la cuadra 776/676.
  */
-async function _asientoLetras({ ref, tipoMov, descripcion, fecha, l, origenes = [], nuevas = [], tcNueva = null, intRef = 0, abono = null, renov = false }) {
+// intConND (SQL 192): el interés de refinanciación está (o estará) sustentado por una
+// NOTA DE DÉBITO. El ingreso (772110) y el IGV (40111) los reconoce el asiento de la ND
+// en Ventas (D 1212 / H 40111 / H 772110). Aquí ese tramo solo se MUDA de la factura a la
+// letra nueva: H 1212 (facturas por cobrar) en lugar de H 772110 → sin ingreso duplicado.
+// Si la ND aún no se emite (caso A), 1212 queda transitoriamente con ese haber hasta que
+// la ND se registre. Sin ND (interés sin IGV) sigue yendo a ctaInteresRefin (772110).
+async function _asientoLetras({ ref, tipoMov, descripcion, fecha, l, origenes = [], nuevas = [], tcNueva = null, intRef = 0, intConND = false, abono = null, renov = false }) {
   if (!ASIENTOS_COBRANZAS) return null
   try {
     const user = getCurrentUser()
@@ -4262,10 +4279,12 @@ async function _asientoLetras({ ref, tipoMov, descripcion, fecha, l, origenes = 
     const lineas = []
     for (const o of origenes) lineas.push({ cuenta: ctaLetra, lado: ladoOrig, monto: o.monto, tc: parseFloat(o.letra.tipo_cambio) || 1, desc: `Letra ${o.letra.numero_letra}` })
     for (const nv of nuevas) lineas.push({ cuenta: ctaLetra, lado: ladoNueva, monto: nv.monto, tc: tcNueva || 1, desc: `Nueva letra ${nv.numero}` })
-    if (_n(intRef) > 0) lineas.push({
-      cuenta: emitida ? ctaCob('ctaInteresRefin', ctaCob('ctaInteresCobrado', '772110')) : ctaCob('ctaInteresPagado', '679220'),
-      lado: emitida ? 'haber' : 'debe', monto: intRef, tc: tcNueva || 1, desc: 'Interés de refinanciación'
-    })
+    if (_n(intRef) > 0) lineas.push(emitida && intConND
+      ? { cuenta: moneda === 'USD' ? ctaCob('ctaCxcME', '12112') : ctaCob('ctaCxcMN', '12111'), lado: 'haber', monto: intRef, tc: tcNueva || 1, desc: 'Interés de refinanciación (sustentado con ND)' }
+      : {
+          cuenta: emitida ? ctaCob('ctaInteresRefin', ctaCob('ctaInteresCobrado', '772110')) : ctaCob('ctaInteresPagado', '679220'),
+          lado: emitida ? 'haber' : 'debe', monto: intRef, tc: tcNueva || 1, desc: 'Interés de refinanciación'
+        })
     let neto = 0
     if (abono) {
       const tcD = parseFloat(abono.tcDia) || parseFloat(l.tipo_cambio) || 1
@@ -4742,6 +4761,9 @@ window.abrirRefinanciar = async function (ids, modalidad = 'unificacion', ubicac
       if (v > 0) { $('rfinTCDia').value = v; window._rfinRecalc() }
     }).catch(() => {})
     window.openModal('modal-refinanciar-letras')
+    // Caso B (SQL 192): NDs del cliente ya emitidas y sin vincular → se ofrece usarlas como interés
+    _rfin.nd = null; _rfin.ndsLibres = []; window._rfinPintarND()
+    if (emitida) ndsLibres(base.contact_id, _rfin.moneda).then(l => { if (_rfin) { _rfin.ndsLibres = l; window._rfinPintarND() } }).catch(() => {})
   } catch (e) { console.error('abrirRefinanciar:', e); showToast('Error: ' + e.message, 'danger') }
 }
 
@@ -4864,6 +4886,39 @@ window._rfinToggleIntRef = function () {
   document.getElementById('rfinIntRefBox').style.display = document.getElementById('rfinChkIntRef').checked ? '' : 'none'
   window._rfinGenerar()
 }
+// ── ND ↔ refinanciación, caso B (SQL 192) ──────────────────────────────────
+// Si el cliente ya tiene una NOTA DE DÉBITO emitida y sin vincular (ej. FNDI-17 por el
+// interés), se muestra aquí: «Usar como interés» llena el interés con su importe y, al
+// guardar, la ND queda vinculada → su importe pasa a CANJEADO en la CxC de su factura.
+window._rfinPintarND = function () {
+  const box = document.getElementById('rfinNDBox')
+  if (!box || !_rfin) return
+  const mon = _rfin.moneda
+  if (_rfin.nd) {
+    box.innerHTML = `<div style="padding:8px 10px; border-radius:8px; background:rgba(34,197,94,.12); font-size:0.82rem;">🔗 Interés sustentado por la <b>${_esc(_rfin.nd.numero)}</b> (${mon} ${formatNumber(_rfin.nd.total)}${_rfin.nd.origen ? ` · ref. ${_esc(_rfin.nd.origen)}` : ''}). Al guardar, su importe queda canjeado en letras (no se cobra dos veces).
+      <button type="button" class="btn btn-sm btn-secondary" style="margin-left:6px;" onclick="window._rfinQuitarND()">Quitar</button></div>`
+    return
+  }
+  const l = _rfin.ndsLibres || []
+  box.innerHTML = l.length ? `<div style="padding:8px 10px; border-radius:8px; background:rgba(245,158,11,.14); font-size:0.82rem;">
+      ⚠ Este cliente tiene ${l.length === 1 ? 'una Nota de Débito emitida' : `${l.length} Notas de Débito emitidas`} sin vincular. Si el interés es el mismo, úsala para <b>no cobrarlo dos veces</b>:
+      ${l.map(v => `<div style="display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap;">
+        <b>${_esc(v.numero)}</b> ${mon} ${formatNumber(v.total)} <small style="color:var(--text-secondary);">${fechaDMY(v.fecha_emision)}${v.origen ? ` · ref. ${_esc(v.origen)}` : ''} · saldo en CxC ${formatNumber(v.saldoCxC)}</small>
+        <button type="button" class="btn btn-sm btn-primary" onclick="window._rfinUsarND(${v.id})">Usar como interés</button></div>`).join('')}</div>` : ''
+}
+window._rfinUsarND = function (id) {
+  const v = (_rfin?.ndsLibres || []).find(x => x.id === id)
+  if (!v) return
+  _rfin.nd = v
+  const $ = i => document.getElementById(i)
+  if (!$('rfinChkIntRef').checked) { $('rfinChkIntRef').checked = true; $('rfinIntRefBox').style.display = '' }
+  $('rfinIntRefIgv').checked = _n(v.igv) > 0
+  $('rfinIntRef').value = _n(v.total).toFixed(2)
+  window._rfinIntRefDesdeMonto()
+  window._rfinPintarND()
+}
+window._rfinQuitarND = function () { if (_rfin) { _rfin.nd = null; window._rfinPintarND(); window._rfinGenerar() } }
+
 // IGV del interés de refinanciación (2026-11-28). En oficina se cobra el interés + IGV 18 %:
 // ese interés es financiamiento de la venta → gravado con IGV y se sustenta con NOTA DE DÉBITO.
 const IGV_INT_REF = 0.18
@@ -5074,7 +5129,8 @@ window._rfinRecalc = function () {
   if (det) {
     const igv = _rfinIgvOn() && intRef > 0 ? _r2(intRef - intRef / (1 + IGV_INT_REF)) : 0
     det.innerHTML = intRef > 0 ? `Interés ${mon} ${formatNumber(intRef)} = base ${formatNumber(_r2(intRef - igv))}${igv ? ` + IGV ${formatNumber(igv)}` : ''}.`
-      + (igv ? ' <b style="color:var(--color-warning);">⚠ Emite la Nota de Débito (FNDI) por este interés.</b>' : '') : ''
+      + (_rfin?.nd ? ` <b style="color:var(--color-success);">🔗 Sustentado por la ${_esc(_rfin.nd.numero)}.</b>`
+        : igv ? ' <b style="color:var(--color-warning);">⚠ Queda pendiente emitir la Nota de Débito por este interés: al emitirla en Ventas se vincula sola (y la campanita lo recuerda).</b>' : '') : ''
   }
   $('rfinResumen').innerHTML =
     caja('Saldos de origen', saldos) +
@@ -5134,6 +5190,10 @@ window.confirmarRefinanciar = async function () {
     if (!(ab.amort > 0 || ab.interes > 0 || ab.portes + ab.comision + ab.otros > 0)) { showToast('El abono está en 0: desmarca "Paga en el acto" o ingresa importes', 'warning'); return }
   }
   if (intRef < 0) { showToast('El interés de refinanciación no puede ser negativo', 'warning'); return }
+  const ndVinc = emitida && intRef > 0 ? _rfin.nd : null
+  if (ndVinc && Math.abs(intRef - _n(ndVinc.total)) >= 0.01 && !confirm(`El interés (${formatNumber(intRef)}) no es igual a la ${ndVinc.numero} (${formatNumber(ndVinc.total)}).\nSe vinculará igual: la ND sustenta el interés y su importe se canjea en letras.\n\n¿Continuar?`)) return
+  if (!ndVinc && emitida && intRef > 0 && (_rfin.ndsLibres || []).some(v => Math.abs(_n(v.total) - intRef) < 0.01)
+    && !confirm(`⚠ El cliente ya tiene una Nota de Débito por ${formatNumber(intRef)} sin vincular (${_rfin.ndsLibres.filter(v => Math.abs(_n(v.total) - intRef) < 0.01).map(v => v.numero).join(', ')}).\nSi es el mismo interés, Cancela y usa «Usar como interés» para no cobrarlo dos veces.\n\n¿Guardar SIN vincular?`)) return
   const aDoc = _r2(saldos - (ab?.amort || 0) + intRef)
   if (!filas.length) { showToast('Agrega al menos una letra nueva', 'warning'); return }
   const vistos = new Set()
@@ -5162,12 +5222,22 @@ window.confirmarRefinanciar = async function () {
   let conAsiento = false
   try {
     // 1) Cabecera + orígenes
-    refin = await _sb(supabase.from('letras_refinanciacion').insert({
+    const cabRefin = {
       empresa_id: _empDoc(l0) ?? empresaTrabajoCtx(),
       tipo: _rfin.tipo, modalidad, contact_id: _rfin.contactId, fecha, moneda: _rfin.moneda, tipo_cambio: tcNueva,
       total_saldos: saldos, monto_abono: ab?.amort || 0, interes_refin: intRef, total_nuevas: enLetras,
       observaciones: $('rfinObs').value.trim() || null, created_by: user?.db_id || null
-    }).select().single())
+    }
+    // SQL 192: base/IGV del interés y si requiere ND (interés con IGV en letras por cobrar)
+    const igvInt = intRef > 0 && (_rfinIgvOn() || (ndVinc && _n(ndVinc.igv) > 0)) ? _r2(intRef - intRef / (1 + IGV_INT_REF)) : 0
+    const ndRequerida = emitida && intRef > 0 && (igvInt > 0 || !!ndVinc)
+    try {
+      refin = await _sb(supabase.from('letras_refinanciacion').insert({ ...cabRefin, interes_base: _r2(intRef - igvInt), interes_igv: igvInt, nd_requerida: ndRequerida }).select().single())
+    } catch (eCol) {
+      if (!/column|nd_requerida|interes_base/i.test(eCol.message)) throw eCol
+      console.warn('SQL 192 pendiente: refinanciación sin datos de ND', eCol.message)
+      refin = await _sb(supabase.from('letras_refinanciacion').insert(cabRefin).select().single())
+    }
     await _sb(supabase.from('letras_refinanciacion_origen').insert(origenes.map(x => ({
       refinanciacion_id: refin.id, letra_id: x.id, saldo: _saldoLetra(x), estado_previo: x.estado, monto_pagado_previo: _n(x.monto_pagado)
     }))))
@@ -5191,7 +5261,7 @@ window.confirmarRefinanciar = async function () {
     const asiento = await _asientoLetras({
       ref: `LETRA-REFIN-${refin.id}`, tipoMov: modalidad === 'renovacion' ? 'Renovación Letra' : 'Unificación Letras', fecha, l: l0,
       descripcion: `${modalidad === 'renovacion' ? 'Renovación' : 'Unificación'} ${origenes.map(x => x.numero_letra).join(', ')} → ${filas.map(f => f.numero).join(', ')}`,
-      origenes: origenes.map(x => ({ letra: x, monto: _saldoLetra(x) })), nuevas: filas, tcNueva, intRef,
+      origenes: origenes.map(x => ({ letra: x, monto: _saldoLetra(x) })), nuevas: filas, tcNueva, intRef, intConND: ndRequerida,
       abono: ab ? { ...ab } : null, renov: !!ab && ab.ubicacion === 'banco'
     })
     conAsiento = true
@@ -5216,6 +5286,11 @@ window.confirmarRefinanciar = async function () {
     // 5) Orígenes → refinanciada
     for (const x of origenes) await _updLetra(x.id, { estado: 'refinanciada' })
     await _subirAdjuntosPendientes('rfin', 'letra', creadas[0].id)
+    // 6) Caso B: la ND ya emitida queda vinculada y su importe canjeado (no se cobra en CxC y en letras)
+    if (ndVinc) {
+      try { const r = await vincularNDaRefin(ndVinc.id, refin.id); showToast(`🔗 ${ndVinc.numero} vinculada: ${formatNumber(r.canjeado)} canjeados en letras`, 'info', 7000) }
+      catch (eNd) { showToast(`Refinanciación guardada, pero no se pudo vincular la ${ndVinc.numero}: ${eNd.message}. Vincúlala desde el detalle de una letra nueva.`, 'warning', 12000) }
+    }
     window.closeModal('modal-refinanciar-letras')
     showToast(`${modalidad === 'renovacion' ? 'Renovación' : 'Unificación'} registrada ✅ — nuevas: ${creadas.map(c => c.numero_letra).join(', ')}${asiento?.numero_asiento ? ` / ${asiento.numero_asiento}` : ''}`, 'success', 8000)
     _rfin = null
@@ -5245,6 +5320,36 @@ function _siguienteNumeroRenov(numero) {
   return `${base}-R${i}`
 }
 
+// ── Detalle de letra: estado de la ND del interés (SQL 192) ─────────────────
+function _htmlNDRefin(ro) {
+  const r = ro?.ref
+  if (!r || r.tipo !== 'emitida' || !(_n(r.interes_refin) > 0)) return ''
+  if (ro.nd) return `<div style="margin-top:4px;">🔗 Interés sustentado por la <b>${_esc(ro.nd.numero)}</b>${_n(r.nd_monto_canjeado) ? ` · ${_fm(r.nd_monto_canjeado, r.moneda)} canjeados en letras` : ''}
+    <button class="btn btn-sm btn-secondary" style="margin-left:6px;" onclick="window._refinDesvincularND(${r.id})">Desvincular</button></div>`
+  if (r.nd_requerida === false) return `<div style="margin-top:4px; color:var(--text-secondary);">Interés marcado como «no requiere ND». <a href="#" onclick="event.preventDefault(); window._refinRequiereND(${r.id}, true)">Volver a exigir ND</a></div>`
+  const libres = ro.ndsLibres || []
+  return `<div style="margin-top:6px; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,.14);">⚠ Interés <b>sin Nota de Débito</b>. Emítela en Ventas (sobre la factura) y se vinculará sola${libres.length ? ', o vincula una ya emitida:' : '.'}
+    ${libres.length ? `<div style="display:flex; gap:6px; align-items:center; margin-top:6px; flex-wrap:wrap;"><select id="refinNDSel-${r.id}" style="width:auto; min-width:220px;">${libres.map(v => `<option value="${v.id}">${_esc(v.numero)} · ${v.moneda} ${formatNumber(v.total)}${v.origen ? ` · ref. ${_esc(v.origen)}` : ''}</option>`).join('')}</select>
+      <button class="btn btn-sm btn-primary" onclick="window._refinVincularND(${r.id})">🔗 Vincular</button></div>` : ''}
+    <div style="margin-top:6px;"><a href="#" onclick="event.preventDefault(); window._refinRequiereND(${r.id}, false)">No requiere ND</a></div></div>`
+}
+window._refinVincularND = async function (refId) {
+  const ndId = parseInt(document.getElementById(`refinNDSel-${refId}`)?.value || 0)
+  if (!ndId) return
+  if (!confirm('Vincular esta Nota de Débito al interés de la refinanciación:\n• La ND queda como sustento del interés.\n• Su importe pasa a CANJEADO en la CxC de su factura (ya está dentro de las letras).\n\n¿Continuar?')) return
+  try { const r = await vincularNDaRefin(ndId, refId); showToast(`ND vinculada ✅ — ${formatNumber(r.canjeado)} canjeados en letras`, 'success'); window.closeModal('modal-detalle-cp'); _refrescarTodo(); await _recargarTrasLetra() }
+  catch (e) { showToast('No se pudo vincular: ' + e.message, 'danger', 9000) }
+}
+window._refinDesvincularND = async function (refId) {
+  if (!confirm('Desvincular la Nota de Débito: su importe vuelve a quedar como saldo pendiente de su factura (y el interés seguirá dentro de las letras).\n\n¿Continuar?')) return
+  try { await desvincularND({ refinId: refId }); showToast('ND desvinculada', 'info'); window.closeModal('modal-detalle-cp'); _refrescarTodo(); await _recargarTrasLetra() }
+  catch (e) { showToast('Error: ' + e.message, 'danger') }
+}
+window._refinRequiereND = async function (refId, requiere) {
+  try { await marcarNoRequiereND(refId, requiere); showToast(requiere ? 'El interés vuelve a exigir ND' : 'Marcado: no requiere ND', 'info'); window.closeModal('modal-detalle-cp') }
+  catch (e) { showToast('Error: ' + e.message, 'danger') }
+}
+
 /** Deshace una refinanciación completa (desde cualquiera de sus letras nuevas o de origen). */
 async function _deshacerRefinanciacion(refId) {
   const refin = await _sb(supabase.from('letras_refinanciacion').select('*').eq('id', refId).single())
@@ -5266,6 +5371,8 @@ async function _deshacerRefinanciacion(refId) {
     if (ok === false) throw new Error(`No se pudo eliminar la letra ${x.numero_letra}`)
   }
   for (const o of origen) await _updLetra(o.letra_id, { estado: o.estado_previo, monto_pagado: _n(o.monto_pagado_previo) })
+  // SQL 192: si tenía ND vinculada, su importe vuelve a quedar pendiente en la CxC de su factura
+  if (refin.nd_venta_id) { try { await desvincularND({ refinId: refId }); avisos.push('la Nota de Débito vinculada volvió a quedar como saldo de su factura') } catch (e) { avisos.push('ND no desvinculada: ' + e.message) } }
   await _sb(supabase.from('letras_refinanciacion').delete().eq('id', refId))
   if (refin.asiento_id) { try { await eliminarAsientoContable(refin.asiento_id) } catch (e) { avisos.push('asiento no eliminado: ' + e.message) } }
   return { avisos, nuevas, origen }
@@ -5383,6 +5490,11 @@ window.verDetalleLetra = async function (id) {
           _sb(supabase.from('letras_cambio').select('id, numero_letra, monto, fecha_vencimiento, estado').eq('refinanciacion_id', l.refinanciacion_id))
         ])
         refinOrigen = { ref, ori, hermanas }
+        // SQL 192: ND que sustenta el interés (o NDs libres del cliente para vincular)
+        if (ref.tipo === 'emitida' && _n(ref.interes_refin) > 0) {
+          if (ref.nd_venta_id) refinOrigen.nd = (await _sb(supabase.from('ventas').select('id, numero, total').eq('id', ref.nd_venta_id)))[0] || { numero: '#' + ref.nd_venta_id }
+          else refinOrigen.ndsLibres = await ndsLibres(ref.contact_id, ref.moneda)
+        }
       }
       if (l.estado === 'refinanciada') {
         const rid = await _refinQueCerro(id)
@@ -5446,6 +5558,7 @@ window.verDetalleLetra = async function (id) {
           <div><span style="color:var(--text-secondary);">Letras de origen:</span> ${listaLetras(refinOrigen.ori.map(o => ({ id: o.letra_id, numero_letra: _letrasCache.find(x => x.id === o.letra_id)?.numero_letra || '#' + o.letra_id, monto: o.saldo, estado: 'saldo' })))}</div>
           <div><span style="color:var(--text-secondary);">Letras nuevas:</span> ${listaLetras(refinOrigen.hermanas)}</div>
           <div><span style="color:var(--text-secondary);">Saldos ${_fm(refinOrigen.ref.total_saldos, mon)} − abono ${_fm(refinOrigen.ref.monto_abono, mon)} + interés ${_fm(refinOrigen.ref.interes_refin, mon)} = </span><b>${_fm(refinOrigen.ref.total_nuevas, mon)}</b>${mon === 'USD' ? ` · T.C. ${parseFloat(refinOrigen.ref.tipo_cambio || 1).toFixed(4)}` : ''}</div>
+          ${_htmlNDRefin(refinOrigen)}
         </div>` : ''}
       ${refinCierre ? `<h4 style="margin:16px 0 6px;">🔗 ${refinCierre.ref.modalidad === 'renovacion' ? 'Renovada' : 'Unificada'} en #${refinCierre.ref.id} (${fechaDMY(refinCierre.ref.fecha)})</h4>
         <div style="font-size:0.85rem;">Letras nuevas: ${listaLetras(refinCierre.nuevas)}</div>` : ''}
@@ -5464,7 +5577,7 @@ window.verDetalleLetra = async function (id) {
           <td style="text-align:right;">${formatNumber(_n(a.gasto_portes) + _n(a.gasto_comision) + _n(a.gasto_otros))}</td>
           <td style="text-align:right; font-weight:600;">${formatNumber(Math.abs(_n(a.monto_neto)))}</td>
           <td style="white-space:nowrap;">${a.movimiento_banco_id ? _numMB(a.movimiento_banco_id) : '—'}<br><small style="color:var(--text-secondary);">${asNums[i]}</small></td>
-          <td>${a.refinanciacion_id ? '<small style="color:var(--text-secondary);">refinanc.</small>' : menuAccionesFila([
+          <td>${a.tipo_abono === 'nota_credito' ? '<small style="color:var(--text-secondary);" title="Se revierte anulando o eliminando la Nota de Crédito en Ventas">por NC</small>' : a.refinanciacion_id ? '<small style="color:var(--text-secondary);">refinanc.</small>' : menuAccionesFila([
             { icono: '✏️', label: 'Editar abono', onclick: `window.closeModal('modal-detalle-cp'); window.abrirCancelarLetra(${id}, ${a.id})` },
             { separador: true },
             { icono: '✕', label: 'Eliminar abono', peligro: true, onclick: `window.eliminarAbonoLetra(${id}, ${a.id})` }

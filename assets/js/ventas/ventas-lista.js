@@ -9,6 +9,7 @@ import { showToast, formatNumber } from '../helpers.js'
 import { menuAccionesFila } from '../main.js'
 import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js'
 import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js'
+import { revertirVinculosNota } from '../shared/notas-letras.js'
 import { _nombreCliente, _nombreVendedor } from './helpers.js'
 import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js'
 import './despacho-nc.js'   // window.resolverDespachoNC (2026-11-28)
@@ -559,6 +560,53 @@ export async function _devolverAUnaZona(loteId, ubicacionId, cantidad, unidades 
 // eliminarVenta (una sola, con confirm) como eliminarVentasSeleccionadas
 // (varias, con un solo confirm para todo el lote). Lanza Error con un
 // mensaje claro si no se puede eliminar (CPE aceptado, CxC cobrada, etc).
+// ── Eliminar una NOTA DE CRÉDITO (2026-12-01): deshace TODO lo que hizo al emitirse ─────────────
+// 1) Stock reingresado por la NC (kardex 'entrada' con documento_referencia = N° de la NC) → se quita
+//    de la misma zona (si ya se vendió, se bloquea). Lotes con bultos (peso variable): se bloquea.
+// 2) Guías que la NC dejó 'revertida' → vuelven a 'emitida'.
+// 3) CxC del comprobante origen: se resta la NC de monto_notas_credito y se recalcula el estado.
+// 4) nota_credito_venta_detalle de la NC se borra; estado de despacho del origen se recalcula.
+async function _revertirEfectosNC(nota) {
+  const numNC = nota.numero || `${nota.serie || ''}-${String(nota.correlativo || '').padStart(8, '0')}`
+  const refs = [...new Set([numNC, `${nota.serie || ''}-${String(nota.correlativo || '').padStart(8, '0')}`, `${nota.serie || ''}-${nota.correlativo || ''}`])]
+  const { data: kx } = await supabase.from('kardex').select('*').in('documento_referencia', refs).eq('tipo_movimiento', 'entrada')
+  const entradas = (kx || []).filter(k => /nota de cr[eé]dito/i.test(k.concepto || '') && k.lote_id)
+  // 1a) Validar antes de tocar nada
+  for (const k of entradas) {
+    const { data: bultos } = await supabase.from('lote_bultos').select('id').eq('lote_id', k.lote_id).limit(1)
+    if (bultos?.length) throw new Error(`${numNC}: devolvió un lote con bultos (peso variable). Para no descuadrar los bultos, anula la NC en vez de eliminarla.`)
+    const filas = await getStockUbicacionesByLote(k.lote_id)
+    const disp = parseFloat((filas || []).find(f => f.ubicacion_id === k.ubicacion_destino_id)?.cantidad) || 0
+    if (disp + 0.0001 < (parseFloat(k.cantidad_entrada) || 0)) throw new Error(`${numNC}: la mercadería que reingresó (${k.cantidad_entrada} del lote #${k.lote_id}) ya no está completa en su zona (hay ${disp}). Revisa el stock antes de eliminar la NC.`)
+  }
+  // 1b) Quitar el stock reingresado y su kardex
+  for (const k of entradas) {
+    await _devolverAUnaZona(k.lote_id, k.ubicacion_destino_id, -(parseFloat(k.cantidad_entrada) || 0), -(parseFloat(k.cantidad_unidades_entrada) || 0))
+    if (!(await deleteKardexMovimiento(k.id))) throw new Error(`No se pudo borrar el kardex #${k.id} de la NC: ${ultimoErrorDelete()?.mensaje || ''}`)
+  }
+  await supabase.from('nota_credito_venta_detalle').delete().eq('nota_venta_id', nota.id)
+  // 1c) SQL 192: deshacer vínculos con letras ANTES de tocar la CxC del origen
+  //     (ND → desvincula la refinanciación y devuelve lo canjeado; NC → borra sus abonos a letras)
+  await revertirVinculosNota(nota)
+  const origenId = nota.venta_referencia_id
+  if (!origenId) return
+  // 2) Guías revertidas por esta NC → emitida
+  const { data: gs } = await supabase.from('guias_despacho_venta').select('id, motivo_anulacion').eq('venta_id', origenId).eq('estado', 'revertida')
+  const mias = (gs || []).filter(g => refs.some(r => (g.motivo_anulacion || '').includes(r)))
+  if (mias.length) await supabase.from('guias_despacho_venta').update({ estado: 'emitida', fecha_anulacion: null, motivo_anulacion: null, anulado_por: null }).in('id', mias.map(g => g.id))
+  // 3) CxC del comprobante origen
+  const tot = parseFloat(nota.total) || 0
+  for (const c of (await getCuentasCobrarByVenta(origenId) || [])) {
+    const nc = Math.max(0, parseFloat(((parseFloat(c.monto_notas_credito) || 0) - (String(nota.tipo_comprobante) === '07' ? tot : 0)).toFixed(2)))
+    const nd = Math.max(0, parseFloat(((parseFloat(c.monto_notas_debito) || 0) - (String(nota.tipo_comprobante) === '08' ? tot : 0)).toFixed(2)))
+    const aplicado = (parseFloat(c.monto_cobrado) || 0) + (parseFloat(c.monto_retenido) || 0) + (parseFloat(c.monto_canjeado) || 0) + (parseFloat(c.monto_anticipo_aplicado) || 0)
+    const saldo = (parseFloat(c.monto_total) || 0) + nd - nc - aplicado
+    const estado = saldo <= 0.01 ? 'cobrado' : (aplicado > 0.01 ? 'parcial' : 'pendiente')
+    await supabase.from('cuentas_cobrar').update({ monto_notas_credito: nc, monto_notas_debito: nd, estado }).eq('id', c.id)
+  }
+  return { origenId, guias: mias.length, kardex: entradas.length }
+}
+
 async function _eliminarVentaCore(id) {
   const venta = await getVentaById(id)
   if (!venta) throw new Error('No se encontró la venta')
@@ -597,6 +645,9 @@ async function _eliminarVentaCore(id) {
     const numeros = guiasVenta.map(g => g.numero_guia).join(', ')
     throw new Error(`${numeroVenta}: tiene ${guiasVenta.length} guía(s) de despacho (${numeros}). Elimina primero esa(s) guía(s) antes de borrar la venta.`)
   }
+
+  // NC/ND: deshacer stock reingresado, guías revertidas y CxC del origen (2026-12-01)
+  const efectosNota = esNota(venta.tipo_comprobante) ? await _revertirEfectosNC(venta) : null
 
   const detalles = await getDetalleVentas(id)
   const kardexVenta = await getKardexByVenta(id)
@@ -655,6 +706,11 @@ async function _eliminarVentaCore(id) {
   if (venta.packing_id) {
     try { await window.recalcularEstadoPacking?.(venta.packing_id) }
     catch (e) { console.warn('PK no recalculado tras eliminar la venta:', e) }
+  }
+  // NC eliminada: el comprobante origen vuelve a deber despacho según sus guías
+  if (efectosNota?.origenId) {
+    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
+    catch (e) { console.warn('Despacho del origen no recalculado:', e) }
   }
 
   return numeroVenta

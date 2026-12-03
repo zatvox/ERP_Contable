@@ -196,11 +196,19 @@ const _CSS = `
   .lt-pago{font-size:9px; margin:3px 0;}
   .lt-gr{flex:1; display:grid; grid-template-columns:1fr 1fr; gap:6px; min-height:0;}
   .lt-col{display:flex; flex-direction:column; gap:4px; min-height:0;}
-  .lt-box{flex:1; border:1.5px solid #333; border-radius:7px; padding:5px 8px; font-size:10px; line-height:1.4; display:flex; flex-direction:column;}
-  .lt-box .fila{display:flex; gap:4px;}
-  .lt-box .k{flex:none; color:#222;}
-  .lt-box .v{font-weight:700; font-size:10.5px;}
-  .lt-box .pie{margin-top:auto; display:grid; grid-template-columns:1fr 1fr; column-gap:6px;}
+  /* Cajas Aceptante / Aval: plantilla FIJA de 6 renglones (como el formato físico).
+     Cada dato tiene su renglón y columna; si el texto es largo se achica la letra,
+     nunca se mueve el formato. */
+  .lt-box{flex:1; border:1.5px solid #333; border-radius:7px; padding:3px 8px 2px; font-size:9.5px; line-height:1; display:grid;
+          grid-template-columns:62px minmax(0,1fr) 54px 64px; grid-template-rows:repeat(6,minmax(0,1fr)); align-items:center; min-height:0; overflow:hidden;}
+  .lt-box .k{color:#222; white-space:nowrap; font-size:9.5px;}
+  .lt-box .v{font-size:11px; white-space:nowrap; overflow:hidden;}
+  /* Renglón 1: rótulo + nombre (en la misma línea, como el formato físico) */
+  .lt-box .n{grid-column:1 / 5; grid-row:1; display:flex; gap:6px; align-items:baseline; white-space:nowrap; overflow:hidden;}
+  /* Domicilio: siempre 2 renglones fijos (3 y 4), valor desde la columna 2 */
+  .lt-box .dv{grid-column:2 / 5; grid-row:3 / 5; height:100%; display:flex; flex-direction:column; justify-content:space-around; overflow:hidden; line-height:1.15;}
+  .lt-box .dv > span{white-space:nowrap; overflow:hidden; display:block;}
+  .lt-box .n .v{flex:1; min-width:0;}
   .lt-banco th,.lt-banco td{border:1px solid #333; font-size:7px; padding:2px; text-align:center; color:#111; background:#fff;}
   .lt-banco th{font-weight:700;}
   .lt-firmas{flex:1; border:1.5px solid #333; border-radius:7px; margin-top:-1px; position:relative; font-size:8.2px;}
@@ -210,6 +218,34 @@ const _CSS = `
   .lt-pie{position:absolute; left:8px; right:7px; bottom:2px; border-top:2px solid #333; font-size:7.2px; font-weight:700; font-style:italic; padding:2px 0 0 4px;}
   .hoja{width:794px; min-height:1123px; background:#fff; margin:0 auto 18px; padding:38px 40px; box-sizing:border-box; box-shadow:0 4px 18px rgba(0,0,0,.18);}
 `
+
+// Tamaño de letra que cabe en un espacio FIJO: si el texto pasa de 'max' caracteres
+// se reduce proporcionalmente (mínimo 7 px). Así el formato nunca se desplaza.
+function _fit(txt, max, base, min = 7) {
+  const n = String(txt || '').length
+  return n <= max ? base : Math.max(min, Math.round(base * max / n * 10) / 10)
+}
+
+// Domicilio partido en 2 renglones FIJOS (3 y 4 de la caja). Corta por palabras a ~34
+// caracteres por renglón; si aun así sobra, se achica la letra. 'abajo' (Aceptante):
+// con 1 sola línea, va en el renglón del rótulo (4); 'arriba' (Aval): va en el renglón 3.
+function _domHTML(txt, modo) {
+  const t = String(txt || '').trim().replace(/\s+/g, ' ')
+  // Si entra en 1 renglón (≤ 32 car.) va en uno; si no, se parte por palabras en el punto
+  // más PAREJO (el renglón más largo queda lo más corto posible → letra más grande).
+  const MAX = 32, ws = t.split(' ').filter(Boolean)
+  let l1 = t, l2 = ''
+  if (t.length > MAX) {
+    let mejor = Infinity
+    for (let i = 1; i < ws.length; i++) {
+      const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(a.length, b.length)
+      if (m < mejor || (m === mejor && a.length >= b.length)) { mejor = m; l1 = a; l2 = b }
+    }
+  }
+  if (!l2 && modo === 'abajo') { l2 = l1; l1 = '' }
+  // data-fit-grupo: el ajustador (_FIT_JS) achica ambos renglones al mismo tamaño si alguno no entra
+  return `<span class="dv" data-fit-grupo style="font-size:11px;"><span>${_e(l1) || '&nbsp;'}</span><span>${_e(l2) || '&nbsp;'}</span></span>`
+}
 
 function _letraHTML(l, d) {
   const e = _st.emisor, c = _st.cli, mon = _st.moneda
@@ -234,20 +270,19 @@ function _letraHTML(l, d) {
       <div class="lt-gr">
         <div class="lt-col">
           <div class="lt-box">
-            <div class="fila"><span class="k">Aceptante:</span><span class="v">${_e(c.nombre)}</span></div>
-            <div class="fila"><span class="k">Domicilio:</span><span>${_e(dom)}</span></div>
-            <div class="pie">
-              <div style="align-self:end;"><span class="k">D.O.I./RUC:</span> <span class="v">${_e(c.nro_documento)}</span></div>
-              <div><div><span class="k">Localidad:</span> ${_e(d.localidad)}</div><div><span class="k">Teléfono:</span> ${_e(c.telefono || '')}</div></div>
-            </div>
+            <div class="n"><span class="k">Aceptante:</span><span class="v" data-fit>${_e(c.nombre)}</span></div>
+            <span class="k" style="grid-row:4; grid-column:1;">Domicilio:</span>${_domHTML(dom, 'abajo')}
+            <span class="k" style="grid-row:5; grid-column:3;">Localidad:</span><span class="v" style="grid-row:5; grid-column:4;">${_e(d.localidad)}</span>
+            <span class="k" style="grid-row:6; grid-column:1;">D.O.I./RUC:</span><span class="v" style="grid-row:6; grid-column:2;">${_e(c.nro_documento)}</span>
+            <span class="k" style="grid-row:6; grid-column:3;">Teléfono:</span><span class="v" data-fit style="grid-row:6; grid-column:4;">${_e(c.telefono || '')}</span>
           </div>
           <div class="lt-box">
-            <div class="fila"><span class="k">Aval Permanente:</span><span class="v">${_e(d.aval.nombre)}</span></div>
-            <div class="fila"><span class="k">Domicilio:</span><span>${_e(d.aval.dom)}</span></div>
-            <div class="pie">
-              <div><div><span class="k">Localidad:</span> ${d.aval.nombre ? _e(d.localidad) : ''}</div><div><span class="k">D.O.I./RUC:</span> <span class="v">${_e(d.aval.doc)}</span></div></div>
-              <div><div><span class="k">Teléfono:</span></div><div><span class="k">Firma:</span></div></div>
-            </div>
+            <div class="n"><span class="k">Aval Permanente:</span><span class="v" data-fit>${_e(d.aval.nombre)}</span></div>
+            <span class="k" style="grid-row:3; grid-column:1;">Domicilio:</span>${_domHTML(d.aval.dom, 'arriba')}
+            <span class="k" style="grid-row:5; grid-column:1;">Localidad:</span><span class="v" style="grid-row:5; grid-column:2;">${d.aval.nombre ? _e(d.localidad) : ''}</span>
+            <span class="k" style="grid-row:5; grid-column:3;">Teléfono:</span>
+            <span class="k" style="grid-row:6; grid-column:1;">D.O.I./RUC:</span><span class="v" style="grid-row:6; grid-column:2;">${_e(d.aval.doc)}</span>
+            <span class="k" style="grid-row:6; grid-column:3;">Firma:</span>
           </div>
         </div>
         <div class="lt-col" style="gap:0;">
@@ -265,9 +300,20 @@ function _letraHTML(l, d) {
   </div>`
 }
 
+// Ajustador: el formato de la letra es FIJO; si un dato no entra en su espacio se
+// achica su letra (mín. 6 px) en vez de desbordar o empujar otros campos.
+// Corre dentro del iframe (vista previa y PDF) porque mide el texto real.
+const _FIT_JS = `<script>(function(){
+  function cabe(el){ return el.scrollWidth <= el.clientWidth + 0.5 }
+  function achicar(els, box){ var fs = parseFloat(getComputedStyle(els[0]).fontSize);
+    while (fs > 6 && els.some(function(e){ return !cabe(e) })) { fs -= 0.25; box.style.fontSize = fs + 'px' } }
+  document.querySelectorAll('[data-fit]').forEach(function(el){ achicar([el], el) });
+  document.querySelectorAll('[data-fit-grupo]').forEach(function(g){ achicar([].slice.call(g.children), g) });
+})()<\/script>`
+
 function _htmlDoc() {
   const d = _datos()
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${_CSS}</style></head><body>${_st.letras.map(l => _letraHTML(l, d)).join('')}</body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${_CSS}</style></head><body>${_st.letras.map(l => _letraHTML(l, d)).join('')}${_FIT_JS}</body></html>`
 }
 
 function _pintar() {
@@ -279,7 +325,7 @@ function _pintar() {
   const hojas = []
   for (let i = 0; i < n; i += 3) hojas.push(_st.letras.slice(i, i + 3))
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${_CSS} body{background:#e5e7eb; padding:12px 0;}</style></head><body>${hojas.map((h, k) =>
-    `<div class="hoja">${h.map(l => _letraHTML(l, d)).join('')}<div style="text-align:right; font:10px Arial; color:#9ca3af;">Hoja ${k + 1} de ${hojas.length}</div></div>`).join('')}</body></html>`
+    `<div class="hoja">${h.map(l => _letraHTML(l, d)).join('')}<div style="text-align:right; font:10px Arial; color:#9ca3af;">Hoja ${k + 1} de ${hojas.length}</div></div>`).join('')}${_FIT_JS}</body></html>`
   const box = $('limPrevia')
   box.style.padding = '0'
   const esc = Math.min(1, (box.clientWidth - 24) / 820) || 0.8

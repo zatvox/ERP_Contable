@@ -48,7 +48,7 @@ export async function cargarProveedoresSelect() {
       // Se arma el HTML de una sola vez: hacer `innerHTML +=` dentro del bucle
       // reconstruye el DOM en cada vuelta y con cientos de proveedores se nota.
       select.innerHTML = '<option value="">-- Selecciona Proveedor --</option>' +
-        proveedores.map(p => `<option value="${p.id}">${_escCompras(p.nombre || p.razon_social || '')}</option>`).join('')
+        proveedores.map(p => { const ruc = p.nro_documento || p.numero_documento || p.ruc || ''; return `<option value="${p.id}" data-buscar="${_escCompras(ruc)}" data-sub="${ruc ? 'RUC ' + _escCompras(ruc) : ''}">${_escCompras(p.nombre || p.razon_social || '')}</option>` }).join('')
       refrescarBuscador(select)
     })
   } catch (error) {

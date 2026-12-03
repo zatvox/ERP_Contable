@@ -4,7 +4,7 @@
 // ============================================================================
 import { colStyle } from '../col-menu.js'
 import { badgeEmpresa, textoEmpresa } from '../empresa.js'
-import { getItems, getLotes, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getCategorias, getFamilias, getFamiliaLotes } from '../supabase-data.js'
+import { getItems, getLotes, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getCategorias, getFamilias, getFamiliaLotes, getCompras } from '../supabase-data.js'
 import { showToast, pdfTablaUnaLinea } from '../helpers.js'
 import { _fechaDDMMAAAA } from './kardex.js'
 import { _aplicarOrdenFilas, _flechaOrden, _thOrden } from './resumen-stock.js'
@@ -25,7 +25,9 @@ export async function renderStockZonas() {
     // Familias (SQL 66): si el checkbox "Agrupar por familia" está activo,
     // los lotes de una misma familia se suman en una sola fila por zona.
     const agruparFamilia = !!document.getElementById('chkAgruparFamilia')?.checked
-    const [stock, lotes, items, marcas, zonas, almacenes, categorias, familias, familiaLotes] = await Promise.all([
+    // Costo contable / comercial (2026-12-03): toggle de la vista; el export usa el mismo
+    const modoCosto = document.getElementById('stockCostoModo')?.value || 'contable'
+    const [stock, lotes, items, marcas, zonas, almacenes, categorias, familias, familiaLotes, compras] = await Promise.all([
       getStockUbicaciones(),
       getLotes(),
       getItems(),
@@ -34,8 +36,24 @@ export async function renderStockZonas() {
       getAlmacenes(),
       getCategorias(),
       agruparFamilia ? getFamilias().catch(() => []) : [],
-      agruparFamilia ? getFamiliaLotes().catch(() => []) : []
+      agruparFamilia ? getFamiliaLotes().catch(() => []) : [],
+      modoCosto === 'comercial' ? getCompras().catch(() => []) : []
     ])
+    const compraMap = {}
+    for (const c of (compras || [])) compraMap[c.id] = c
+    // Comercial (definido con Luis 2026-11-30): importación con carpeta → lotes.costo_comercial (USD/kg × T.C.);
+    // importación sin carpeta → contable (⚠); compra local → contable × (total factura ÷ base) = con IGV.
+    const cuDe = (lote) => {
+      const cont = parseFloat(lote.costo_unitario) || 0
+      if (modoCosto !== 'comercial') return { cu: cont, origen: 'contable' }
+      const compra = compraMap[lote.compra_id]
+      const tc = parseFloat(lote.tipo_cambio) || parseFloat(compra?.tipo_cambio) || 1
+      const esImp = !!lote.carpeta_importacion_id || !!lote.costo_carpeta_id || compra?.tipo_compra === 'importacion'
+      if (esImp) { const com = parseFloat(lote.costo_comercial) || 0; return com > 0 ? { cu: com * tc, origen: 'carpeta' } : { cu: cont, origen: 'falta' } }
+      const base = parseFloat(compra?.subtotal) || ((parseFloat(compra?.base_imponible_gravada) || 0) + (parseFloat(compra?.base_imponible_no_gravada) || 0))
+      const f = base > 0 && parseFloat(compra?.total) > 0 ? parseFloat(compra.total) / base : 1
+      return { cu: cont * f, origen: 'local' }
+    }
     const familiaMap = {}
     for (const f of (familias || [])) familiaMap[f.id] = f
     // item_id|numero_lote(lower) -> familia_id
@@ -157,7 +175,9 @@ export async function renderStockZonas() {
           tcs: new Set(),
           monedas: new Set(),
           loteIds: [],
-          empresaIds: new Set()
+          empresaIds: new Set(),
+          porEmp: {},            // empresa_id → { cantidad, unidades, valor, valorTC } (export por empresa)
+          faltaCarpeta: false
         }
       }
       const g = gruposMap[key]
@@ -171,8 +191,18 @@ export async function renderStockZonas() {
       // Costo (2026-10-05): promedio ponderado por stock actual de todos los
       // ingresos (lotes.id) que comparten este N° de Lote en esta zona. Si
       // hubo >1 costo distinto se marca como "promedio" (celda sombreada).
-      const cu = parseFloat(lote.costo_unitario) || 0
+      const { cu, origen } = cuDe(lote)
+      if (origen === 'falta') g.faltaCarpeta = true
       g.valor += (parseFloat(s.cantidad) || 0) * cu
+      {
+        const pe = (g.porEmp[lote.empresa_id ?? 0] ||= { cantidad: 0, unidades: 0, valor: 0, valorTC: 0 })
+        pe.cantidad += parseFloat(s.cantidad) || 0
+        pe.unidades += parseFloat(s.cantidad_unidades) || 0
+        pe.valor += (parseFloat(s.cantidad) || 0) * cu
+        const tcL = parseFloat(lote.tipo_cambio) || 0
+        pe.valorTC += (parseFloat(s.cantidad) || 0) * (tcL > 1.5 ? tcL : 0)   // lotes en soles (T.C. 1) → se completan con el T.C. del día al exportar
+        pe.cantTC = (pe.cantTC || 0) + (tcL > 1.5 ? (parseFloat(s.cantidad) || 0) : 0)
+      }
       g.costos.add(cu.toFixed(4))
       // Datos de la factura original (SQL 29: lotes.moneda / tipo_cambio /
       // costo_unit_original). Lotes antiguos sin esos campos = PEN, TC 1.
@@ -253,6 +283,9 @@ export async function renderStockZonas() {
       filasAgrupadas.sort((a, b) => nombreZona(a).localeCompare(nombreZona(b)) || (a.numeroLote || '').localeCompare(b.numeroLote || ''))
     }
 
+    // Para el reporte exportable (Excel/PDF con formato de almacén)
+    window._stockZonaUltimo = { filas: filasAgrupadas, txtSku, txtProducto, txtLote, nombreZona, itemMap, modoCosto, fZona }
+
     let html = `
       <table>
         <thead>
@@ -296,7 +329,7 @@ export async function renderStockZonas() {
 
       html += `
         <tr>
-          <td data-col-tabla="stock-zonas" data-col="sel"${colStyle('stock-zonas','sel')}><input type="checkbox" class="stock-zona-sel"></td>
+          <td data-col-tabla="stock-zonas" data-col="sel"${colStyle('stock-zonas','sel')}><input type="checkbox" class="stock-zona-sel" data-gidx="${filasAgrupadas.indexOf(g)}"></td>
           <td data-col-tabla="stock-zonas" data-col="empresa"${colStyle('stock-zonas','empresa')}>${[...g.empresaIds].map(badgeEmpresa).join(' ') || badgeEmpresa(null)}</td>
           <td data-col-tabla="stock-zonas" data-col="codigo"${colStyle('stock-zonas','codigo')}>${txtSku(g)}</td>
           <td data-col-tabla="stock-zonas" data-col="producto"${colStyle('stock-zonas','producto')}>${esFam ? '<span class="badge badge-info solo-pantalla" style="margin-right:6px;">Familia</span><strong>' + txtProducto(g) + '</strong>' : txtProducto(g)}</td>
@@ -310,7 +343,7 @@ export async function renderStockZonas() {
           <td data-col-tabla="stock-zonas" data-col="moneda" class="${g.monedas.size > 1 ? 'costo-promedio' : ''}"${colStyle('stock-zonas','moneda')} title="${g.monedas.size > 1 ? 'Ingresos en distintas monedas: ' + [...g.monedas].join(' · ') : 'Moneda de la factura original'}">${g.moneda}</td>
           <td data-col-tabla="stock-zonas" data-col="tc" data-valor="${g.tc}" class="${g.tcPromedio ? 'costo-promedio' : ''}" style="text-align:right;${colStyle('stock-zonas','tc') ? ' display:none;' : ''}" title="${g.tcPromedio ? `Promedio ponderado de ${g.tcs.size} T.C.: ` + [...g.tcs].map(t => parseFloat(t).toFixed(3)).join(' · ') : 'T.C. de la factura original'}">${g.tc.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 4 })}</td>
           <td data-col-tabla="stock-zonas" data-col="costo_orig" data-valor="${g.costoOrig == null ? '' : g.costoOrig}" class="${g.costoOrigPromedio ? 'costo-promedio' : ''}" style="text-align:right;${colStyle('stock-zonas','costo_orig') ? ' display:none;' : ''}" title="${g.costoOrig == null ? 'Monedas distintas: ver Costo S/.' : g.costoOrigPromedio ? `Promedio ponderado de ${g.costosOrig.size} ingresos: ` + [...g.costosOrig].map(c => parseFloat(c).toFixed(2)).join(' · ') : 'Costo único de la factura original'}">${g.costoOrig == null ? '—' : ({ USD: '$ ', EUR: '€ ' }[g.moneda] || 'S/. ') + g.costoOrig.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}</td>
-          <td data-col-tabla="stock-zonas" data-col="costo" data-valor="${g.costo}" class="${g.esPromedio ? 'costo-promedio' : ''}" style="text-align:right;${colStyle('stock-zonas','costo') ? ' display:none;' : ''}" title="${g.esPromedio ? `Promedio ponderado de ${g.costos.size} ingresos: ` + [...g.costos].map(c => 'S/. ' + parseFloat(c).toFixed(2)).join(' · ') : 'Costo único del lote'}">S/. ${g.costo.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}</td>
+          <td data-col-tabla="stock-zonas" data-col="costo" data-valor="${g.costo}" class="${g.esPromedio ? 'costo-promedio' : ''}" style="text-align:right;${colStyle('stock-zonas','costo') ? ' display:none;' : ''}" title="${modoCosto === 'comercial' ? (g.faltaCarpeta ? '⚠ Importación sin carpeta aplicada: se usa el costo contable. ' : 'Costo COMERCIAL. ') : ''}${g.esPromedio ? `Promedio ponderado de ${g.costos.size} ingresos: ` + [...g.costos].map(c => 'S/. ' + parseFloat(c).toFixed(2)).join(' · ') : 'Costo único del lote'}">${modoCosto === 'comercial' && g.faltaCarpeta ? '⚠ ' : ''}S/. ${g.costo.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}</td>
           <td data-col-tabla="stock-zonas" data-col="total_orig" data-valor="${g.costoOrig == null ? '' : g.valorOrig}" style="text-align:right;${colStyle('stock-zonas','total_orig') ? ' display:none;' : ''}" title="${g.costoOrig == null ? 'Monedas distintas: ver Costo Total S/.' : 'Cantidad × costo original'}">${g.costoOrig == null ? '—' : ({ USD: '$ ', EUR: '€ ' }[g.moneda] || 'S/. ') + g.valorOrig.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td data-col-tabla="stock-zonas" data-col="total_soles" data-valor="${g.valor}" style="text-align:right; font-weight:600;${colStyle('stock-zonas','total_soles') ? ' display:none;' : ''}" title="Cantidad × costo S/.">S/. ${g.valor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td data-col-tabla="stock-zonas" data-col="acciones"${colStyle('stock-zonas','acciones')}>${esFam ? '<span style="color:var(--text-secondary); font-size:0.8rem;" title="Desactiva Agrupar por familia para trasladar lote por lote">—</span>' : `<button class="btn btn-small btn-secondary" onclick="window.abrirModalTrasladoDesdeResumenZona(${g.itemId}, ${g.ubicacion_id})">Trasladar</button>`}</td>
@@ -436,7 +469,7 @@ window.exportarStockZonasExcel = async function () {
     })
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Stock por Ubicación')
-    XLSX.writeFile(wb, `Resumen_Stock_Por_Ubicacion_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, `Resumen_Stock_Por_Ubicacion_${fechaHoy}.xlsx`)
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {
     console.error('exportarStockZonasExcel:', e)
@@ -487,4 +520,111 @@ window.exportarStockZonasPDF = async function () {
     console.error('exportarStockZonasPDF:', e)
     showToast('Error al generar el PDF: ' + e.message, 'danger')
   }
+}
+
+
+// ============================================================================
+// REPORTE DE STOCK con formato de almacén (2026-12-03) — Excel con tema + PDF
+// Columnas: Ítem · Artículo [código] · Lote · Caja/Bolsa · Peso por pqte · Cantidad
+// disponible · U.M. · Costo S/ · Costo USD · Valor total S/ · Valor total USD.
+// Cabecera y subtotal por zona; una HOJA por empresa (multiempresa); total general.
+// Costo = el del toggle Contable/Comercial de la vista. Filas marcadas o todas.
+// ============================================================================
+async function _modeloStockReporte() {
+  if (window._resumenStockModo !== 'zona') { showToast('Cambia a "Por Ubicación" para exportar el reporte de stock', 'warning'); return null }
+  const U = window._stockZonaUltimo
+  if (!U?.filas?.length) { showToast('No hay stock para exportar', 'warning'); return null }
+  const marcadas = [...document.querySelectorAll('.stock-zona-sel:checked')].map(c => parseInt(c.dataset.gidx)).filter(n => !isNaN(n))
+  const grupos = marcadas.length ? marcadas.map(i => U.filas[i]).filter(Boolean) : U.filas
+  const { empresaById, nombreEmpresa } = await import('../empresa.js')
+  const hoy = new Date(), dmy = `${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth() + 1).padStart(2, '0')}/${hoy.getFullYear()}`
+  const empIds = [...new Set(grupos.flatMap(g => Object.keys(g.porEmp).map(Number)))].sort((a, b) => a - b)
+  let tcHoy = 0
+  try { tcHoy = parseFloat(await (await import('../shared/tc-fecha.js')).tcDelDia(hoy.toISOString().slice(0, 10), 'venta')) || 0 } catch (_) {}
+  const zonaTxt = U.fZona ? U.nombreZona(grupos[0]) : (new Set(grupos.map(U.nombreZona)).size === 1 ? U.nombreZona(grupos[0]) : 'TODAS LAS ZONAS')
+  const hojas = empIds.map(emp => {
+    const corto = (empresaById?.(emp)?.nombre_comercial || empresaById?.(emp)?.codigo || nombreEmpresa?.(emp) || 'EMPRESA').toString().toUpperCase()
+    const filasEmp = grupos.filter(g => g.porEmp[emp]).map(g => {
+      const pe = g.porEmp[emp], it = U.itemMap[g.itemId] || {}
+      // T.C.: el de la factura de compra; lotes comprados en soles usan el T.C. del día
+      const tcFact = pe.cantTC > 0 ? pe.valorTC / pe.cantTC : 0
+      const tc = tcFact || tcHoy || 0
+      const costoS = pe.cantidad > 0 ? pe.valor / pe.cantidad : 0
+      return {
+        zona: U.nombreZona(g), prod: U.txtProducto(g),
+        art: `[${U.txtSku(g)}] ${U.txtProducto(g)}`, lote: U.txtLote(g), unid: pe.unidades,
+        peso: pe.unidades > 0 ? pe.cantidad / pe.unidades : null, cant: pe.cantidad,
+        um: (it.unidad_medida || 'kg').toLowerCase(), costoS, costoU: tc ? costoS / tc : 0,
+        valS: pe.valor, valU: tc ? pe.valor / tc : 0, falta: g.faltaCarpeta
+      }
+    }).sort((a, b) => a.zona.localeCompare(b.zona) || a.prod.localeCompare(b.prod) || String(a.lote).localeCompare(String(b.lote), 'es', { numeric: true }))
+    const filas = [], zonas = [...new Set(filasEmp.map(f => f.zona))]
+    const suma = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0)
+    let item = 0, prodPrev = null
+    for (const z of zonas) {
+      const fz = filasEmp.filter(f => f.zona === z)
+      if (zonas.length > 1 || !U.fZona) filas.push({ tipo: 'grupo', texto: z.toUpperCase() })
+      for (const f of fz) {
+        if (f.prod !== prodPrev) { item++; prodPrev = f.prod }
+        filas.push({ tipo: 'dato', v: [item, f.art + (f.falta && U.modoCosto === 'comercial' ? '  ⚠ sin carpeta' : ''), f.lote, f.unid || null, f.peso, f.cant, f.um, f.costoS, f.costoU, f.valS, f.valU] })
+      }
+      if (zonas.length > 1) filas.push({ tipo: 'subtotal', v: ['', `Subtotal ${z}`, '', suma(fz, 'unid'), null, suma(fz, 'cant'), '', null, null, suma(fz, 'valS'), suma(fz, 'valU')] })
+    }
+    filas.push({ tipo: 'total', v: ['', 'TOTALES', '', suma(filasEmp, 'unid'), null, suma(filasEmp, 'cant'), '', null, null, suma(filasEmp, 'valS'), suma(filasEmp, 'valU')] })
+    return {
+      nombre: corto, empresaId: emp || null,
+      titulo: `STOCK ${corto} — ${zonaTxt} AL ${dmy}`,
+      subtitulo: `Costo ${U.modoCosto === 'comercial' ? 'COMERCIAL (⚠ = importación sin carpeta, usa el contable)' : 'CONTABLE'} · ${filasEmp.length} lote(s)${marcadas.length ? ' · solo filas seleccionadas' : ''} · USD al T.C. de la compra${tcHoy ? ` (compras en soles: T.C. del día ${tcHoy.toFixed(3)})` : ''}`,
+      columnas: [
+        { h: 'Ítem', w: 6, fmt: 'int', align: 'center' }, { h: 'Artículo', w: 46, fmt: 'text' }, { h: 'Lote', w: 17, fmt: 'text', align: 'center' },
+        { h: 'Caja/Bolsa', w: 11, fmt: 'qty' }, { h: 'Peso por pqte', w: 11, fmt: 'qty' }, { h: 'Cantidad disponible', w: 14, fmt: 'qty' },
+        { h: 'U.M.', w: 6, fmt: 'text', align: 'center' }, { h: 'Costo soles', w: 11, fmt: 'money' }, { h: 'Costo USD', w: 11, fmt: 'money' },
+        { h: 'Valor total soles', w: 15, fmt: 'soles' }, { h: 'Valor total USD', w: 15, fmt: 'usd' }
+      ],
+      filas
+    }
+  })
+  return { hojas, archivo: `Stock_${zonaTxt.replace(/[^\w]+/g, '_')}_${hoy.toISOString().slice(0, 10)}`, dmy }
+}
+
+window.exportarStockReporteExcel = async function () {
+  try {
+    const m = await _modeloStockReporte(); if (!m) return
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js')
+    await excelDesdeModelo({ archivo: m.archivo + '.xlsx', hojas: m.hojas, empresaId: m.hojas[0]?.empresaId })
+    showToast(`Excel de stock exportado (${m.hojas.length} empresa${m.hojas.length > 1 ? 's' : ''}) ✅`, 'success')
+  } catch (e) { console.error('exportarStockReporteExcel:', e); showToast('Error al generar el Excel: ' + e.message, 'danger') }
+}
+
+window.exportarStockReportePDF = async function () {
+  try {
+    const m = await _modeloStockReporte(); if (!m) return
+    const [{ temaPDF }, PD] = await Promise.all([import('../shared/reporte-estilo.js'), import('../shared/pdf-documento.js')])
+    const n = (v, d = 2) => v == null || v === '' ? '' : (typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : String(v))
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+    for (const h of m.hojas) {
+      const { est, P } = await temaPDF(h.empresaId)
+      const E = await PD.emisorPDF({ empresa_id: h.empresaId })
+      const b = est.bordes ? `border:0.6px solid ${P.borde};` : `border-bottom:0.6px solid ${P.borde};`
+      const dec = [0, null, null, 2, 2, 2, null, 2, 2, 2, 2]
+      let zebra = 0
+      const filasHtml = h.filas.map(f => {
+        if (f.tipo === 'grupo') { zebra = 0; return `<tr><td colspan="11" style="background:${P.grupoBg}; color:${P.grupoTx}; font-weight:700; padding:5px 6px; ${b}">${esc(f.texto)}</td></tr>` }
+        const bg = f.tipo === 'total' ? `background:${P.totBg}; color:${P.totTx}; font-weight:800;` : f.tipo === 'subtotal' ? `background:${P.subBg}; font-weight:700;` : (est.cebra && (zebra++ % 2) ? `background:${P.cebra};` : '')
+        return `<tr style="${bg}">${f.v.map((v, i) => `<td style="${b} padding:4px 5px; ${i >= 3 && i !== 6 ? 'text-align:right;' : (i === 0 || i === 2 || i === 6 ? 'text-align:center;' : '')}">${esc(dec[i] == null ? (v ?? '') : (i === 0 ? (v || '') : n(v, i === 7 || i === 8 ? 2 : dec[i])))}</td>`).join('')}</tr>`
+      }).join('')
+      const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+        body{font-family:${est.fuente}, Arial, sans-serif; color:#111827;} ${PD.cssCabeceraPDF(E.color, PD.textoSobre(E.color))}
+        table{width:100%; border-collapse:collapse; font-size:${Math.max(7.5, est.tamano - 2)}px;}
+        th{background:${P.cabBg}; color:${P.cabTx}; padding:6px 5px; font-size:${Math.max(7, est.tamano - 2.5)}px; text-transform:uppercase; ${P.lineaCab ? `border-bottom:2px solid ${P.lineaCab};` : b}}
+        .tit{font-size:18px; font-weight:800; color:${P.titulo}; margin:14px 0 2px; ${P.subrayado ? 'text-decoration:underline;' : ''}} .sub{color:#6b7280; font-size:10px; margin-bottom:10px; font-style:italic;}
+      </style></head><body>
+        ${est.emisor ? PD.htmlCabeceraPDF(E, { colorTitulo: P.titulo, titulo: 'Reporte de stock', numero: m.dmy }) : ''}
+        <div class="tit">${esc(h.titulo)}</div><div class="sub">${esc(h.subtitulo)}</div>
+        <table><thead><tr>${h.columnas.map((c, i) => `<th style="text-align:${i >= 3 && i !== 6 ? 'right' : (i === 1 ? 'left' : 'center')};">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${filasHtml}</tbody></table>
+      </body></html>`
+      await PD.descargarPDFDesdeHTML(html, `${m.archivo}${m.hojas.length > 1 ? '_' + h.nombre.replace(/[^\w]+/g, '_') : ''}.pdf`, { numerar: h.titulo })
+    }
+    showToast('PDF de stock exportado ✅', 'success')
+  } catch (e) { console.error('exportarStockReportePDF:', e); showToast('Error al generar el PDF: ' + e.message, 'danger') }
 }

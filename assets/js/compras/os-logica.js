@@ -38,6 +38,16 @@ export const ESTADOS_OS = {
   anulada:          ['Anulada', 'badge-danger']
 }
 export const MOTIVO_GUIA_TRANSFORMACION = '17'   // SUNAT Catálogo 20: traslado de bienes para transformación (validar con contador)
+/** SUNAT Catálogo N° 20 — motivos de traslado (GRE remitente). */
+export const MOTIVOS_GRE = [
+  { c: '01', t: 'Venta' }, { c: '02', t: 'Compra' }, { c: '03', t: 'Venta con entrega a terceros' },
+  { c: '04', t: 'Traslado entre establecimientos de la misma empresa' }, { c: '05', t: 'Consignación' }, { c: '06', t: 'Devolución' },
+  { c: '07', t: 'Recojo de bienes transformados' }, { c: '08', t: 'Importación' }, { c: '09', t: 'Exportación' },
+  { c: '13', t: 'Otros no comprendidos en ningún código del presente catálogo' }, { c: '14', t: 'Venta sujeta a confirmación del comprador' },
+  { c: '17', t: 'Traslado de bienes para transformación' }, { c: '18', t: 'Traslado por emisor itinerante de comprobantes de pago' },
+  { c: '19', t: 'Traslado a zona primaria (sin destinación aduanera)' }
+]
+export const motivoTxt = c => { const m = MOTIVOS_GRE.find(x => x.c === String(c)); return m ? `${m.c} - ${m.t}` : String(c || '—') }
 const TOL = 0.0005
 const r2 = n => Math.round((+n || 0) * 100) / 100
 const r4 = n => Math.round((+n || 0) * 10000) / 10000
@@ -327,7 +337,7 @@ export async function registrarEnvio(osId, datos) {
     if (Number(lote.empresa_id) !== emp) throw new Error(`Línea ${i + 1}: el lote es de otra empresa.`)
     if (!l.ubicacion_id) throw new Error(`Línea ${i + 1}: elige la zona de donde sale.`)
     const { data: st } = await supabase.from('stock_ubicaciones').select('cantidad, cantidad_unidades').eq('lote_id', lote.id).eq('ubicacion_id', l.ubicacion_id)
-    const stock = +(st?.[0]?.cantidad) || 0
+    const stock = +(st?.[0]?.cantidad) || 0, stockUni = +(st?.[0]?.cantidad_unidades) || 0
     let cantidad = +l.cantidad || 0, unidades = +l.cantidad_unidades || 0, bultos = []
     if (lote.es_peso_variable) {
       const ids = (l.bulto_ids || []).map(Number)
@@ -338,7 +348,11 @@ export async function registrarEnvio(osId, datos) {
       if (ids.some(id => usados.has(id))) throw new Error(`Línea ${i + 1}: un rollo está repetido en otra línea.`)
       ids.forEach(id => usados.add(id))
       cantidad = r4(bultos.reduce((s, b) => s + (+b.peso || 0), 0)); unidades = bultos.length
-    } else if (!(cantidad > 0)) throw new Error(`Línea ${i + 1}: la cantidad debe ser mayor a 0.`)
+    } else {
+      if (!(cantidad > 0)) throw new Error(`Línea ${i + 1}: la cantidad debe ser mayor a 0.`)
+      if (!(unidades > 0) && stockUni > 0) unidades = Math.min(stockUni, Math.max(1, Math.round(cantidad / stock * stockUni)))   // sin dato: prorrata
+      if (unidades > stockUni + TOL) throw new Error(`Línea ${i + 1}: pides ${unidades} rollo(s) pero el lote ${lote.numero_lote} solo tiene ${stockUni} en esa zona.`)
+    }
     if (cantidad > stock + TOL) throw new Error(`Línea ${i + 1}: pides ${cantidad} pero el lote ${lote.numero_lote} solo tiene ${r4(stock)} en esa zona.`)
     plan.push({ lote, ubicacion_id: +l.ubicacion_id, cantidad, unidades, bultos })
   }

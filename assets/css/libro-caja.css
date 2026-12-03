@@ -189,7 +189,7 @@
 }
 .lc-total-item { display: flex; flex-direction: column; gap: 2px; }
 .lc-total-lbl { font-size: .64rem; text-transform: uppercase; letter-spacing: .4px; color: var(--text-secondary); }
-.lc-total-val { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lc-total-val { font-size: 1.05rem; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .lc-aviso {
   display: flex; align-items: center; gap: 8px;

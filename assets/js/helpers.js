@@ -538,3 +538,6 @@ export function validarRequeridos(ids) {
   return !primero
 }
 if (typeof window !== 'undefined') window.validarRequeridos = validarRequeridos
+
+// Formato de reportes (2026-12-03): tarjeta en Configuración + Excel con tema. Import dinámico (evita ciclo con pdf-documento.js)
+import('./shared/reporte-estilo.js').catch(e => console.warn('reporte-estilo:', e))

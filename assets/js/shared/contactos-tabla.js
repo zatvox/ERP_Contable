@@ -330,7 +330,7 @@ async function _exportar(id) {
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: cols.length - 1 } }) }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, st.opts.titulo.slice(0, 31))
-    XLSX.writeFile(wb, `${nombre}.xlsx`)
+    await (await import('./reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, `${nombre}.xlsx`)
   } catch (e) {
     console.warn('SheetJS no cargó, exporto CSV:', e)
     const csv = aoa.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n')

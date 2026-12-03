@@ -6,6 +6,9 @@
 //      debajo del PV de lista", etc. Se marcan leídos al abrirlos.
 //   2. CALCULADOS (RPC avisos_por_despachar): PK ya facturados cuyo día de emisión
 //      pasó y siguen sin guía. No se "leen": desaparecen solos al emitir la guía.
+//   3. NOTAS ↔ LETRAS (RPC avisos_notas_letras, SQL 192): interés de refinanciación sin
+//      ND · ND sobre factura canjeada sin vincular · NC que dejó saldo a favor con letras.
+//      También desaparecen solos al resolverse (vincular / aplicar).
 // Cada aviso es un ENLACE al módulo con el buscador ya filtrado por el cliente
 // (?tab=…&q=…; lo aplica main.js). Si el SQL 136 no está, no muestra nada.
 // API para otros módulos: crearAviso(), resolverAviso().
@@ -13,8 +16,9 @@
 import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js'
 import { getCurrentUser } from '../auth-supabase.js'
 
+const _m = v => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-let _btn = null, _panel = null, _guardados = [], _calculados = [], _tareas = [], _timer = null
+let _btn = null, _panel = null, _guardados = [], _calculados = [], _tareas = [], _notasLetras = [], _timer = null
 
 function _cargarCss() {
   if (document.getElementById('css-campanita')) return
@@ -59,15 +63,17 @@ const _refrescarLuego = () => { clearTimeout(_timer); _timer = setTimeout(_carga
 async function _cargar() {
   try {
     const emps = (empresasActivasCtx() || []).map(Number).filter(Boolean)
-    const [g, c, tk] = await Promise.all([
+    const [g, c, tk, nl] = await Promise.all([
       supabase.from('notificaciones').select('*').is('leida_at', null).order('created_at', { ascending: false }).limit(40),
       emps.length ? supabase.rpc('avisos_por_despachar', { p_empresas: emps }) : Promise.resolve({ data: [] }),
-      supabase.rpc('tareas_avisos')            // SQL 161: te asignaron / venció / alguien te espera
+      supabase.rpc('tareas_avisos'),           // SQL 161: te asignaron / venció / alguien te espera
+      emps.length ? supabase.rpc('avisos_notas_letras', { p_empresas: emps }) : Promise.resolve({ data: [] })   // SQL 192
     ])
     _tareas = tk.error ? [] : (tk.data || [])
+    _notasLetras = nl.error ? [] : (nl.data || [])   // SQL 192 sin correr → vacío, sin error
     _guardados = g.error ? [] : (g.data || [])
     _calculados = c.error ? [] : (c.data || [])
-    if (g.error && c.error && tk.error) { _btn?.setAttribute('hidden', ''); return }   // SQL 136 sin correr: silencioso
+    if (g.error && c.error && tk.error && nl.error) { _btn?.setAttribute('hidden', ''); return }   // SQL 136 sin correr: silencioso
     _btn?.removeAttribute('hidden')
     _pintar()
   } catch (e) { console.warn('campanita:', e.message) }
@@ -82,7 +88,7 @@ function _hace(iso) {
 
 function _pintar() {
   if (!_btn) return
-  const n = _guardados.length + _calculados.length + _tareas.length
+  const n = _guardados.length + _calculados.length + _tareas.length + _notasLetras.length
   const b = _btn.querySelector('.campanita-badge')
   b.textContent = n > 99 ? '99+' : n; b.hidden = !n
   _btn.classList.toggle('con-avisos', n > 0)
@@ -104,8 +110,18 @@ function _pintar() {
   const tk = _tareas.map(a => `<a class="camp-item ${a.tipo === 'tarea_vencida' || a.tipo === 'tarea_te_bloquea' ? 'alerta' : 'info'}" href="tareas.html">
       <span class="camp-ico">${ICO[a.tipo] || '✅'}</span>
       <span class="camp-txt"><b>${_esc(a.titulo)}</b><small>${_esc(a.detalle || '')}</small><em>${_hace(a.fecha)}</em></span></a>`).join('')
-  _panel.querySelector('.camp-lista').innerHTML = (g || c || tk)
-    ? `${tk ? `<div class="camp-grupo">Tareas</div>${tk}` : ''}${g ? `<div class="camp-grupo">Avisos</div>${g}` : ''}${c ? `<div class="camp-grupo">Recordatorios amigables · por despachar</div>${c}` : ''}`
+  // SQL 192: misma deuda en CxC y en letras (ND/NC ↔ letras)
+  const NL = {
+    refin_sin_nd:    { ico: '🧾', url: a => urlConBusqueda('ventas.html', 'ventas', a.cliente), txt: a => `Interés de ${a.documento} (${a.moneda} ${_m(a.monto)}) sin Nota de Débito: emítela sobre la factura y se vincula sola` },
+    nd_fuera_letras: { ico: '⚠️', url: a => urlConBusqueda('cobranzas.html', 'letras', a.cliente), txt: a => `ND ${a.documento} (${a.moneda} ${_m(a.monto)}) sigue como saldo aparte de una factura en letras. Si es el interés de una refinanciación, vincúlala (detalle de la letra → Origen)` },
+    nc_saldo_favor:  { ico: '↩️', url: a => urlConBusqueda('cobranzas.html', 'cxc', a.cliente), txt: a => `${a.documento}: NC dejó saldo a favor de ${a.moneda} ${_m(a.monto)} mientras sus letras siguen completas` }
+  }
+  const nl = _notasLetras.map(a => { const k = NL[a.tipo] || NL.nd_fuera_letras
+    return `<a class="camp-item aviso" href="${_esc(k.url(a))}">
+      <span class="camp-ico">${k.ico}</span>
+      <span class="camp-txt"><b>${_esc(a.cliente || 'Cliente')}</b><small>${_esc(k.txt(a))}</small><em>${_esc(a.fecha || '')}</em></span></a>` }).join('')
+  _panel.querySelector('.camp-lista').innerHTML = (g || c || tk || nl)
+    ? `${tk ? `<div class="camp-grupo">Tareas</div>${tk}` : ''}${g ? `<div class="camp-grupo">Avisos</div>${g}` : ''}${nl ? `<div class="camp-grupo">Notas y letras · que no se cobre dos veces</div>${nl}` : ''}${c ? `<div class="camp-grupo">Recordatorios amigables · por despachar</div>${c}` : ''}`
     : '<div class="camp-vacio">Todo en orden por ahora 🎉</div>'
   _panel.querySelector('.camp-leer').hidden = !_guardados.length
 }

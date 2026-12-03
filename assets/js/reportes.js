@@ -904,7 +904,7 @@ export async function exportarExcel(id) {
   ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 2, c: mx.cab.length - 1 } }) }
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, (mx.config.titulo || 'Reporte').replace(/[\\/?*\[\]:]/g, '').slice(0, 31))
-  XLSX.writeFile(wb, _nombreArchivo(mx.config, 'xlsx'))
+  await (await import('./shared/reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, _nombreArchivo(mx.config, 'xlsx'), { titulo: mx.config.titulo })
 }
 
 export function descargarCSV(nombre, filas) {

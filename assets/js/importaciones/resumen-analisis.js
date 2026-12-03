@@ -522,7 +522,7 @@ window.exportarAnalisisXLSX = async function () {
 
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Analisis General')
-    XLSX.writeFile(wb, `Analisis_general_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    await (await import('../shared/reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, `Analisis_general_${new Date().toISOString().slice(0, 10)}.xlsx`)
   } catch (e) {
     console.error('exportarAnalisisXLSX:', e)
     showToast('No se pudo generar el Excel: ' + (e.message || e), 'danger')

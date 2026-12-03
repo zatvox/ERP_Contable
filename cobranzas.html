@@ -119,6 +119,7 @@
                   <option value="">Todos</option>
                   <option value="pendiente" selected>Pendiente</option>
                   <option value="parcial">Parcial</option>
+                  <option value="por_confirmar">⏳ Por confirmar (voucher de la app)</option>
                   <option value="cobrado">Cobrado</option>
                   <option value="anulado">Anulado</option>
                 </select>
@@ -165,7 +166,7 @@
                   <tr><td colspan="11" style="text-align:center;">Cargando...</td></tr>
                 </tbody>
                 <tfoot>
-                  <tr class="rp-total" id="tfoot-cxc"></tr>
+                  <tr class="rp-total fila-subtotal" id="tfoot-cxc"></tr>
                 </tfoot>
               </table>
             </div>
@@ -269,7 +270,7 @@
                   <tr><td colspan="11" style="text-align:center;">Cargando...</td></tr>
                 </tbody>
                 <tfoot>
-                  <tr class="rp-total" id="tfoot-cxp"></tr>
+                  <tr class="rp-total fila-subtotal" id="tfoot-cxp"></tr>
                 </tfoot>
               </table>
             </div>
@@ -1022,6 +1023,8 @@
         <!-- 3. Interés de refinanciación -->
         <div style="padding-top:12px; border-top:1px solid var(--border-color);">
           <label style="display:flex; gap:8px; align-items:center; cursor:pointer; font-weight:600;"><input type="checkbox" style="width:auto; margin:0; flex:none;" id="rfinChkIntRef" onchange="window._rfinToggleIntRef()"> 3. Sumar interés de refinanciación a las letras nuevas</label>
+          <!-- SQL 191: NDs del cliente sin vincular (caso B) / ND que sustenta el interés -->
+          <div id="rfinNDBox" style="margin-top:8px;"></div>
           <div id="rfinIntRefBox" style="display:none; margin-top:10px;">
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 220px)); gap:12px;">
               <div class="form-group" style="margin:0;"><label>% sobre el saldo a refinanciar</label><input type="number" id="rfinIntRefPct" step="any" min="0" title="Acepta hasta 6 decimales; o escribe el monto del interés y el % se calcula solo" value="0" oninput="window._rfinIntRefDesdePct()" style="text-align:right;"></div>

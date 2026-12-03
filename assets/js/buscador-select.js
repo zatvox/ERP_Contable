@@ -83,7 +83,7 @@ export function convertirEnBuscador(selector, opciones = {}) {
     // placeholder del input haciendo ese trabajo.
     const todas = Array.from(select.options).filter(o => o.value !== '')
     visibles = q
-      ? todas.filter(o => o.textContent.toLowerCase().includes(q))
+      ? todas.filter(o => (o.textContent + ' ' + (o.dataset.buscar || '')).toLowerCase().includes(q))
       : todas
 
     lista.innerHTML = ''
@@ -97,7 +97,7 @@ export function convertirEnBuscador(selector, opciones = {}) {
         const item = document.createElement('div')
         item.className = 'bsq-item' + (o.value === select.value ? ' elegido' : '')
         item.dataset.valor = o.value
-        item.innerHTML = _resaltar(o.textContent.trim(), q)
+        item.innerHTML = _resaltar(o.textContent.trim(), q) + (o.dataset.sub ? ` <small style="color:var(--text-secondary);">${o.dataset.sub}</small>` : '')
         item.addEventListener('mousedown', (e) => { e.preventDefault(); elegir(o.value) })
         item.addEventListener('mouseenter', () => { indiceActivo = i; marcarActivo() })
         lista.appendChild(item)

@@ -13,6 +13,7 @@ import { _guiaEstaVigente } from './ventas-editar.js'
 import { _devolverAUnaZona, renderVentas } from './ventas-lista.js'
 import { supabase } from '../supabase-client.js'
 import { resolverAviso } from '../shared/campanita.js'
+import { revertirVinculosNota, estadoCxC } from '../shared/notas-letras.js'
 
 // ─── PK de origen de una factura/boleta (2026-11-05) ─────────────────────────
 // Regla de Luis: si la factura cubre TODO el PK (1 PK = 1 factura), al anularla el PK también
@@ -95,6 +96,11 @@ window.anularVenta = async function (id) {
     const bloqueos = []
     const efectos  = []
 
+    // SQL 192 (2026-12-03): anular una NC/ND también revierte su efecto en la CxC del
+    // comprobante origen (antes quedaba sumando/restando) y sus vínculos con letras.
+    const esNotaVigente = esNota(venta.tipo_comprobante) && venta.venta_referencia_id
+    if (esNotaVigente) efectos.push(`Revertirá su efecto en la Cuenta por Cobrar del comprobante origen (${String(venta.tipo_comprobante) === '07' ? 'vuelve a subir el saldo' : 'baja el saldo'})${String(venta.tipo_comprobante) === '07' ? ' y deshará lo aplicado a letras' : ' y la desvinculará de la refinanciación de letras, si la tenía'}.`)
+
     if (origenAReactivar) {
       const numeroOrigen = `${origenAReactivar.serie || ''}-${String(origenAReactivar.correlativo || '').padStart(8, '0')}`
       efectos.push(`Reactivará el comprobante origen ${numeroOrigen} — quedó ANULADO cuando se emitió esta nota, y volverá a estado vigente.`)
@@ -160,6 +166,24 @@ window.anularVenta = async function (id) {
               if (document.getElementById('tabla-packing-body')) window.renderPacking?.(true)
             } else await window.recalcularEstadoPacking?.(venta.packing_id)
           } catch (e) { console.warn('PK no actualizado:', e) }
+        }
+
+        // 1c. SQL 192: nota → revertir vínculos con letras y su efecto en la CxC del origen
+        if (esNotaVigente) {
+          try {
+            await revertirVinculosNota(venta)
+            const tot = parseFloat(venta.total) || 0
+            const esNC = String(venta.tipo_comprobante) === '07'
+            for (const c of (await getCuentasCobrarByVenta(venta.venta_referencia_id) || [])) {
+              const campos = esNC
+                ? { monto_notas_credito: Math.max(0, parseFloat(((parseFloat(c.monto_notas_credito) || 0) - tot).toFixed(2))) }
+                : { monto_notas_debito:  Math.max(0, parseFloat(((parseFloat(c.monto_notas_debito) || 0) - tot).toFixed(2))) }
+              await updateCuentaCobrar(c.id, { ...campos, estado: estadoCxC({ ...c, ...campos, estado: origenAReactivar ? 'vigente' : c.estado }) })
+            }
+          } catch (e) {
+            console.warn('Efecto de la nota no revertido:', e.message)
+            showToast('Nota anulada ⚠️ no se pudo revertir su efecto en la CxC/letras: ' + e.message, 'warning', 12000)
+          }
         }
 
         // 2. Anular su cuenta por cobrar (ya validamos que no tiene cobros)

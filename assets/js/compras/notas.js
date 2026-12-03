@@ -314,8 +314,11 @@ async function _abrirNotaCompra(compraId, tipoNota) {
     const saldo = cxp
       ? parseFloat(cxp.monto_total || 0) + parseFloat(cxp.monto_notas_debito || 0)
         - parseFloat(cxp.monto_notas_credito || 0) - parseFloat(cxp.monto_pagado || 0)
-        - parseFloat(cxp.monto_anticipo_aplicado || 0)
+        - parseFloat(cxp.monto_anticipo_aplicado || 0) - parseFloat(cxp.monto_canjeado || 0)   // 2026-12-03: lo canjeado en letras ya no está aquí
       : totalOrigen
+    // 2026-12-03 (SQL 192, espejo de Ventas): si la factura del proveedor ya está en LETRAS POR PAGAR,
+    // la nota ajusta la CxP pero NO las letras → se avisa para cuadrarlo con el proveedor (renovación/abono).
+    const _cxpCanjeada = cxp && parseFloat(cxp.monto_canjeado || 0) > 0
 
     const cfg = getModuloConfig('compras')
 
@@ -340,7 +343,7 @@ async function _abrirNotaCompra(compraId, tipoNota) {
       numeroSugerido: '',
       bloqueos,
       anchoAmplio: tipoNota === TIPO_NC && _ncCompraLineas.length > 0,
-      renderExtra: () => _renderDetalleNotaCompra(),
+      renderExtra: () => _renderDetalleNotaCompra() + (_cxpCanjeada ? `<div style="margin-top:12px; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,.14); font-size:0.82rem;">⚠ Esta factura está canjeada en <b>letras por pagar</b> (${formatNumber(cxp.monto_canjeado)}). La nota ajusta la Cuenta por Pagar, no las letras: ${tipoNota === TIPO_NC ? 'si el proveedor descuenta la NC de una letra, registra ese abono en la letra' : 'si el proveedor cobra la ND dentro de una letra, inclúyela al renovarla'} para no pagar de más ni de menos.</div>` : ''),
       onMotivoCambio: (motivo) => {
         const bloque = document.getElementById('nccDetalle-bloque')
         const conDetalle = MOTIVOS_NCC_CON_DETALLE.includes(motivo)
@@ -450,6 +453,7 @@ async function _abrirNotaCompra(compraId, tipoNota) {
               + parseFloat(cxp.monto_notas_debito || 0) + (tipoNota === TIPO_ND ? tot : 0)
               - parseFloat(cxp.monto_notas_credito || 0) - (tipoNota === TIPO_NC ? tot : 0)
               - parseFloat(cxp.monto_pagado || 0) - parseFloat(cxp.monto_anticipo_aplicado || 0)
+              - parseFloat(cxp.monto_canjeado || 0)   // 2026-12-03: incluye lo canjeado en letras
             if (nuevoSaldo <= 0.01) campos.estado = d.anulaTotal ? 'anulado' : 'pagado'
 
             await updateCuentaPagar(cxp.id, campos)

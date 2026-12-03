@@ -85,6 +85,10 @@
               <h3 class="card-title">Órdenes de Servicio (estampado / transformación)</h3>
               <button class="btn btn-primary btn-small" onclick="window.osNueva()">+ Nueva Orden de Servicio</button>
             </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;padding:0 16px 12px;">
+              <input type="text" id="osFiltroTxt" placeholder="🔎 Buscar N°, taller, RUC, diseño, PK…" oninput="window.osFiltrar()" style="flex:1;min-width:240px;">
+              <select id="osFiltroEstado" onchange="window.osFiltrar()"><option value="">Todos los estados</option><option value="abierta">Abierta</option><option value="enviada">En el taller</option><option value="recibida_parcial">Recibida parcial</option><option value="recibida">Cerrada</option><option value="anulada">Anulada</option></select>
+            </div>
             <div id="tabla-os" class="table-container"><p style="text-align:center;color:var(--text-secondary);">Cargando...</p></div>
           </div>
         </div>

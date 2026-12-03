@@ -2980,3 +2980,41 @@ div.modal-content.ct-modal > .modal-footer.ct-foot { position:static !important;
 #hc-tbl-gl { width: 100% !important; table-layout: auto; }
 #hc-tbl-gl th:first-child, #hc-tbl-gl td:first-child { min-width: 260px; }
 #hc-tbl-gl th:not(:first-child), #hc-tbl-gl td:not(:first-child) { white-space: nowrap; }
+
+/* ============================================================================
+   HEADER RESPONSIVO (2026-12-03): en pantallas medianas y celular los tabs del
+   módulo se apilaban en una columna (cada tab partido en 2-3 líneas) y la cabecera
+   ocupaba media pantalla. Ahora: fila 1 = título + controles; fila 2 = tabs a todo
+   el ancho, en una línea que fluye (sin partir el texto de cada tab).
+   ============================================================================ */
+@media (max-width: 1280px) {
+  .header { flex-direction: row; flex-wrap: wrap; align-items: center; row-gap: 6px; column-gap: 12px; padding-top: 10px; padding-bottom: 8px; }
+  .header-left { order: 0; flex: 0 0 auto; }
+  .header > .emp-switch { order: 2; }
+  .header-controls { order: 1; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .module-nav { order: 3; flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; gap: 2px 4px;
+                border-top: 1px solid var(--border-color); padding-top: 6px; }
+  .module-nav .tab-btn, .module-nav-group-toggle, .module-nav-config { white-space: nowrap; padding: 6px 10px; }
+}
+@media (max-width: 768px) {
+  .header-controls .btn, .header .btn { width: auto; }
+}
+@media (max-width: 600px) {
+  .header { padding-left: 10px; padding-right: 10px; }
+  .header-title { font-size: 1.1rem; }
+  .module-nav .tab-btn, .module-nav-group-toggle, .module-nav-config { padding: 5px 8px; font-size: .85rem; }
+}
+
+/* ═══ ESTÁNDAR FILA SUBTOTAL / TOTAL (2026-12-03) ═══════════════════════════
+   <tr class="fila-subtotal"> al final de tbody o en tfoot · <tr class="fila-total"> para el total general.
+   Importe mediano, negrita, cifras tabulares y sin cortar; varias monedas = una línea por moneda. */
+table tr.fila-subtotal td, table tr.fila-total td {
+  font-weight: 700; font-size: .98rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+  background: var(--bg-tertiary, var(--bg-secondary)); border-top: 2px solid var(--border-color);
+  padding-top: 9px; padding-bottom: 9px; line-height: 1.35;
+}
+table tr.fila-subtotal td:first-child, table tr.fila-total td:first-child {
+  font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; color: var(--text-secondary); white-space: normal;
+}
+table tr.fila-total td { font-size: 1.08rem; border-top: 2px solid var(--text-secondary); }
+table tr.fila-subtotal:hover td, table tr.fila-total:hover td { background: var(--bg-tertiary, var(--bg-secondary)); }

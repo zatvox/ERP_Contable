@@ -17,6 +17,13 @@ export const err = m => `<div style="padding:12px;border-radius:8px;background:r
 export const tabla = (heads, rows, vacio = 'Sin datos') =>
   `<div style="overflow-x:auto"><table><thead><tr>${heads.map(h => `<th${h.startsWith('#') ? ' style="text-align:right"' : ''}>${esc(h.replace(/^#/, ''))}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${heads.length}" style="color:var(--text-secondary)">${esc(vacio)}</td></tr>`}</tbody></table></div>`
 const R = 'style="text-align:right"'
+/** ESTÁNDAR (2026-12-03): fila de subtotal al pie de una tabla — una línea por moneda (nunca se suman USD + S/). */
+function _subtotalMonedas(lista, colImporte, nCols, campo = 'total') {
+  const t = {}
+  for (const r of lista) { const m = r.moneda === 'USD' ? 'USD' : 'PEN'; t[m] = (t[m] || 0) + Number(r[campo] || 0) }
+  const vals = Object.keys(t).sort().map(m => money(t[m], m)).join('<br>')
+  return `<tr class="fila-subtotal"><td colspan="${colImporte}">Subtotal · ${lista.length} documento${lista.length === 1 ? '' : 's'}</td><td ${R}>${vals}</td>${nCols - colImporte - 1 > 0 ? `<td colspan="${nCols - colImporte - 1}"></td>` : ''}</tr>`
+}
 
 export function htmlCotizaciones({ rows, sems, fEst, fQ, fMias, yo }) {
   const k = e => rows.filter(r => r.estado === e).length
@@ -77,7 +84,7 @@ export function htmlBandeja({ rows, fEst, fQ, fMias, fTodo, yo }) {
     <td>${chip(r.doc_tipo)} ${esc(r.doc_actual)}</td><td>${fecha(r.fecha_doc)}</td>
     <td>${esc(r.cliente || '')}</td><td>${flujoChip(r.estado_flujo)}</td><td>${despLabel(r)}</td>
     <td>${r.origen === 'web' ? sem(r.semaforo) : '<span style="color:var(--text-secondary)">—</span>'}</td>
-    <td ${R}>${money(r.total, r.moneda)}</td><td style="text-align:right;color:${colorEspera(r)}">${espera(r)}</td></tr>`), 'Nada pendiente por ahora 🎉')}</div>`
+    <td ${R}>${money(r.total, r.moneda)}</td><td style="text-align:right;color:${colorEspera(r)}">${espera(r)}</td></tr>`).concat(lista.length ? [_subtotalMonedas(lista, 7, 9)] : []), 'Nada pendiente por ahora 🎉')}</div>`
 }
 
 /** "Mapa" del flujo: una columna por estado. "Por retirar" va resaltada con su propio color. */
@@ -152,6 +159,9 @@ export function filasSeguimiento(rows, S, yo) {
     <td ${R}>${money(r.total_pen_12m)}</td>
     <td>${esc(r.vendedor || '—')}</td>
     <td style="white-space:nowrap;text-align:center">${_wa(r.telefono) || '<span title="Sin teléfono en el contacto" style="opacity:.35">💬</span>'}</td></tr>` }).join('')
+    + `<tr class="fila-subtotal"><td colspan="5">Subtotal · ${lista.length} cliente${lista.length === 1 ? '' : 's'}</td>
+    <td ${R}>${lista.reduce((a, r) => a + Number(r.compras || 0), 0)}</td>
+    <td ${R}>${money(lista.reduce((a, r) => a + Number(r.total_pen_12m || 0), 0))}</td><td colspan="2"></td></tr>`
 }
 export function htmlSeguimiento(S) {
   const { rows, est } = S

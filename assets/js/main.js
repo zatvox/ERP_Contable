@@ -47,11 +47,20 @@ export function initMenu() {
   const toggle = document.getElementById('menuToggle');
   const sidebar = document.querySelector('.sidebar');
 
+  // Celular (2026-12-03): el menú arranca CERRADO (antes tapaba la pantalla al entrar)
+  if (sidebar && window.innerWidth <= 768) sidebar.classList.add('hidden');
+
   if (toggle) {
-    toggle.addEventListener('click', () => {
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
       sidebar.classList.toggle('hidden');
     });
   }
+  // Tocar fuera del menú lo cierra en celular
+  document.addEventListener('click', (e) => {
+    if (window.innerWidth > 768 || !sidebar || sidebar.classList.contains('hidden')) return;
+    if (!sidebar.contains(e.target)) sidebar.classList.add('hidden');
+  });
 
   initSidebarCollapse(sidebar);
 

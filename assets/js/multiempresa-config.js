@@ -361,6 +361,7 @@ function _asegurarModalEmpresa() {
           <div class="emp-g" style="grid-template-columns:2.4fr 0.8fr;">
             <div class="form-group"><label>Dirección *</label><input type="text" id="empDireccion" oninput="window._empPreview()"></div>
             <div class="form-group"><label>Ubigeo</label><input type="text" id="empUbigeo" maxlength="6"></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>2.º domicilio fiscal (establecimiento anexo, opcional)</label><input type="text" id="empDireccion2" placeholder="Otra dirección registrada en SUNAT (se ofrece como punto de partida en guías)"></div>
           </div>
           <div class="emp-g" style="grid-template-columns:1fr 1fr 1fr 0.6fr;">
             <div class="form-group"><label>Distrito</label><input type="text" id="empDistrito"></div>
@@ -558,7 +559,7 @@ window.abrirModalEmpresa = async function (id = null) {
   document.getElementById('empColor').value = e?.color || '#16a34a'
   _v('empOrden', e?.orden ?? (_empresas.length + 1))
   _v('empTelefono', e?.telefono); _v('empEmail', e?.email)
-  _v('empDireccion', e?.direccion); _v('empUbigeo', e?.ubigeo)
+  _v('empDireccion', e?.direccion); _v('empUbigeo', e?.ubigeo); _v('empDireccion2', e?.direccion_2)
   _v('empDistrito', e?.distrito); _v('empProvincia', e?.provincia)
   _v('empDepartamento', e?.departamento); _v('empPais', e?.pais || 'PE')
   _v('empRegimen', e?.regimen_tributario || 'RG'); _v('empTipoContrib', e?.tipo_contribuyente)
@@ -619,6 +620,7 @@ window.guardarEmpresa = async function () {
       nombre_comercial: _g('empComercial') || codigo,
       direccion: dir,
       ubigeo: _g('empUbigeo') || null,
+      direccion_2: _g('empDireccion2') || null,
       distrito: _g('empDistrito') || null,
       provincia: _g('empProvincia') || null,
       departamento: _g('empDepartamento') || null,
