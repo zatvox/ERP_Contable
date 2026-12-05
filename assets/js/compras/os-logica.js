@@ -314,23 +314,9 @@ async function _guiaDuplicada(tabla, empresaId, numero, excluirId = null) {
   return (data || []).some(r => r.id !== excluirId)
 }
 
-export async function registrarEnvio(osId, datos) {
-  const d = await getOSDetalle(osId); if (!d) throw new Error('La orden ya no existe.')
-  const emp = _exigirEmpresa(d.os)
-  if (['anulada'].includes(d.os.estado)) throw new Error('La orden está anulada.')
-  if (d.os.estado === 'recibida') throw new Error('La orden está cerrada. Reábrela para registrar otra guía de traslado.')
-  const numero = String(datos.numeroGuia || '').trim().toUpperCase()
-  if (!RE_GUIA.test(numero)) throw new Error('N° de guía inválido. Usa serie-número, ej. T001-00001234.')
-  if (!datos.fecha) throw new Error('Ingresa la fecha de la guía.')
-  if (!String(datos.puntoLlegada || '').trim()) throw new Error('Ingresa el punto de llegada (dirección del taller según la guía).')
-  if (!(datos.lineas || []).length) throw new Error('Agrega al menos un lote a enviar.')
-  if (await _guiaDuplicada('os_envios', emp, numero)) throw new Error(`La guía ${numero} ya está registrada en otra orden.`)
-  const zona = await zonaProceso(emp, d.os.proceso)
-  const user = await getCurrentUser()
-
-  // — Validar TODO antes de tocar stock —
+async function _planEnvio(d, emp, lineas) {
   const usados = new Set(), plan = []
-  for (const [i, l] of datos.lineas.entries()) {
+  for (const [i, l] of lineas.entries()) {
     const lote = await getLoteById(l.lote_id)
     if (!lote) throw new Error(`Línea ${i + 1}: el lote ya no existe.`)
     if (+lote.item_id !== +d.os.item_origen_id) throw new Error(`Línea ${i + 1}: el lote ${lote.numero_lote} no es de la tela origen de la orden.`)
@@ -354,15 +340,17 @@ export async function registrarEnvio(osId, datos) {
       if (unidades > stockUni + TOL) throw new Error(`Línea ${i + 1}: pides ${unidades} rollo(s) pero el lote ${lote.numero_lote} solo tiene ${stockUni} en esa zona.`)
     }
     if (cantidad > stock + TOL) throw new Error(`Línea ${i + 1}: pides ${cantidad} pero el lote ${lote.numero_lote} solo tiene ${r4(stock)} en esa zona.`)
-    plan.push({ lote, ubicacion_id: +l.ubicacion_id, cantidad, unidades, bultos })
+    if (!l.diseno_id) throw new Error(`Línea ${i + 1}: asigna el diseño al que va el lote ${lote.numero_lote}.`)
+    if (!(d.lineas || []).some(x => +x.diseno_id === +l.diseno_id)) throw new Error(`Línea ${i + 1}: ese diseño no está en la orden.`)
+    plan.push({ lote, diseno_id: +l.diseno_id, ubicacion_id: +l.ubicacion_id, cantidad, unidades, bultos })
   }
 
-  // — Escribir (con reversa si algo falla) —
-  const envio = await insert('os_envios', {
-    os_id: osId, empresa_id: emp, numero_guia: numero, fecha: datos.fecha, motivo: datos.motivo || MOTIVO_GUIA_TRANSFORMACION,
-    punto_partida: datos.puntoPartida || null, punto_llegada: String(datos.puntoLlegada).trim(), observaciones: datos.observaciones || null, created_by: user?.db_id || null
-  })
-  if (!envio?.id) throw new Error('No se pudo registrar la guía: ' + (ultimoErrorInsert()?.mensaje || 'error desconocido'))
+  return plan
+}
+
+async function _escribirEnvio(envio, d, plan, fecha, numero) {
+  const zona = await zonaProceso(envio.empresa_id, d.os.proceso)
+  const user = await getCurrentUser()
   const kardexIds = [], bultosMarcados = []
   try {
     for (const p of plan) {
@@ -375,7 +363,7 @@ export async function registrarEnvio(osId, datos) {
         saldoCant = r4((+p.lote.cantidad || 0) - p.cantidad); saldoUni = Math.max(0, r4((+p.lote.cantidad_unidades || 0) - p.unidades))
       }
       const k = await insert('kardex', {
-        item_id: p.lote.item_id, lote_id: p.lote.id, ubicacion_origen_id: p.ubicacion_id, ubicacion_destino_id: zona.id, fecha: datos.fecha,
+        item_id: p.lote.item_id, lote_id: p.lote.id, ubicacion_origen_id: p.ubicacion_id, ubicacion_destino_id: zona.id, fecha: fecha,
         tipo_movimiento: 'salida', concepto: `Servicio de ${d.os.proceso} - envío al taller (${d.os.numero})`, documento_referencia: numero,
         cantidad_entrada: 0, cantidad_salida: p.cantidad, cantidad_unidades_entrada: 0, cantidad_unidades_salida: p.unidades,
         costo_unitario: costo, valor_entrada: 0, valor_salida: r2(p.cantidad * costo),
@@ -385,7 +373,7 @@ export async function registrarEnvio(osId, datos) {
       if (!k?.id) throw new Error('No se pudo registrar el movimiento de Kardex: ' + (ultimoErrorInsert()?.mensaje || 'error desconocido'))
       kardexIds.push(k.id)
       const ln = await insert('os_envio_lineas', {
-        envio_id: envio.id, item_id: p.lote.item_id, lote_id: p.lote.id, ubicacion_id: p.ubicacion_id, cantidad: p.cantidad, cantidad_unidades: p.unidades,
+        envio_id: envio.id, diseno_id: p.diseno_id, item_id: p.lote.item_id, lote_id: p.lote.id, ubicacion_id: p.ubicacion_id, cantidad: p.cantidad, cantidad_unidades: p.unidades,
         costo_unitario: costo, valor: r2(p.cantidad * costo), bulto_ids: p.bultos.map(b => b.id), kardex_id: k.id
       })
       if (!ln?.id) throw new Error('No se pudo registrar la línea de la guía: ' + (ultimoErrorInsert()?.mensaje || 'error desconocido'))
@@ -394,6 +382,34 @@ export async function registrarEnvio(osId, datos) {
     try { await _borrarKardexEstricto(kardexIds) } catch (e2) { console.error('reversa kardex', e2) }
     for (const id of bultosMarcados) { try { await updateLoteBulto(id, { estado: 'disponible' }) } catch { /* se reporta abajo */ } }
     for (const p of plan) if (p.bultos.length) { try { await recalcularLoteDesdeBultos(p.lote.id) } catch { /* idem */ } }
+    await supabase.from('os_envio_lineas').delete().eq('envio_id', envio.id)
+    throw e
+  }
+}
+
+export async function registrarEnvio(osId, datos) {
+  const d = await getOSDetalle(osId); if (!d) throw new Error('La orden ya no existe.')
+  const emp = _exigirEmpresa(d.os)
+  if (['anulada'].includes(d.os.estado)) throw new Error('La orden está anulada.')
+  if (d.os.estado === 'recibida') throw new Error('La orden está cerrada. Reábrela para registrar otra guía de traslado.')
+  const numero = String(datos.numeroGuia || '').trim().toUpperCase()
+  if (!RE_GUIA.test(numero)) throw new Error('N° de guía inválido. Usa serie-número, ej. T001-00001234.')
+  if (!datos.fecha) throw new Error('Ingresa la fecha de la guía.')
+  if (!String(datos.puntoLlegada || '').trim()) throw new Error('Ingresa el punto de llegada (dirección del taller según la guía).')
+  if (!(datos.lineas || []).length) throw new Error('Agrega al menos un lote a enviar.')
+  if (await _guiaDuplicada('os_envios', emp, numero)) throw new Error(`La guía ${numero} ya está registrada en otra orden.`)
+  const zona = await zonaProceso(emp, d.os.proceso)
+  const user = await getCurrentUser()
+
+  const plan = await _planEnvio(d, emp, datos.lineas)
+  // — Escribir (con reversa si algo falla) —
+  const envio = await insert('os_envios', {
+    os_id: osId, empresa_id: emp, numero_guia: numero, fecha: datos.fecha, motivo: datos.motivo || MOTIVO_GUIA_TRANSFORMACION,
+    punto_partida: datos.puntoPartida || null, punto_llegada: String(datos.puntoLlegada).trim(), observaciones: datos.observaciones || null, created_by: user?.db_id || null
+  })
+  if (!envio?.id) throw new Error('No se pudo registrar la guía: ' + (ultimoErrorInsert()?.mensaje || 'error desconocido'))
+  try { await _escribirEnvio(envio, d, plan, datos.fecha, numero) }
+  catch (e) {
     await supabase.from('os_envios').delete().eq('id', envio.id)
     throw new Error(`La guía ${numero} NO se registró: ${e.message}. Se revirtió el stock.`)
   }
@@ -402,7 +418,119 @@ export async function registrarEnvio(osId, datos) {
   return envio
 }
 
+/** Revierte stock/Kardex de las líneas de una guía y las borra (la cabecera queda). */
+async function _revertirLineasEnvio(env) {
+  await _borrarKardexEstricto(env.lineas.map(l => l.kardex_id))
+  const lotes = new Set()
+  for (const l of env.lineas) {
+    for (const id of (l.bulto_ids || [])) await updateLoteBulto(id, { estado: 'disponible' })
+    if ((l.bulto_ids || []).length) lotes.add(l.lote_id)
+  }
+  for (const id of lotes) await recalcularLoteDesdeBultos(id)
+  const { error } = await supabase.from('os_envio_lineas').delete().eq('envio_id', env.id)
+  if (error) throw new Error('No se pudieron limpiar las líneas de la guía: ' + error.message)
+}
+
+/** Cambia los lotes/rollos de una guía ya registrada (solo sin ingresos). Si lo nuevo falla, restaura lo original. */
+export async function editarEnvioDetalle(envioId, lineas) {
+  const { data: e } = await supabase.from('os_envios').select('*').eq('id', envioId).single()
+  if (!e) throw new Error('La guía ya no existe.')
+  const d = await getOSDetalle(e.os_id); const emp = _exigirEmpresa(d.os)
+  if (e.estado !== 'emitida') throw new Error('La guía está anulada.')
+  if (d.os.estado === 'recibida') throw new Error('La orden está cerrada. Reábrela antes de editar la guía.')
+  if (recepcionesVigentes(d).length) throw new Error('La orden ya tiene ingreso(s) de tela estampada. Anula primero los ingresos para cambiar los lotes de la guía.')
+  if (!(lineas || []).length) throw new Error('La guía debe llevar al menos un lote.')
+  const env = d.envios.find(x => x.id === envioId)
+  const viejas = env.lineas.map(l => ({ lote_id: l.lote_id, ubicacion_id: l.ubicacion_id, cantidad: +l.cantidad, cantidad_unidades: +l.cantidad_unidades || 0, bulto_ids: l.bulto_ids || [], diseno_id: l.diseno_id }))
+  await _revertirLineasEnvio(env)
+  try {
+    const plan = await _planEnvio(d, emp, lineas)
+    await _escribirEnvio(e, d, plan, e.fecha, e.numero_guia)
+  } catch (err) {
+    try { await _escribirEnvio(e, d, await _planEnvio(d, emp, viejas), e.fecha, e.numero_guia) }
+    catch (err2) { throw new Error(`${err.message} Además NO se pudo restaurar la guía original (${err2.message}). Revisa Kardex y la guía ${e.numero_guia}.`) }
+    throw new Error(`${err.message} La guía quedó como estaba.`)
+  }
+  await sincronizarEstadoOS(d.os.id)
+  await recostearOS(d.os.id)
+  return true
+}
+
+/** Corrige los metros de rollos de un ingreso (en el sitio). cambios = [{ linea_id, rollos:[metros…] }]. Solo si el lote no tuvo otros movimientos. */
+export async function editarRecepcionDetalle(recepId, cambios, { permitirExceso = false } = {}) {
+  const { data: r } = await supabase.from('os_recepciones').select('*').eq('id', recepId).single()
+  if (!r) throw new Error('El ingreso ya no existe.')
+  const d = await getOSDetalle(r.os_id); _exigirEmpresa(d.os)
+  if (r.estado !== 'emitida') throw new Error('El ingreso está anulado.')
+  if (d.os.estado === 'recibida') throw new Error('La orden está cerrada. Reábrela antes de editar un ingreso.')
+  const rec = d.recepciones.find(x => x.id === recepId)
+  const user = await getCurrentUser()
+  const plan = []
+  for (const c of cambios || []) {
+    const l = rec.lineas.find(x => x.id === +c.linea_id); if (!l) continue
+    const rollos = (c.rollos || []).map(Number).map(r2)
+    if (!rollos.length || rollos.some(x => !(x > 0))) throw new Error(`Lote ${l.numero_lote}: cada rollo debe tener metros mayores a 0 (quita los vacíos).`)
+    const cantidad = r4(rollos.reduce((a, x) => a + x, 0))
+    const antes = (l.rollos || []).map(Number)
+    if (Math.abs(cantidad - (+l.cantidad || 0)) < TOL && antes.length === rollos.length && antes.every((x, i) => Math.abs(x - rollos[i]) < TOL)) continue
+    const t = await loteDestinoIntacto(l)
+    if (!t.ok) throw new Error(`No se puede editar el lote ${l.numero_lote}: ${t.motivo}.`)
+    plan.push({ l, rollos, cantidad })
+  }
+  if (!plan.length) return false
+  const res = resumenOS(d), delta = plan.reduce((a, p) => a + p.cantidad - (+p.l.cantidad || 0), 0)
+  if (!permitirExceso && res.recibido + delta > res.enviado + TOL)
+    throw Object.assign(new Error(`Con este cambio se recibirían ${r4(res.recibido + delta)} m y solo se enviaron ${res.enviado} m.`), { codigo: 'EXCESO' })
+  const notas = []
+  for (const p of plan) {
+    const l = p.l
+    const { data: bs } = await supabase.from('lote_bultos').select('*').eq('lote_id', l.lote_id).order('id')
+    let unidades = +l.cantidad_unidades || 0
+    if ((bs || []).length) {
+      for (let j = 0; j < Math.min(bs.length, p.rollos.length); j++) if (Math.abs((+bs[j].peso || 0) - p.rollos[j]) > TOL) { if (!(await updateLoteBulto(bs[j].id, { peso: p.rollos[j] }))) throw new Error(`No se pudo corregir el rollo ${j + 1} del lote ${l.numero_lote}.`) }
+      for (let j = p.rollos.length; j < bs.length; j++) { const { error } = await supabase.from('lote_bultos').delete().eq('id', bs[j].id); if (error) throw new Error(`No se pudo quitar un rollo del lote ${l.numero_lote}: ${error.message}`) }
+      for (let j = bs.length; j < p.rollos.length; j++) { const b = await addLoteBulto({ lote_id: l.lote_id, codigo_bulto: `R-${String(j + 1).padStart(2, '0')}`, peso: p.rollos[j], unidad_medida: 'MTR', ubicacion_id: +l.ubicacion_id, estado: 'disponible', fecha_ingreso: r.fecha, created_by: user?.db_id || null }); if (!b?.id) throw new Error(`No se pudo agregar un rollo al lote ${l.numero_lote}.`) }
+      const rc = await recalcularLoteDesdeBultos(l.lote_id); unidades = rc.cantidad_unidades
+      await update('lotes', l.lote_id, { peso_por_unidad: unidades > 0 ? r4(p.cantidad / unidades) : null })
+    } else {
+      const x = await update('lotes', l.lote_id, { cantidad: p.cantidad }); if (!x) throw new Error(`No se pudo corregir el lote ${l.numero_lote}.`)
+    }
+    const unit = +l.costo_unitario || 0
+    if (l.kardex_id) {
+      const k = await update('kardex', l.kardex_id, { cantidad_entrada: p.cantidad, cantidad_unidades_entrada: unidades, valor_entrada: r2(p.cantidad * unit), saldo_cantidad: p.cantidad, saldo_valor: r2(p.cantidad * unit), saldo_unidades: unidades })
+      if (!k) throw new Error('El lote se corrigió pero no se pudo actualizar el Kardex (' + (ultimoErrorUpdate()?.mensaje || 'error') + '). Revisa Inventario → Kardex.')
+    }
+    const ln = await update('os_recepcion_lineas', l.id, { cantidad: p.cantidad, cantidad_unidades: unidades, rollos: p.rollos })
+    if (!ln) throw new Error('No se pudo actualizar la línea del ingreso: ' + (ultimoErrorUpdate()?.mensaje || 'error'))
+    notas.push(`${l.numero_lote}: ${r4(+l.cantidad)}→${p.cantidad} m`)
+  }
+  const hoyS = new Date().toISOString().slice(0, 10)
+  await update('os_recepciones', recepId, { observaciones: [r.observaciones, `[Edición ${hoyS}] ${notas.join('; ')}`].filter(Boolean).join('\n'), updated_at: new Date().toISOString() })
+  await sincronizarEstadoOS(d.os.id)
+  await recostearOS(d.os.id)
+  return true
+}
+
 /** Edita solo datos de la guía (no stock): fecha, punto de llegada, observaciones, N° de guía. Para cambiar lotes: anular y registrar de nuevo. */
+/** Vincula lotes de una guía con el diseño al que van. cambios = { lineaId: disenoId|null }. Requiere SQL 204. */
+export async function asignarDisenoEnvio(envioId, cambios) {
+  const { data: e } = await supabase.from('os_envios').select('*').eq('id', envioId).single()
+  if (!e) throw new Error('La guía ya no existe.')
+  const os = ((await query('ordenes_servicio', { id: e.os_id })) || [])[0]; _exigirEmpresa(os)
+  if (e.estado !== 'emitida') throw new Error('La guía está anulada.')
+  const d = await getOSDetalle(e.os_id)
+  const env = d.envios.find(x => x.id === envioId)
+  const hayIngreso = recepcionesVigentes(d).length > 0
+  for (const [lid, did] of Object.entries(cambios)) {
+    const ln = env.lineas.find(x => x.id === +lid); if (!ln) continue
+    if (did && !(d.lineas || []).some(x => +x.diseno_id === +did)) throw new Error('Ese diseño no está en la orden.')
+    if (hayIngreso && ln.diseno_id) throw new Error('Ya hay ingresos: no se puede cambiar un diseño ya asignado.')
+    const r = await update('os_envio_lineas', +lid, { diseno_id: did ? +did : null })
+    if (!r) throw new Error('No se pudo guardar (¿corriste el SQL 204?): ' + (ultimoErrorUpdate()?.mensaje || 'error desconocido'))
+  }
+  return true
+}
+
 export async function editarEnvio(envioId, cambios) {
   const { data: e } = await supabase.from('os_envios').select('*').eq('id', envioId).single()
   if (!e) throw new Error('La guía ya no existe.')

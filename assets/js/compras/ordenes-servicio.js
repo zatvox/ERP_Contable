@@ -270,29 +270,44 @@ window.osVer = async osId => {
   const idsLote = [...new Set(d.envios.flatMap(e => e.lineas.map(l => l.lote_id)))]
   const { data: lotesEnv } = idsLote.length ? await supabase.from('lotes').select('id, numero_lote').in('id', idsLote) : { data: [] }
   const nLote = id => (lotesEnv || []).find(x => x.id === id)?.numero_lote || `#${id}`
-  const lineasLotes = (ls, uid) => {
-    const fila = l => `<div style="white-space:nowrap;">Lote <strong>${esc(nLote(l.lote_id))}</strong> · ${formatQty(l.cantidad, 2)} m · ${l.cantidad_unidades || 0} rollo(s)</div>`
-    if (ls.length <= 3) return ls.map(fila).join('')
-    return ls.slice(0, 3).map(fila).join('') + `<div id="${uid}" style="display:none;">${ls.slice(3).map(fila).join('')}</div>` +
-      `<a href="#" style="font-size:.82rem;" onclick="event.preventDefault();var b=document.getElementById('${uid}');var o=b.style.display==='none';b.style.display=o?'':'none';this.textContent=o?'▴ Ocultar':'▾ Ver ${ls.length - 3} más';">▾ Ver ${ls.length - 3} más</a>`
+  const _lnk = (uid, n) => `<a href="#" style="font-size:.82rem;" onclick="event.preventDefault();var b=document.getElementById('${uid}');var o=b.style.display==='none';b.style.display=o?'':'none';this.textContent=o?'▴ Ocultar':'▾ Ver ${n}';">▾ Ver ${n}</a>`
+  const _dn = id => { const dd = _dis(id); return dd ? `<strong>${esc(dd.nombre || dd.codigo)}</strong> <small style="color:var(--text-secondary);">${esc(dd.codigo || '')}</small>` : '<strong style="color:var(--color-warning);">Sin diseño asignado</strong>' }
+  /** Líneas de una guía agrupadas por diseño: resumen en 1 renglón + lotes plegados. */
+  const lineasLotes = (e, uid) => {
+    const g = new Map(); for (const l of e.lineas) { const k = l.diseno_id || 0; (g.get(k) || g.set(k, []).get(k)).push(l) }
+    return [...g.entries()].map(([k, ls], i) => {
+      const m = ls.reduce((a, l) => a + (+l.cantidad || 0), 0), u = ls.reduce((a, l) => a + (+l.cantidad_unidades || 0), 0), id = `${uid}_${i}`
+      const filas = ls.map(l => `<div style="white-space:nowrap;padding-left:10px;font-size:.85rem;">Lote ${esc(nLote(l.lote_id))} · ${formatQty(l.cantidad, 2)} m · ${l.cantidad_unidades || 0} rollo(s)</div>`).join('')
+      const asignar = !k && e.estado === 'emitida' && !anulada ? ` <a href="#" style="font-size:.82rem;" onclick="event.preventDefault();window.osAsignarDisenoGuia(${e.id},${o.id})">🎨 Asignar diseño</a>` : ''
+      return `<div style="margin-bottom:6px;">${_dn(k)} · ${ls.length} lote(s) · <strong>${formatQty(m, 2)} m</strong> · ${u} rollo(s)${asignar}<br>${ls.length > 1 || true ? _lnk(id, ls.length + ' lote(s)') : ''}<div id="${id}" style="display:none;">${filas}</div></div>`
+    }).join('')
   }
   const envHtml = d.envios.map(e => {
     const tot = e.lineas.reduce((s, l) => s + (+l.cantidad || 0), 0)
     return _tr(`${_td(`<strong>${esc(e.numero_guia)}</strong><br><small>${fechaDMY(e.fecha, '-')} · ${esc(L.motivoTxt(e.motivo))}</small>`)}
-      ${_td(lineasLotes(e.lineas, 'envl' + e.id))}
+      ${_td(lineasLotes(e, 'envl' + e.id))}
       ${_td(`<strong>${formatQty(tot, 2)} m</strong><br><small>${e.lineas.reduce((a, l) => a + (+l.cantidad_unidades || 0), 0)} rollo(s) · ${e.lineas.length} lote(s)</small>`, true)}${_td(e.estado === 'emitida' ? '<span class="badge badge-success">Vigente</span>' : `<span class="badge badge-danger" title="${esc(e.motivo_anulacion || '')}">Anulada</span>`)}
-      ${_td(e.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarEnvio(${e.id},${o.id})` }, { label: 'Anular guía', icono: '🚫', peligro: true, onclick: `window.osAnularEnvio(${e.id},${o.id})` }]) : '')}`, e.estado === 'anulada')
+      ${_td(e.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarEnvio(${e.id},${o.id})` }, { label: 'Asignar diseño a los lotes', icono: '🎨', onclick: `window.osAsignarDisenoGuia(${e.id},${o.id})` }, { label: 'Anular guía', icono: '🚫', peligro: true, onclick: `window.osAnularEnvio(${e.id},${o.id})` }]) : '')}`, e.estado === 'anulada')
   }).join('') || _vacio(5, 'Aún no se envió tela al taller')
   const facsVig = d.compras.filter(x => x.os_id === o.id && L.facturaVigente(x))
-  const recHtml = d.recepciones.map(rc => rc.lineas.map((l, i) => {
-    const c = d.compras.find(x => x.id === l.compra_id)
-    const sel = rc.estado === 'emitida' && !anulada
-      ? `<select onchange="window.osAsignarFactura(${l.id},this.value,${o.id})" style="max-width:190px;"><option value="">— sin factura —</option>${facsVig.map(x => `<option value="${x.id}" ${x.id === l.compra_id ? 'selected' : ''}>${esc(x.referencia || x.numero || '#' + x.id)}</option>`).join('')}</select>` : esc(c?.referencia || c?.numero || '—')
-    return _tr(`${_td(i === 0 ? `<strong>${esc(rc.numero_guia || '(sin guía)')}</strong><br><small>${fechaDMY(rc.fecha, '-')}</small>` : '')}
-      ${_td(esc(_dis(l.diseno_id)?.codigo || '—'))}${_td(esc(l.numero_lote))}${_td(`${formatQty(l.cantidad, 2)} m<br><small>${l.cantidad_unidades || 0} rollo(s)</small>`, true)}
-      ${_td(sel)}${_td(`${cost4(l.costo_tela_unit)} + ${cost4(l.costo_servicio_unit)}<br><strong>${cost4(l.costo_unitario)}</strong> <span class="badge ${l.costo_estado === 'definitivo' ? 'badge-success' : 'badge-warning'}">${l.costo_estado}</span>`, true)}
-      ${_td(i === 0 ? (rc.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarRecepcion(${rc.id},${o.id})` }, { label: 'Anular ingreso', icono: '🚫', peligro: true, onclick: `window.osAnularRecepcion(${rc.id},${o.id})` }]) : (rc.estado === 'anulada' ? '<span class="badge badge-danger">Anulado</span>' : '')) : '')}`, rc.estado === 'anulada')
-  }).join('')).join('') || _vacio(7, 'Aún no se recibió tela estampada')
+  const recHtml = d.recepciones.map(rc => {
+    const g = new Map(); for (const l of rc.lineas) { const k = l.diseno_id || 0; (g.get(k) || g.set(k, []).get(k)).push(l) }
+    return [...g.entries()].map(([k, ls], i) => {
+      const m = ls.reduce((a, l) => a + (+l.cantidad || 0), 0), u = ls.reduce((a, l) => a + (+l.cantidad_unidades || 0), 0), id = `recl_${rc.id}_${i}`
+      const cs = ls.map(l => +l.costo_unitario || 0), cMin = Math.min(...cs), cMax = Math.max(...cs), prov = ls.some(l => l.costo_estado !== 'definitivo')
+      const facIds = [...new Set(ls.map(l => l.compra_id || 0))], unica = facIds.length === 1 ? facIds[0] : -1
+      const sel = rc.estado === 'emitida' && !anulada
+        ? `<select onchange="window.osAsignarFacturaGrupo('${ls.map(l => l.id).join(',')}',this.value,${o.id})" style="max-width:180px;"><option value="">— sin factura —</option>${unica === -1 ? '<option value="" selected>(varias)</option>' : ''}${facsVig.map(x => `<option value="${x.id}" ${x.id === unica ? 'selected' : ''}>${esc(x.referencia || x.numero || '#' + x.id)}</option>`).join('')}</select>`
+        : esc(facIds.map(id => { const c = d.compras.find(x => x.id === id); return c?.referencia || c?.numero || '—' }).join(', '))
+      const lotes = ls.map(l => `<div style="white-space:nowrap;padding-left:10px;font-size:.85rem;">Lote ${esc(l.numero_lote)} · ${formatQty(l.cantidad, 2)} m · ${l.cantidad_unidades || 0} rollo(s)</div>`).join('')
+      const costo = cMin === cMax ? `${cost4(ls[0].costo_tela_unit)} + ${cost4(ls[0].costo_servicio_unit)}<br><strong>${cost4(cMin)}</strong>` : `<strong>${cost4(cMin)} – ${cost4(cMax)}</strong>`
+      return _tr(`${_td(i === 0 ? `<strong>${esc(rc.numero_guia || '(sin guía)')}</strong><br><small>${fechaDMY(rc.fecha, '-')}</small>` : '')}
+        ${_td(`${_dn(k)}<br><small>${ls.length} lote(s)</small> ${_lnk(id, 'lotes')}<div id="${id}" style="display:none;">${lotes}</div>`)}
+        ${_td(`<strong>${formatQty(m, 2)} m</strong><br><small>${u} rollo(s)</small>`, true)}
+        ${_td(sel)}${_td(`${costo} <span class="badge ${prov ? 'badge-warning' : 'badge-success'}">${prov ? 'provisional' : 'definitivo'}</span>`, true)}
+        ${_td(i === 0 ? (rc.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarRecepcion(${rc.id},${o.id})` }, { label: 'Anular ingreso', icono: '🚫', peligro: true, onclick: `window.osAnularRecepcion(${rc.id},${o.id})` }]) : (rc.estado === 'anulada' ? '<span class="badge badge-danger">Anulado</span>' : '')) : '')}`, rc.estado === 'anulada')
+    }).join('')
+  }).join('') || _vacio(6, 'Aún no se recibió tela estampada')
   const factHtml = d.compras.filter(c => c.os_id === o.id).map(c => _tr(`${_td(`<strong>${esc(c.referencia || c.numero)}</strong><br><small>${fechaDMY(c.fecha_emision, '-')}</small>`)}
     ${_td(`${c.currency || 'PEN'} ${money(c.subtotal)} <small>(sin IGV)</small>`, true)}${_td(+c.cantidad > 1 ? formatQty(c.cantidad, 2) + ' m' : '—', true)}${_td(c.detraccion_aplica ? `Detr. ${money(c.detraccion_monto)}` : '—')}
     ${_td(anulada ? '' : menuAccionesFila([{ label: 'Desvincular', icono: '🔓', peligro: true, onclick: `window.osDesvincular(${o.id},${c.id})` }]))}`, !L.facturaVigente(c))).join('') || _vacio(5, 'Sin facturas de servicio vinculadas')
@@ -314,7 +329,7 @@ window.osVer = async osId => {
       (!anulada && !cerrada ? '<button type="button" class="btn btn-secondary btn-small" style="margin-top:8px;" onclick="window.osNuevoEnvio(' + o.id + ')">＋ Registrar guía de traslado</button>' : ''))}
     ${_sec('② Facturas del taller (servicio de estampado)', _tbl([{ t: 'Factura' }, { t: 'Importe', r: true }, { t: 'Metros fact.', r: true }, { t: 'Detracción' }, { t: 'Acciones', w: '80px' }], factHtml) +
       (!anulada ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-small" onclick="window.osVincular(' + o.id + ')">🔗 Vincular factura existente</button><button type="button" class="btn btn-secondary btn-small" onclick="window.osNuevaFactura(' + o.id + ')">＋ Registrar factura de servicio</button></div>' : ''))}
-    ${_sec('③ Ingreso de tela estampada (un lote por diseño)', _tbl([{ t: 'Guía taller' }, { t: 'Diseño' }, { t: 'Lote' }, { t: 'Metros', r: true }, { t: 'Factura' }, { t: 'Costo/m (tela + servicio)', r: true }, { t: 'Acciones', w: '80px' }], recHtml) +
+    ${_sec('③ Ingreso de tela estampada (un lote por diseño)', _tbl([{ t: 'Guía taller' }, { t: 'Diseño' }, { t: 'Metros', r: true }, { t: 'Factura' }, { t: 'Costo/m (tela + servicio)', r: true }, { t: 'Acciones', w: '80px' }], recHtml) +
       (!anulada && !cerrada && d.envios.some(e => e.estado === 'emitida') ? '<button type="button" class="btn btn-secondary btn-small" style="margin-top:8px;" onclick="window.osNuevaRecepcion(' + o.id + ')">＋ Registrar ingreso</button>' : ''))}`, 1120, pie)
   m.querySelector('#osdFin').onclick = () => _cerrar('os-detalle')
   m.querySelector('#osdEditar') && (m.querySelector('#osdEditar').onclick = () => { _cerrar('os-detalle'); window.osEditar(osId) })
@@ -330,6 +345,12 @@ window.osCerrar = async id => {
   if (await _hacer(() => L.cerrarOS(id), 'Orden cerrada')) _refrescar(id)
 }
 window.osReabrir = async id => { if (confirm('¿Reabrir la orden? Volverá a repartirse el costo con los metros enviados.') && await _hacer(() => L.reabrirOS(id), 'Orden reabierta')) _refrescar(id) }
+window.osAsignarFacturaGrupo = async (ids, compraId, osId) => {
+  let adv = null
+  for (const id of String(ids).split(',').map(Number)) { const r = await _hacer(() => L.asignarFacturaLinea(id, compraId || null)); if (r === false) break; if (r?.advertencia) adv = r.advertencia }
+  showToast('Factura asignada, costo recalculado', 'success'); if (adv) showToast(adv, 'warning', 6000)
+  _refrescar(osId)
+}
 window.osAsignarFactura = async (lineaId, compraId, osId) => {
   const r = await _hacer(() => L.asignarFacturaLinea(lineaId, compraId || null), 'Factura asignada, costo recalculado')
   if (r?.advertencia) showToast(r.advertencia, 'warning', 6000)
@@ -356,22 +377,40 @@ async function _direccionesEmpresa(empresaId) {
   const { data } = await supabase.from('empresa_config').select('razon_social, direccion, direccion_2').eq('id', empresaId).single()
   return { principal: (data?.direccion || '').trim(), segunda: (data?.direccion_2 || '').trim() }
 }
-window.osNuevoEnvio = async osId => {
+window.osNuevoEnvio = async (osId, editId = null) => {
+  try { await _cargarCatalogos() } catch { /* usa caché */ }
   const d = await L.getOSDetalle(osId), o = d.os
   const [stock, zonas, dirs] = await Promise.all([L.lotesConStockItem(o.item_origen_id, o.empresa_id), L.zonasReales(o.empresa_id), _direccionesEmpresa(o.empresa_id)])
+  const envEd = editId ? d.envios.find(e => e.id === editId) : null
+  if (editId && !envEd) { showToast('La guía ya no existe', 'warning'); return }
+  const pre = new Map()   // «lote|zona» → línea actual de la guía (modo edición)
+  if (envEd) {
+    for (const l of envEd.lineas) {
+      pre.set(`${l.lote_id}|${l.ubicacion_id}`, l)
+      let sx = stock.find(x => x.lote.id === l.lote_id)
+      if (!sx) { const { data: lo } = await supabase.from('lotes').select('*').eq('id', l.lote_id).single(); if (!lo) continue; sx = { lote: lo, zonas: [] }; stock.push(sx) }
+      const zx = sx.zonas.find(z => z.ubicacion_id === l.ubicacion_id)
+      if (zx) { zx.cantidad += +l.cantidad || 0; zx.unidades += +l.cantidad_unidades || 0 } else sx.zonas.push({ ubicacion_id: l.ubicacion_id, cantidad: +l.cantidad || 0, unidades: +l.cantidad_unidades || 0 })
+    }
+    stock.sort((a, b) => String(a.lote.numero_lote).localeCompare(String(b.lote.numero_lote), 'es', { numeric: true }))
+  }
   const prov = _prov(o.proveedor_id)
   const dirProv = [prov?.direccion, prov?.distrito, prov?.provincia].filter(Boolean).join(' - ')
   const zlabel = id => zonas.find(z => z.id === id)?.label || `Zona ${id}`
   const opsLote = stock.flatMap(s => s.zonas.map(z => ({ v: `${s.lote.id}|${z.ubicacion_id}`, l: `Lote ${s.lote.numero_lote} · ${zlabel(z.ubicacion_id)}`, sub: `${formatQty(z.cantidad, 2)} m${s.lote.es_peso_variable ? ' · rollos' : ''}` })))
   const opsPartida = [{ v: 'p', l: 'Domicilio fiscal (principal)', sub: dirs.principal.slice(0, 60) }, ...(dirs.segunda ? [{ v: 's', l: '2.º domicilio fiscal', sub: dirs.segunda.slice(0, 60) }] : [])]
-  const m = _modal('os-envio', `Guía de traslado al taller · ${esc(o.numero)}`, `
+  const m = _modal('os-envio', envEd ? `Editar guía ${esc(envEd.numero_guia)} · lotes y rollos` : `Guía de traslado al taller · ${esc(o.numero)}`, `
     ${_ctx('Salida hacia Partners/Estampado', esc(nomI(_item(o.item_origen_id))), `Taller: <strong>${esc(nomC(prov))}</strong> · la guía se emite en Odoo; aquí solo se registra. Los rollos quedan «en servicio».`)}
     ${_sec('Datos de la guía', _grid('1.2fr 0.8fr 2fr', _lbl('N° guía (serie-número) *', '<input type="text" id="oseNum" placeholder="T001-00001234" style="text-transform:uppercase;">') + _lbl('Fecha *', `<input type="date" id="oseFecha" value="${hoy()}">`) + _lbl('Motivo de traslado (SUNAT) *', '<div id="oseMot"></div>')) +
       _grid(dirs.segunda ? '1fr 1.6fr 1.6fr' : '1fr 1fr', (dirs.segunda ? _lbl('Establecimiento de partida', '<div id="osePartSel"></div>') : '') + _lbl('Punto de partida', `<input type="text" id="osePar" value="${esc(dirs.principal)}" placeholder="Dirección del almacén">`) + _lbl('Punto de llegada (taller) *', `<input type="text" id="oseLle" value="${esc(dirProv)}" placeholder="Dirección fiscal del taller según la guía">`)))}
     ${_sec('Tela que sale — marca los lotes que viajan', `<div id="oseLineasHost"></div>`)}
     ${_sec('Adicionales', _lbl('Observaciones', '<textarea id="oseObs" rows="2" style="width:100%;"></textarea>') + '<div style="height:10px;"></div>' + _lbl('📎 Adjuntar guía (PDF/foto)', '<input type="file" id="oseFile" accept="image/*,.pdf">'))}`,
-    1020, _btn('oseNo', 'Cancelar') + _btn('oseOk', '💾 Registrar guía', 'btn-primary'))
-  const bMot = crearBuscador(m.querySelector('#oseMot'), { opciones: L.MOTIVOS_GRE.map(x => ({ v: x.c, l: `${x.c} - ${x.t}` })), valor: L.MOTIVO_GUIA_TRANSFORMACION, placeholder: 'Motivo…', flotante: true })
+    1020, _btn('oseNo', 'Cancelar') + _btn('oseOk', envEd ? '💾 Guardar cambios' : '💾 Registrar guía', 'btn-primary'))
+  if (envEd) {
+    m.querySelector('#oseNum').value = envEd.numero_guia; m.querySelector('#oseFecha').value = envEd.fecha; m.querySelector('#osePar').value = envEd.punto_partida || ''; m.querySelector('#oseLle').value = envEd.punto_llegada || ''; m.querySelector('#oseObs').value = envEd.observaciones || ''
+    m.querySelector('#oseFile').closest('.form-group').style.display = 'none'
+  }
+  const bMot = crearBuscador(m.querySelector('#oseMot'), { opciones: L.MOTIVOS_GRE.map(x => ({ v: x.c, l: `${x.c} - ${x.t}` })), valor: envEd?.motivo || L.MOTIVO_GUIA_TRANSFORMACION, placeholder: 'Motivo…', flotante: true })
   if (dirs.segunda) crearBuscador(m.querySelector('#osePartSel'), { opciones: opsPartida, valor: 'p', placeholder: 'Domicilio…', flotante: true, onChange: v => { m.querySelector('#osePar').value = v === 's' ? dirs.segunda : dirs.principal } })
   // ── Lista de stock con casillas: marcas varios lotes a la vez; subtotales al pie ──
   const host = m.querySelector('#oseLineasHost')
@@ -382,17 +421,25 @@ window.osNuevoEnvio = async osId => {
     host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
         <input type="text" id="oseBus" placeholder="🔎 Filtrar lote o zona…" style="flex:1;min-width:200px;">
         <button type="button" class="btn btn-secondary btn-small" id="oseTodos">☑ Marcar visibles</button><button type="button" class="btn btn-secondary btn-small" id="oseNinguno">☐ Quitar todos</button></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;background:var(--bg-secondary);border-radius:var(--radius-md);"><span style="font-size:.85rem;">🎨 Diseño al que van los lotes marcados:</span><div id="oseDisSel" style="min-width:240px;"></div><button type="button" class="btn btn-secondary btn-small" id="oseDisAplicar">Asignar a marcados</button></div>
       <div style="border:1px solid var(--border-color);border-radius:var(--radius-md);max-height:340px;overflow:auto;">
       <table style="width:100%;border-collapse:collapse;margin:0;"><thead><tr style="background:var(--bg-secondary);position:sticky;top:0;z-index:1;">
-        <th style="width:36px;padding:8px 10px;"></th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Lote</th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Zona</th>
+        <th style="width:36px;padding:8px 10px;"></th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Lote</th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Zona</th><th style="text-align:left;padding:8px 10px;font-size:.78rem;width:150px;">Diseño</th>
         <th style="text-align:right;padding:8px 10px;font-size:.78rem;width:110px;">Disp. (m)</th><th style="text-align:right;padding:8px 10px;font-size:.78rem;width:80px;">Disp. rollos</th>
         <th style="text-align:right;padding:8px 10px;font-size:.78rem;width:120px;">Enviar (m)</th><th style="text-align:right;padding:8px 10px;font-size:.78rem;width:90px;">Enviar rollos</th></tr></thead>
         <tbody id="oseBody"></tbody>
-        <tfoot><tr style="background:var(--bg-secondary);font-weight:600;border-top:2px solid var(--border-color);"><td colspan="3" style="padding:8px 10px;" id="oseSubLotes"></td>
+        <tfoot><tr style="background:var(--bg-secondary);font-weight:600;border-top:2px solid var(--border-color);"><td colspan="3" style="padding:8px 10px;" id="oseSubLotes"></td><td></td>
           <td style="padding:8px 10px;text-align:right;" id="oseSubDisp"></td><td style="padding:8px 10px;text-align:right;" id="oseSubDispU"></td>
-          <td style="padding:8px 10px;text-align:right;" id="oseSubM">0.00</td><td style="padding:8px 10px;text-align:right;" id="oseSubU">0</td></tr></tfoot></table></div>`
+          <td style="padding:8px 10px;text-align:right;" id="oseSubM">0.00</td><td style="padding:8px 10px;text-align:right;" id="oseSubU">0</td></tr></tfoot></table></div>
+      <div id="oseSubDis" style="margin-top:8px;font-size:.85rem;color:var(--text-secondary);line-height:1.6;"></div>`
     const tbody = host.querySelector('#oseBody')
+    const opsDisOS = [...new Set((d.lineas || []).map(l => +l.diseno_id))].map(id => _dis(id)).filter(Boolean).map(x => ({ v: x.id, l: x.nombre ? `${x.codigo} · ${x.nombre}` : x.codigo }))
+    const bDis = crearBuscador(host.querySelector('#oseDisSel'), { opciones: opsDisOS, valor: opsDisOS.length === 1 ? opsDisOS[0].v : '', placeholder: 'Elige el diseño…', flotante: true })
+    const asignar = (f, id) => { f.diseno = id ? +id : null; const dd = _dis(id); f.tdDis.innerHTML = dd ? `<span class="badge badge-info">${esc(dd.codigo)}</span>` : '<span style="color:var(--text-secondary);">—</span>' }
     const resumen = () => {
+      const g = new Map(); filas.filter(f => f.chk.checked).forEach(f => { const x = g.get(f.diseno || 0) || { n: 0, m: 0, u: 0 }; x.n++; x.m += +f.q.value || 0; x.u += +f.u.value || 0; g.set(f.diseno || 0, x) })
+      const pedido = id => (d.lineas || []).filter(l => +l.diseno_id === id).reduce((a, l) => a + (+l.cantidad_pedida || 0), 0)
+      host.querySelector('#oseSubDis').innerHTML = [...g.entries()].map(([id, x]) => id ? `<div><strong>${esc(_dis(id)?.codigo || id)}</strong>: ${x.n} lote(s) · ${formatQty(x.m, 2)} m · ${x.u} rollo(s)${pedido(id) ? ` <span>(pedido ${formatQty(pedido(id), 2)} m)</span>` : ''}</div>` : `<div style="color:var(--color-warning);">⚠ ${x.n} lote(s) marcados sin diseño asignado</div>`).join('')
       const sel = filas.filter(f => f.chk.checked)
       const tm = sel.reduce((a, f) => a + (+f.q.value || 0), 0), tu = sel.reduce((a, f) => a + (+f.u.value || 0), 0)
       host.querySelector('#oseSubLotes').textContent = `Seleccionado: ${sel.length} de ${filas.length} lote(s)`
@@ -401,14 +448,19 @@ window.osNuevoEnvio = async osId => {
     }
     const aplicar = async (f, on) => {
       f.chk.checked = on; f.tr.style.background = on ? 'var(--bg-secondary)' : ''
+      if (on && !f.diseno && bDis.get()) asignar(f, bDis.get())
       if (f.s.lote.es_peso_variable) {
-        if (on && !f.bultos) f.bultos = await L.bultosDisponiblesZona(f.lid, f.uid)
+        if (on && !f.bultos) {
+          f.bultos = await L.bultosDisponiblesZona(f.lid, f.uid)
+          if (f.propios?.length) { const { data: ow } = await supabase.from('lote_bultos').select('*').in('id', f.propios); f.bultos = [...(ow || []), ...f.bultos] }   // rollos de esta misma guía (en servicio)
+        }
         f.tr2.style.display = on ? '' : 'none'
         if (on && !f.tr2.dataset.ok) {
           f.tr2.dataset.ok = 1
           f.tr2.firstChild.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:4px;">${f.bultos.map(b => `<label style="border:1px solid var(--border-color);border-radius:6px;padding:2px 7px;cursor:pointer;font-size:.8rem;text-transform:none;letter-spacing:0;font-weight:400;margin:0;"><input type="checkbox" class="oseB" value="${b.id}" data-m="${b.peso}" checked> ${esc(b.codigo_bulto || '#' + b.id)} · ${formatQty(b.peso, 2)} m</label>`).join('')}</div>`
           f.tr2.querySelectorAll('.oseB').forEach(c => c.onchange = () => { sumarRollos(f); resumen() })
         }
+        if (on && f.propios?.length) f.tr2.querySelectorAll('.oseB').forEach(c => { c.checked = f.propios.includes(+c.value) })
         if (on) sumarRollos(f); else { f.q.value = ''; f.u.value = '' }
       } else {
         f.q.disabled = f.u.disabled = !on
@@ -420,15 +472,17 @@ window.osNuevoEnvio = async osId => {
     for (const s of stock) for (const z of s.zonas) {
       const tr = document.createElement('tr'); tr.style.borderTop = '1px solid var(--border-color)'
       const pv = s.lote.es_peso_variable
-      tr.innerHTML = `<td style="padding:6px 10px;"><input type="checkbox" class="oseChk"></td><td style="padding:6px 10px;font-weight:600;">${esc(s.lote.numero_lote)}</td><td style="padding:6px 10px;">${esc(zlabel(z.ubicacion_id))}</td>
+      tr.innerHTML = `<td style="padding:6px 10px;"><input type="checkbox" class="oseChk"></td><td style="padding:6px 10px;font-weight:600;">${esc(s.lote.numero_lote)}</td><td style="padding:6px 10px;">${esc(zlabel(z.ubicacion_id))}</td><td class="oseDis" style="padding:6px 10px;font-size:.82rem;"></td>
         <td style="padding:6px 10px;text-align:right;">${formatQty(z.cantidad, 2)}</td><td style="padding:6px 10px;text-align:right;">${z.unidades}</td>
         <td style="padding:4px 10px;"><input type="number" class="oseQ" step="0.01" min="0" max="${z.cantidad}" disabled ${pv ? 'readonly' : ''} style="${num}"></td>
         <td style="padding:4px 10px;"><input type="number" class="oseU" step="1" min="0" max="${z.unidades}" disabled readonly style="${num}"></td>`
       const tr2 = document.createElement('tr'); tr2.style.display = 'none'; tr2.innerHTML = '<td></td><td colspan="6" style="padding:0 10px 8px;"></td>'
       tr2.firstChild.remove()   // deja colspan=6 desplazado: celda vacía a la izquierda no hace falta
-      tr2.firstChild.colSpan = 7
+      tr2.firstChild.colSpan = 8
       tbody.appendChild(tr); tbody.appendChild(tr2)
-      const f = { key: `${s.lote.id}|${z.ubicacion_id}`, lid: s.lote.id, uid: z.ubicacion_id, s, z, tr, tr2, chk: tr.querySelector('.oseChk'), q: tr.querySelector('.oseQ'), u: tr.querySelector('.oseU'), q0: z.cantidad }
+      const f = { key: `${s.lote.id}|${z.ubicacion_id}`, lid: s.lote.id, uid: z.ubicacion_id, s, z, tr, tr2, chk: tr.querySelector('.oseChk'), q: tr.querySelector('.oseQ'), u: tr.querySelector('.oseU'), q0: z.cantidad, tdDis: tr.querySelector('.oseDis'), diseno: null }
+      asignar(f, null)
+      f.pre = pre.get(f.key); f.propios = (f.pre?.bulto_ids || []).map(Number)
       f.q.disabled = true; f.u.disabled = true
       if (!pv) { f.u.readOnly = false
         f.q.addEventListener('input', () => { f.u.value = z.cantidad > 0 ? Math.min(z.unidades, Math.round((+f.q.value || 0) / z.cantidad * z.unidades)) : 0; resumen() })   // rollos en proporción (editable)
@@ -440,31 +494,44 @@ window.osNuevoEnvio = async osId => {
       const q = e.target.value.trim().toLowerCase()
       filas.forEach(f => { const ok = !q || `${f.s.lote.numero_lote} ${zlabel(f.uid)}`.toLowerCase().includes(q); f.tr.style.display = ok ? '' : 'none'; f.vis = ok; if (!ok) f.tr2.style.display = 'none'; else if (f.chk.checked && f.s.lote.es_peso_variable) f.tr2.style.display = '' })
     })
+    host.querySelector('#oseDisAplicar').onclick = () => { if (!bDis.get()) { showToast('Elige primero el diseño', 'warning'); return } filas.filter(f => f.chk.checked).forEach(f => asignar(f, bDis.get())); resumen() }
     host.querySelector('#oseTodos').onclick = async () => { for (const f of filas) if (f.tr.style.display !== 'none' && !f.chk.checked) await aplicar(f, true) }
     host.querySelector('#oseNinguno').onclick = async () => { for (const f of filas) if (f.chk.checked) await aplicar(f, false) }
+    for (const f of filas) if (f.pre) {   // modo edición: precarga lo que ya viajaba
+      await aplicar(f, true); asignar(f, f.pre.diseno_id)
+      if (!f.s.lote.es_peso_variable) { f.q.value = +f.pre.cantidad; f.u.value = +f.pre.cantidad_unidades || 0 }
+    }
     resumen()
   }
   m.querySelector('#oseNo').onclick = () => _cerrar('os-envio')
   m.querySelector('#oseOk').onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true
-    const lineas = filas.filter(f => f.chk.checked).map(f => ({ lote_id: f.lid, ubicacion_id: f.uid, cantidad: +f.q.value || 0, cantidad_unidades: +f.u.value || 0, bulto_ids: [...f.tr2.querySelectorAll('.oseB:checked')].map(c => +c.value) }))
+    const marc = filas.filter(f => f.chk.checked)
+    if (marc.some(f => !f.diseno)) { showToast('Asigna un diseño a todos los lotes marcados (barra «Diseño al que van…»)', 'warning', 6000); btn.disabled = false; return }
+    const lineas = marc.map(f => ({ diseno_id: f.diseno, lote_id: f.lid, ubicacion_id: f.uid, cantidad: +f.q.value || 0, cantidad_unidades: +f.u.value || 0, bulto_ids: [...f.tr2.querySelectorAll('.oseB:checked')].map(c => +c.value) }))
     const r = await _hacer(async () => {
+      if (envEd) {
+        await L.editarEnvioDetalle(envEd.id, lineas)
+        await L.editarEnvio(envEd.id, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || envEd.motivo, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null })
+        return true
+      }
       const e = await L.registrarEnvio(osId, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || L.MOTIVO_GUIA_TRANSFORMACION, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null, lineas })
       const f = m.querySelector('#oseFile').files[0]
       if (f) { const u = await getCurrentUser(); await subirAdjuntos('os_envio', e.id, [{ file: f, concepto: 'guia' }], u?.db_id || null) }
       return e
-    }, 'Guía de traslado registrada')
+    }, envEd ? 'Guía actualizada: lotes y rollos' : 'Guía de traslado registrada')
     btn.disabled = false
     if (r) { _cerrar('os-envio'); _refrescar(osId) }
   }
 }
 window.osEditarEnvio = async (envioId, osId) => {
   const { data: e } = await supabase.from('os_envios').select('*').eq('id', envioId).single(); if (!e) return
-  const m = _modal('os-envio-ed', 'Editar datos de la guía', `${_ctx('Guía de traslado', esc(e.numero_guia), 'Solo datos del documento. Para cambiar lotes o metros: anula la guía y regístrala de nuevo.')}
+  const m = _modal('os-envio-ed', 'Editar datos de la guía', `${_ctx('Guía de traslado', esc(e.numero_guia), 'Datos del documento. Para cambiar qué lotes o rollos viajaron usa «Editar lotes y rollos» (solo si aún no hay ingresos).')}
     ${_grid('1fr 1fr 2fr', _lbl('N° guía', `<input type="text" id="oeNum" value="${esc(e.numero_guia)}">`) + _lbl('Fecha', `<input type="date" id="oeFec" value="${e.fecha}">`) + _lbl('Motivo (SUNAT)', '<div id="oeMot"></div>'))}
     ${_grid('1fr 1fr', _lbl('Punto de partida', `<input type="text" id="oePar" value="${esc(e.punto_partida || '')}">`) + _lbl('Punto de llegada', `<input type="text" id="oeLle" value="${esc(e.punto_llegada || '')}">`))}
     ${_lbl('Observaciones', `<textarea id="oeObs" rows="2" style="width:100%;">${esc(e.observaciones || '')}</textarea>`)}<div style="height:12px;"></div>`, 760,
-    _btn('oeNo', 'Cancelar') + _btn('oeOk', '💾 Guardar', 'btn-primary'))
+    _btn('oeNo', 'Cancelar') + _btn('oeDet', '✏️ Editar lotes y rollos') + _btn('oeOk', '💾 Guardar', 'btn-primary'))
+  m.querySelector('#oeDet').onclick = () => { _cerrar('os-envio-ed'); window.osNuevoEnvio(osId, envioId) }
   const bm = crearBuscador(m.querySelector('#oeMot'), { opciones: L.MOTIVOS_GRE.map(x => ({ v: x.c, l: `${x.c} - ${x.t}` })), valor: e.motivo || L.MOTIVO_GUIA_TRANSFORMACION, placeholder: 'Motivo…', flotante: true })
   m.querySelector('#oeNo').onclick = () => _cerrar('os-envio-ed')
   m.querySelector('#oeOk').onclick = async () => { if (await _hacer(() => L.editarEnvio(envioId, { numeroGuia: m.querySelector('#oeNum').value, fecha: m.querySelector('#oeFec').value, motivo: bm.get(), puntoPartida: m.querySelector('#oePar').value, puntoLlegada: m.querySelector('#oeLle').value, observaciones: m.querySelector('#oeObs').value }), 'Guía actualizada')) { _cerrar('os-envio-ed'); _refrescar(osId) } }
@@ -475,74 +542,205 @@ window.osAnularEnvio = async (envioId, osId) => {
 }
 
 // ─── INGRESO (recepción) ─────────────────────────────────────────────────────
+// Asigna diseño a las líneas de una guía de traslado (guías anteriores a la vinculación, o corregir).
+window.osAsignarDisenoGuia = async (envioId, osId) => {
+  try { await _cargarCatalogos() } catch { /* caché */ }
+  const d = await L.getOSDetalle(osId), e = d.envios.find(x => x.id === envioId); if (!e) return
+  const ids = e.lineas.map(l => l.lote_id)
+  const { data: lotes } = await supabase.from('lotes').select('id, numero_lote').in('id', ids)
+  const nLote = id => (lotes || []).find(x => x.id === id)?.numero_lote || `#${id}`
+  const opsDis = [...new Set((d.lineas || []).map(l => +l.diseno_id))].map(id => _dis(id)).filter(Boolean).map(x => ({ v: x.id, l: x.nombre ? `${x.codigo} · ${x.nombre}` : x.codigo }))
+  const conIngreso = d.recepciones.some(r => r.estado === 'emitida')
+  const m = _modal('os-asig-dis', `Asignar diseño · guía ${esc(e.numero_guia)}`, `${_ctx('Guía de traslado', esc(e.numero_guia), 'Dile al sistema qué diseño es cada lote que salió. Así, al recibir, eliges el diseño y se cargan solos sus rollos.')}
+    ${conIngreso ? _aviso('Ya hay ingresos registrados: solo se pueden asignar lotes que aún no tienen diseño.', 'warning') : ''}
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;"><div id="oadSel" style="min-width:260px;"></div><button type="button" class="btn btn-secondary btn-small" id="oadMarc">Asignar a marcados</button><button type="button" class="btn btn-secondary btn-small" id="oadTodos">☑ Marcar todos</button></div>
+    <div style="border:1px solid var(--border-color);border-radius:var(--radius-md);max-height:340px;overflow:auto;"><table style="width:100%;border-collapse:collapse;margin:0;"><thead><tr style="background:var(--bg-secondary);position:sticky;top:0;"><th style="width:36px;padding:8px 10px;"></th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Lote</th><th style="text-align:right;padding:8px 10px;font-size:.78rem;">Metros</th><th style="text-align:right;padding:8px 10px;font-size:.78rem;">Rollos</th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Diseño</th></tr></thead><tbody id="oadBody"></tbody></table></div>`, 760,
+    _btn('oadNo', 'Cancelar') + _btn('oadOk', '💾 Guardar asignación', 'btn-primary'))
+  const bd = crearBuscador(m.querySelector('#oadSel'), { opciones: opsDis, valor: opsDis.length === 1 ? opsDis[0].v : '', placeholder: 'Elige el diseño…', flotante: true })
+  const mapa = new Map(e.lineas.map(l => [l.id, l.diseno_id || null])), filas = []
+  const pintar = (f) => { const dd = _dis(mapa.get(f.l.id)); f.td.innerHTML = dd ? `<span class="badge badge-info">${esc(dd.codigo)}</span>` : '<span style="color:var(--color-warning);">sin diseño</span>' }
+  for (const l of e.lineas) {
+    const tr = document.createElement('tr'); tr.style.borderTop = '1px solid var(--border-color)'
+    const bloq = conIngreso && l.diseno_id
+    tr.innerHTML = `<td style="padding:6px 10px;"><input type="checkbox" ${bloq ? 'disabled' : ''}></td><td style="padding:6px 10px;font-weight:600;">${esc(nLote(l.lote_id))}</td><td style="padding:6px 10px;text-align:right;">${formatQty(l.cantidad, 2)}</td><td style="padding:6px 10px;text-align:right;">${l.cantidad_unidades || 0}</td><td class="td" style="padding:6px 10px;"></td>`
+    m.querySelector('#oadBody').appendChild(tr)
+    const f = { l, tr, chk: tr.querySelector('input'), td: tr.querySelector('.td') }; pintar(f); filas.push(f)
+  }
+  m.querySelector('#oadMarc').onclick = () => { if (!bd.get()) { showToast('Elige el diseño', 'warning'); return } filas.filter(f => f.chk.checked).forEach(f => { mapa.set(f.l.id, +bd.get()); pintar(f) }) }
+  m.querySelector('#oadTodos').onclick = () => filas.forEach(f => { if (!f.chk.disabled) f.chk.checked = true })
+  m.querySelector('#oadNo').onclick = () => _cerrar('os-asig-dis')
+  m.querySelector('#oadOk').onclick = async () => {
+    const cambios = Object.fromEntries(e.lineas.filter(l => (mapa.get(l.id) || null) !== (l.diseno_id || null)).map(l => [l.id, mapa.get(l.id)]))
+    if (!Object.keys(cambios).length) { _cerrar('os-asig-dis'); return }
+    if (await _hacer(() => L.asignarDisenoEnvio(envioId, cambios), 'Diseños asignados a la guía')) { _cerrar('os-asig-dis'); _refrescar(osId) }
+  }
+}
+
+// ─── INGRESO (recepción): eliges el diseño que llega y se cargan los rollos que salieron ─────────────
 window.osNuevaRecepcion = async osId => {
+  try { await _cargarCatalogos() } catch { /* caché */ }
   const d = await L.getOSDetalle(osId), o = d.os
   const zonas = await L.zonasReales(o.empresa_id)
   const facts = d.compras.filter(c => c.os_id === osId && L.facturaVigente(c))
-  const item = _item(o.item_destino_id)
-  const res = L.resumenOS(d)
-  const opsZona = zonas.map(z => ({ v: z.id, l: z.label }))
-  const opsFact = facts.map(c => ({ v: c.id, l: c.referencia || c.numero || '#' + c.id, sub: `${c.currency || 'PEN'} ${money(c.subtotal)}` }))
+  const item = _item(o.item_destino_id), res = L.resumenOS(d)
+  const envLin = L.lineasEnvioVig(d), sinDis = envLin.filter(l => !l.diseno_id)
+  const recPorDis = new Map(L.resumenPorDiseno(d).map(x => [x.diseno_id, x.recibido]))
+  const env = new Map()   // diseño → { lineas, m, u }
+  for (const l of envLin.filter(l => l.diseno_id)) { const x = env.get(+l.diseno_id) || { lineas: [], m: 0, u: 0 }; x.lineas.push(l); x.m += +l.cantidad || 0; x.u += +l.cantidad_unidades || 0; env.set(+l.diseno_id, x) }
+  const idsOS = [...new Set([...env.keys(), ...(d.lineas || []).map(l => +l.diseno_id)])]
+  const opsDis = idsOS.map(id => _dis(id)).filter(Boolean).map(x => { const e = env.get(x.id); return { v: x.id, l: x.nombre ? `${x.codigo} · ${x.nombre}` : x.codigo, sub: e ? `enviado ${formatQty(e.m, 2)} m · recibido ${formatQty(recPorDis.get(x.id) || 0, 2)} m` : 'sin guía vinculada' } })
+  const opsZona = zonas.map(z => ({ v: z.id, l: z.label })), opsFact = facts.map(c => ({ v: c.id, l: c.referencia || c.numero || '#' + c.id, sub: `${c.currency || 'PEN'} ${money(c.subtotal)}` }))
+  const envSinDis = d.envios.find(e => e.estado === 'emitida' && e.lineas.some(l => !l.diseno_id))
   const m = _modal('os-recep', `Ingreso de tela estampada · ${esc(o.numero)}`, `
-    ${_ctx('Ingreso desde el taller', esc(nomI(item)), `Taller: <strong>${esc(nomC(_prov(o.proveedor_id)))}</strong> · enviado ${formatQty(res.enviado, 2)} m · ya recibido ${formatQty(res.recibido, 2)} m. Una línea por <strong>diseño</strong> (= un lote).`)}
-    ${_sec('Datos de la guía del taller', _grid('1.2fr 0.8fr 2fr', _lbl('N° guía del taller', '<input type="text" id="osrNum" placeholder="T001-00001234 (opcional)" style="text-transform:uppercase;">') + _lbl('Fecha de recepción *', `<input type="date" id="osrFecha" value="${hoy()}">`) + _lbl('Observaciones', '<input type="text" id="osrObs">')))}
-    ${_sec('Diseños recibidos', `<div id="osrLineasHost"></div><button type="button" class="btn btn-secondary btn-small" id="osrAdd" style="margin-top:8px;">＋ Agregar diseño</button>
-      <div id="osrResumen" style="margin-top:10px;color:var(--text-secondary);font-size:.9rem;"></div>
-      <small style="display:block;margin-top:6px;color:var(--text-secondary);">Metros por rollo: escríbelos separados por coma, espacio o salto de línea (como vienen en la guía). Si no hay detalle, usa solo los metros totales.</small>`)}
-    ${_sec('Adicionales', _lbl('📎 Adjuntar guía del taller', '<input type="file" id="osrFile" accept="image/*,.pdf">'))}`,
-    1120, _btn('osrNo', 'Cancelar') + _btn('osrOk', '💾 Registrar ingreso', 'btn-primary'))
-  m.querySelector('#osrLineasHost').innerHTML = _tbl([{ t: 'Diseño *', w: '190px' }, { t: 'N° lote *', w: '150px' }, { t: 'Zona de ingreso *' }, { t: 'Metros', w: '120px' }, { t: 'Factura que cubre', w: '190px' }, { t: '', w: '44px' }], '')
-  const tbody = m.querySelector('#osrLineasHost tbody')
+    ${_ctx('Ingreso desde el taller', esc(nomI(item)), `Taller: <strong>${esc(nomC(_prov(o.proveedor_id)))}</strong> · enviado ${formatQty(res.enviado, 2)} m · ya recibido ${formatQty(res.recibido, 2)} m.`)}
+    ${sinDis.length ? _aviso(`⚠️ ${sinDis.length} lote(s) enviados aún no tienen diseño asignado, por eso no se pueden cargar solos. <a href="#" id="osrAsig">🎨 Asignar diseño a la guía</a>`) : ''}
+    ${_sec('Guía del taller', _grid('1.4fr 1fr', _lbl('N° guía del taller (opcional)', '<input type="text" id="osrNum" placeholder="T001-00001234" style="text-transform:uppercase;">') + _lbl('Fecha de recepción *', `<input type="date" id="osrFecha" value="${hoy()}">`)))}
+    ${_sec('Diseños que llegan', `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;"><div id="osrAddSel" style="min-width:300px;flex:1;max-width:460px;"></div><button type="button" class="btn btn-secondary btn-small" id="osrTodos">＋ Agregar todos los pendientes</button></div>
+      <div id="osrCards"></div>
+      <div id="osrTotal" style="margin-top:6px;padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md);font-weight:600;"></div>`)}
+    ${_sec('Adicionales', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">${_lbl('Observaciones', '<textarea id="osrObs" rows="2" style="width:100%;"></textarea>')}${_lbl('📎 Adjuntar guía del taller', '<input type="file" id="osrFile" accept="image/*,.pdf">')}</div>`)}`,
+    1080, _btn('osrNo', 'Cancelar') + _btn('osrOk', '💾 Registrar ingreso', 'btn-primary'))
+  m.querySelector('#osrAsig') && (m.querySelector('#osrAsig').onclick = ev => { ev.preventDefault(); _cerrar('os-recep'); window.osAsignarDisenoGuia(envSinDis.id, osId) })
+  const cards = [], r2 = n => Math.round((+n || 0) * 100) / 100
   const parse = txt => String(txt || '').split(/[\s,;]+/).map(x => parseFloat(x.replace(',', '.'))).filter(x => x > 0)
-  const filas = []
-  const resumen = () => {
-    let t = 0; filas.forEach(f => { const r = parse(f.rol.value); t += r.length ? r.reduce((a, c) => a + c, 0) : (+f.met.value || 0) })
-    m.querySelector('#osrResumen').innerHTML = `Este ingreso: <strong>${formatQty(t, 2)} m</strong> · quedaría una merma de <strong>${formatQty(res.enviado - res.recibido - t, 2)} m</strong>`
+  const totales = () => {
+    const tm = cards.reduce((a, c) => a + c.suma().m, 0), tu = cards.reduce((a, c) => a + c.suma().u, 0)
+    const dif = res.enviado - res.recibido - tm
+    m.querySelector('#osrTotal').innerHTML = cards.length ? `Total del ingreso: ${cards.length} diseño(s) · ${tu} rollo(s) · <span style="font-size:1.05rem;">${formatQty(tm, 2)} m</span> <span style="font-weight:400;color:${dif > 0.005 ? 'var(--color-warning)' : 'var(--text-secondary)'};">· merma estimada vs lo enviado: ${formatQty(dif, 2)} m</span>` : '<span style="font-weight:400;color:var(--text-secondary);">Elige arriba el diseño que está llegando.</span>'
   }
-  const nuevaLinea = async (disenoId = o.diseno_id) => {
-    const tr = document.createElement('tr'); tr.style.borderTop = '1px solid var(--border-color)'
-    tr.innerHTML = `${_td('<div class="osrDis"></div>')}${_td('<input class="osrLote" type="text" style="width:100%;text-transform:uppercase;">')}${_td('<div class="osrZona"></div>')}${_td('<input class="osrMet" type="number" step="0.01" min="0" style="width:100%;">')}${_td('<div class="osrFac"></div>')}${_td('<button type="button" class="btn btn-secondary btn-small osrDel" title="Quitar">✕</button>')}`
-    const tr2 = document.createElement('tr'); tr2.innerHTML = `<td colspan="6" style="padding:0 10px 10px;"><textarea class="osrRol" rows="2" style="width:100%;" placeholder="Metros por rollo (opcional): 48.5, 51, 49.2 …"></textarea></td>`
-    tbody.appendChild(tr); tbody.appendChild(tr2)
-    const lote = tr.querySelector('.osrLote'), met = tr.querySelector('.osrMet'), rol = tr2.querySelector('.osrRol')
-    const otros = () => new Set(filas.filter(f => f.lote !== lote).map(f => f.lote.value.toUpperCase()))
-    const bd = crearBuscador(tr.querySelector('.osrDis'), { opciones: _opDis(), valor: disenoId || '', placeholder: 'Diseño…', flotante: true,
-      onChange: async v => { const dd = _dis(v); if (dd) lote.value = await L.sugerirNumeroLote(o.item_destino_id, o.empresa_id, dd.codigo, otros()) },
-      nuevo: { label: 'Nuevo diseño', onClick: () => _nuevoDiseno(async dn => { _cache.disenos.push(dn); filas.forEach(f => f.bd.setOpciones(_opDis())); bd.set(String(dn.id)); lote.value = await L.sugerirNumeroLote(o.item_destino_id, o.empresa_id, dn.codigo, otros()) }) } })
-    const bz = crearBuscador(tr.querySelector('.osrZona'), { opciones: opsZona, valor: zonas.length === 1 ? zonas[0].id : '', placeholder: 'Zona…', flotante: true })
-    const bf = crearBuscador(tr.querySelector('.osrFac'), { opciones: opsFact, valor: facts.length === 1 ? facts[0].id : '', placeholder: facts.length ? '— asignar después —' : '— sin factura aún —', flotante: true })
-    const f = { tr, tr2, bd, bz, bf, lote, met, rol }; filas.push(f)
-    if (disenoId) { const dd = _dis(disenoId); if (dd) lote.value = await L.sugerirNumeroLote(o.item_destino_id, o.empresa_id, dd.codigo, otros()) }
-    tr.querySelector('.osrDel').onclick = () => { tr.remove(); tr2.remove(); filas.splice(filas.indexOf(f), 1); resumen() }
-    ;[met, rol, lote].forEach(x => x.addEventListener('input', resumen))
-    rol.addEventListener('input', () => { const r = parse(rol.value); if (r.length) met.value = +r.reduce((a, c) => a + c, 0).toFixed(4); resumen() })
-    resumen()
+  /** Rollos que salieron de un diseño (metros reales por rollo) para precargarlos. */
+  async function rollosEnviados(id) {
+    const x = env.get(id); if (!x) return []
+    if ((recPorDis.get(id) || 0) > 0.0005) return []   // ya hubo ingreso parcial: no se puede mapear qué rollos faltan
+    const bids = x.lineas.flatMap(l => l.bulto_ids || [])
+    const { data } = bids.length ? await supabase.from('lote_bultos').select('id, peso').in('id', bids) : { data: [] }
+    const pesos = new Map((data || []).map(b => [b.id, +b.peso])), out = []
+    for (const l of x.lineas) {
+      if ((l.bulto_ids || []).length) l.bulto_ids.forEach(b => out.push(r2(pesos.get(b) || 0)))
+      else { const u = +l.cantidad_unidades || 0, c = +l.cantidad || 0; if (u > 0) { const base = r2(c / u); for (let i = 0; i < u; i++) out.push(i === u - 1 ? r2(c - base * (u - 1)) : base) } else out.push(r2(c)) }
+    }
+    return out.filter(v => v > 0)
   }
-  m.querySelector('#osrAdd').onclick = () => nuevaLinea('')
-  const pend = L.resumenPorDiseno(d).filter(x => x.pedido > x.recibido + 0.0005 || !x.pedido)
-  if (pend.length) { for (const x of pend) await nuevaLinea(x.diseno_id) } else await nuevaLinea()
+  async function agregarDiseno(id) {
+    id = +id; if (!id) return
+    if (cards.some(c => c.id === id)) { showToast('Ese diseño ya está en el ingreso', 'warning'); return }
+    const dd = _dis(id), e = env.get(id), rec = recPorDis.get(id) || 0
+    const rollos = await rollosEnviados(id), otros = () => new Set(cards.map(c => c.lote.value.toUpperCase()))
+    const box = document.createElement('div'); box.style.cssText = 'border:1px solid var(--border-color);border-radius:var(--radius-md);margin-bottom:12px;overflow:visible;'
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md) var(--radius-md) 0 0;">
+        <div><div style="font-size:1.05rem;font-weight:700;">${esc(dd?.nombre || dd?.codigo || '—')} <small style="font-size:.72rem;font-weight:400;color:var(--text-secondary);">${esc(dd?.codigo || '')}</small></div>
+        <div style="font-size:.82rem;color:var(--text-secondary);">${e ? `Enviado: ${formatQty(e.m, 2)} m · ${e.u} rollo(s)${rec > 0 ? ` · ya recibido ${formatQty(rec, 2)} m` : ''}` : 'Sin guía de traslado vinculada: ingresa los rollos a mano'}</div></div>
+        <button type="button" class="btn btn-secondary btn-small cdDel" title="Quitar diseño">✕</button></div>
+      <div style="padding:12px;">
+        <div style="display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:12px;margin-bottom:12px;">${_lbl('N° lote *', '<input class="cdLote" type="text" style="text-transform:uppercase;">')}${_lbl('Zona de ingreso *', '<div class="cdZona"></div>')}${_lbl('Factura que cubre', '<div class="cdFac"></div>')}</div>
+        <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;color:var(--text-secondary);margin-bottom:6px;">Rollos recibidos (metros de cada uno) — valida y edita si hay más o menos</div>
+        <div class="cdRolls" style="display:flex;flex-wrap:wrap;gap:6px;overflow:hidden;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          <div><button type="button" class="btn btn-secondary btn-small cdAdd">＋ Rollo</button> <a href="#" class="cdMas" style="display:none;font-size:.85rem;margin-left:8px;">▾ Ver todos</a></div>
+          <div class="cdSub" style="font-weight:600;"></div></div></div>`
+    m.querySelector('#osrCards').appendChild(box)
+    const lote = box.querySelector('.cdLote'), rolls = box.querySelector('.cdRolls'), mas = box.querySelector('.cdMas')
+    const bz = crearBuscador(box.querySelector('.cdZona'), { opciones: opsZona, valor: zonas.length === 1 ? zonas[0].id : '', placeholder: 'Zona…', flotante: true })
+    const bf = crearBuscador(box.querySelector('.cdFac'), { opciones: opsFact, valor: facts.length === 1 ? facts[0].id : '', placeholder: facts.length ? '— asignar después —' : '— sin factura aún —', flotante: true })
+    const valores = () => [...rolls.querySelectorAll('.cdR')].map(i => parseFloat(i.value) || 0)
+    const suma = () => { const v = valores().filter(x => x > 0); return { m: r2(v.reduce((a, c) => a + c, 0)), u: v.length } }
+    let abierto = false
+    const plegar = () => { const n = rolls.children.length; rolls.style.maxHeight = (n > 12 && !abierto) ? '78px' : 'none'; mas.style.display = n > 12 ? '' : 'none'; mas.textContent = abierto ? '▴ Ver menos' : `▾ Ver todos (${n})` }
+    const sub = () => {
+      const s = suma(), dif = e ? s.m - e.m : 0
+      box.querySelector('.cdSub').innerHTML = `Subtotal: ${s.u} rollo(s) · <span style="font-size:1.05rem;">${formatQty(s.m, 2)} m</span>${e && rec <= 0.0005 ? ` <span style="font-weight:400;color:${Math.abs(dif) > 0.005 ? 'var(--color-warning)' : 'var(--color-success)'};">(${dif === 0 ? 'igual a lo enviado' : (dif > 0 ? '+' : '') + formatQty(dif, 2) + ' m vs enviado'})</span>` : ''}`
+      totales()
+    }
+    const nuevoRollo = (v = '') => {
+      const lb = document.createElement('label'); lb.style.cssText = 'display:flex;align-items:center;gap:4px;margin:0;text-transform:none;letter-spacing:0;font-weight:400;'
+      lb.innerHTML = `<small style="color:var(--text-secondary);min-width:20px;text-align:right;"></small><input type="number" class="cdR" step="0.01" min="0" value="${v}" style="width:90px;text-align:right;padding:4px 6px;">`
+      lb.querySelector('input').addEventListener('input', sub)
+      lb.querySelector('input').addEventListener('keydown', ev => { if (ev.key === 'Backspace' && !ev.target.value && rolls.children.length > 1) { ev.preventDefault(); const p = lb.previousElementSibling; lb.remove(); numerar(); sub(); p?.querySelector('input')?.focus() } })
+      rolls.appendChild(lb)
+    }
+    const numerar = () => { [...rolls.children].forEach((lb, i) => { lb.firstChild.textContent = i + 1 }); plegar() }
+    ;(rollos.length ? rollos : ['']).forEach(v => nuevoRollo(v)); numerar()
+    box.querySelector('.cdAdd').onclick = () => { nuevoRollo(''); numerar(); abierto = true; plegar(); rolls.lastChild.querySelector('input').focus(); sub() }
+    mas.onclick = ev => { ev.preventDefault(); abierto = !abierto; plegar() }
+    const card = { id, lote, bz, bf, rolls, suma, valores, box }; cards.push(card)
+    box.querySelector('.cdDel').onclick = () => { box.remove(); cards.splice(cards.indexOf(card), 1); totales() }
+    if (dd) lote.value = await L.sugerirNumeroLote(o.item_destino_id, o.empresa_id, dd.codigo, otros())
+    sub()
+  }
+  const bAdd = crearBuscador(m.querySelector('#osrAddSel'), { opciones: opsDis, valor: '', placeholder: '＋ Elige el diseño que está llegando…', flotante: true,
+    onChange: async v => { if (v) { await agregarDiseno(v); bAdd.set('') } } })
+  m.querySelector('#osrTodos').onclick = async () => { for (const [id, x] of env) { const pend = x.m - (recPorDis.get(id) || 0); if (pend > 0.0005 && !cards.some(c => c.id === id)) await agregarDiseno(id) } }
+  totales()
   m.querySelector('#osrNo').onclick = () => _cerrar('os-recep')
   const enviar = async (permitirExceso = false) => {
-    const lineas = filas.map(f => ({ diseno_id: f.bd.get(), numero_lote: f.lote.value, ubicacion_id: f.bz.get(), cantidad: +f.met.value || 0, rollos: parse(f.rol.value), compra_id: f.bf.get() || null, unidad_medida: item?.unidad_medida || 'MTR' }))
+    const lineas = cards.map(c => ({ diseno_id: c.id, numero_lote: c.lote.value, ubicacion_id: c.bz.get(), rollos: c.valores().filter(x => x > 0), compra_id: c.bf.get() || null, unidad_medida: item?.unidad_medida || 'MTR' }))
     try {
-      const c = await L.registrarRecepcion(osId, { numeroGuia: m.querySelector('#osrNum').value, fecha: m.querySelector('#osrFecha').value, observaciones: m.querySelector('#osrObs').value.trim() || null, lineas }, { permitirExceso })
+      const rc = await L.registrarRecepcion(osId, { numeroGuia: m.querySelector('#osrNum').value, fecha: m.querySelector('#osrFecha').value, observaciones: m.querySelector('#osrObs').value.trim() || null, lineas }, { permitirExceso })
       const fl = m.querySelector('#osrFile').files[0]
-      if (fl) { const u = await getCurrentUser(); await subirAdjuntos('os_recepcion', c.id, [{ file: fl, concepto: 'guia' }], u?.db_id || null) }
+      if (fl) { const u = await getCurrentUser(); await subirAdjuntos('os_recepcion', rc.id, [{ file: fl, concepto: 'guia' }], u?.db_id || null) }
       showToast('Ingreso registrado: lote(s) creados', 'success'); _cerrar('os-recep'); _refrescar(osId)
     } catch (e) {
       if (e.codigo === 'EXCESO') { if (confirm(e.message + ' ¿Registrar de todas formas?')) await enviar(true) } else { console.error(e); showToast(e.message, 'danger', 7000) }
     }
   }
-  m.querySelector('#osrOk').onclick = async ev => { ev.currentTarget.disabled = true; await enviar(); ev.currentTarget.disabled = false }
+  m.querySelector('#osrOk').onclick = async ev => { const b = ev.currentTarget; b.disabled = true; await enviar(); b.disabled = false }
 }
 window.osEditarRecepcion = async (recepId, osId) => {
-  const { data: r } = await supabase.from('os_recepciones').select('*').eq('id', recepId).single(); if (!r) return
-  const m = _modal('os-recep-ed', 'Editar datos del ingreso', `${_ctx('Ingreso de tela estampada', esc(r.numero_guia || '(sin guía)'), 'Solo datos del documento. Para cambiar metros o lotes: anula el ingreso y regístralo de nuevo (si el lote no tuvo movimientos).')}
-    ${_grid('1fr 1fr', _lbl('N° guía del taller', `<input type="text" id="orNum" value="${esc(r.numero_guia || '')}">`) + _lbl('Fecha', `<input type="date" id="orFec" value="${r.fecha}">`))}
-    ${_lbl('Observaciones', `<textarea id="orObs" rows="2" style="width:100%;">${esc(r.observaciones || '')}</textarea>`)}<div style="height:12px;"></div>`, 640,
-    _btn('orNo', 'Cancelar') + _btn('orOk', '💾 Guardar', 'btn-primary'))
+  try { await _cargarCatalogos() } catch { /* caché */ }
+  const d = await L.getOSDetalle(osId), r = d.recepciones.find(x => x.id === recepId); if (!r) return
+  const cerrada = d.os.estado === 'recibida'
+  const gr = new Map(); for (const l of r.lineas) { const k = l.diseno_id || 0; (gr.get(k) || gr.set(k, []).get(k)).push(l) }
+  const m = _modal('os-recep-ed', `Editar ingreso ${esc(r.numero_guia || '(sin guía)')}`, `${_ctx('Ingreso de tela estampada', esc(r.numero_guia || '(sin guía)'), 'Corrige datos del documento y los metros de cada rollo. El lote, el Kardex y el costo se actualizan solos (solo si el lote no tuvo ventas, despachos ni traslados).')}
+    ${cerrada ? _aviso('La orden está cerrada: reábrela para corregir los rollos.', 'warning') : ''}
+    ${_sec('Datos del documento', _grid('1fr 1fr', _lbl('N° guía del taller', `<input type="text" id="orNum" value="${esc(r.numero_guia || '')}" style="text-transform:uppercase;">`) + _lbl('Fecha', `<input type="date" id="orFec" value="${r.fecha}">`)) + _lbl('Observaciones', `<textarea id="orObs" rows="2" style="width:100%;">${esc(r.observaciones || '')}</textarea>`))}
+    ${_sec('Rollos recibidos por diseño', '<div id="orLineas"></div><div id="orTotal" style="margin-top:6px;padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md);font-weight:600;"></div>')}`, 940,
+    _btn('orNo', 'Cancelar') + _btn('orOk', '💾 Guardar cambios', 'btn-primary'))
+  const r2 = n => Math.round((+n || 0) * 100) / 100, bloques = []
+  const total = () => {
+    const tm = bloques.reduce((a, b) => a + b.suma().m, 0), tu = bloques.reduce((a, b) => a + b.suma().u, 0)
+    m.querySelector('#orTotal').innerHTML = `Total del ingreso: ${tu} rollo(s) · <span style="font-size:1.05rem;">${formatQty(tm, 2)} m</span>`
+  }
+  for (const [k, ls] of gr) for (const l of ls) {
+    const dd = _dis(k), orig = (l.rollos || []).length ? l.rollos.map(Number) : [+l.cantidad]
+    const box = document.createElement('div'); box.style.cssText = 'border:1px solid var(--border-color);border-radius:var(--radius-md);margin-bottom:12px;'
+    box.innerHTML = `<div style="padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md) var(--radius-md) 0 0;"><span style="font-size:1.02rem;font-weight:700;">${esc(dd?.nombre || dd?.codigo || 'Sin diseño')}</span> <small style="color:var(--text-secondary);">${esc(dd?.codigo || '')} · lote ${esc(l.numero_lote)}</small></div>
+      <div style="padding:12px;"><div class="rl" style="display:flex;flex-wrap:wrap;gap:6px;overflow:hidden;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;"><div><button type="button" class="btn btn-secondary btn-small ad" ${cerrada ? 'disabled' : ''}>＋ Rollo</button> <a href="#" class="mas" style="display:none;font-size:.85rem;margin-left:8px;"></a></div><div class="sb" style="font-weight:600;"></div></div></div>`
+    m.querySelector('#orLineas').appendChild(box)
+    const rl = box.querySelector('.rl'), mas = box.querySelector('.mas'); let abierto = false
+    const plegar = () => { const n = rl.children.length; rl.style.maxHeight = (n > 12 && !abierto) ? '78px' : 'none'; mas.style.display = n > 12 ? '' : 'none'; mas.textContent = abierto ? '▴ Ver menos' : `▾ Ver todos (${n})` }
+    const vals = () => [...rl.querySelectorAll('.cdR')].map(i => parseFloat(i.value) || 0)
+    const suma = () => { const v = vals().filter(x => x > 0); return { m: r2(v.reduce((a, c) => a + c, 0)), u: v.length } }
+    const sub = () => { const s = suma(), dif = r2(s.m - (+l.cantidad || 0)); box.querySelector('.sb').innerHTML = `Subtotal: ${s.u} rollo(s) · <span style="font-size:1.05rem;">${formatQty(s.m, 2)} m</span> <span style="font-weight:400;color:${Math.abs(dif) > 0.005 ? 'var(--color-warning)' : 'var(--text-secondary)'};">${Math.abs(dif) > 0.005 ? `(${dif > 0 ? '+' : ''}${formatQty(dif, 2)} m vs registrado)` : ''}</span>`; total() }
+    const numerar = () => { [...rl.children].forEach((lb, i) => { lb.firstChild.textContent = i + 1 }); plegar() }
+    const nuevo = v => {
+      const lb = document.createElement('label'); lb.style.cssText = 'display:flex;align-items:center;gap:4px;margin:0;text-transform:none;letter-spacing:0;font-weight:400;'
+      lb.innerHTML = `<small style="color:var(--text-secondary);min-width:20px;text-align:right;"></small><input type="number" class="cdR" step="0.01" min="0" value="${v}" ${cerrada ? 'disabled' : ''} style="width:90px;text-align:right;padding:4px 6px;">`
+      lb.querySelector('input').addEventListener('input', sub)
+      lb.querySelector('input').addEventListener('keydown', ev => { if (ev.key === 'Backspace' && !ev.target.value && rl.children.length > 1) { ev.preventDefault(); const pv = lb.previousElementSibling; lb.remove(); numerar(); sub(); pv?.querySelector('input')?.focus() } })
+      rl.appendChild(lb)
+    }
+    orig.forEach(nuevo); numerar(); sub()
+    box.querySelector('.ad').onclick = () => { nuevo(''); abierto = true; numerar(); rl.lastChild.querySelector('input').focus(); sub() }
+    mas.onclick = ev => { ev.preventDefault(); abierto = !abierto; plegar() }
+    bloques.push({ linea: l, vals, suma })
+  }
+  total()
   m.querySelector('#orNo').onclick = () => _cerrar('os-recep-ed')
-  m.querySelector('#orOk').onclick = async () => { if (await _hacer(() => L.editarRecepcion(recepId, { numeroGuia: m.querySelector('#orNum').value, fecha: m.querySelector('#orFec').value, observaciones: m.querySelector('#orObs').value }), 'Ingreso actualizado')) { _cerrar('os-recep-ed'); _refrescar(osId) } }
+  m.querySelector('#orOk').onclick = async ev => {
+    const btn = ev.currentTarget; btn.disabled = true
+    const cambios = cerrada ? [] : bloques.map(b => ({ linea_id: b.linea.id, rollos: b.vals().filter(x => x > 0) }))
+    const hacer = async (permitirExceso = false) => {
+      try {
+        if (cambios.length) await L.editarRecepcionDetalle(recepId, cambios, { permitirExceso })
+        await L.editarRecepcion(recepId, { numeroGuia: m.querySelector('#orNum').value, fecha: m.querySelector('#orFec').value, observaciones: m.querySelector('#orObs').value })
+        showToast('Ingreso actualizado', 'success'); _cerrar('os-recep-ed'); _refrescar(osId)
+      } catch (e) {
+        if (e.codigo === 'EXCESO') { if (confirm(e.message + ' ¿Guardar de todas formas?')) await hacer(true) } else { console.error(e); showToast(e.message, 'danger', 7000) }
+      }
+    }
+    await hacer(); btn.disabled = false
+  }
 }
 window.osAnularRecepcion = async (recepId, osId) => {
   const mot = await _pedirMotivo('Anular ingreso de tela estampada', 'Se eliminan los lotes creados y su Kardex. Se bloquea si el lote ya tuvo ventas, despachos o traslados (punto de no retorno).'); if (!mot) return
