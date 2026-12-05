@@ -147,7 +147,14 @@ export async function construirReporteVentas(panelId) {
         costo: parseFloat(((costoPorVenta[v.id] || 0) * sg).toFixed(2)),
         base: parseFloat(v.base_imponible || 0) * sg,
         igv: parseFloat(v.igv || 0) * sg,
-        total: parseFloat(v.total || 0) * sg
+        total: parseFloat(v.total || 0) * sg,
+        // Por moneda (2026-12-04): importe en su moneda original; la otra moneda queda en 0 (celda vacía)
+        base_pen: (v.moneda || 'PEN') === 'PEN' ? parseFloat(v.base_imponible || 0) * sg : 0,
+        igv_pen:  (v.moneda || 'PEN') === 'PEN' ? parseFloat(v.igv || 0) * sg : 0,
+        total_pen: (v.moneda || 'PEN') === 'PEN' ? parseFloat(v.total || 0) * sg : 0,
+        base_usd: v.moneda === 'USD' ? parseFloat(v.base_imponible || 0) * sg : 0,
+        igv_usd:  v.moneda === 'USD' ? parseFloat(v.igv || 0) * sg : 0,
+        total_usd: v.moneda === 'USD' ? parseFloat(v.total || 0) * sg : 0
       }
     })
 
@@ -174,6 +181,14 @@ export async function construirReporteVentas(panelId) {
       { label: 'Ticket promedio', valor: f.length ? f.reduce((s, x) => s + x.total, 0) / f.length : 0, formato: 'money' }
     ]
 
+    const MEDIDAS_MONEDA = [
+      { key: 'base_pen', label: 'Base imp. PEN', agg: 'sum', formato: 'money_vacio' },
+      { key: 'igv_pen', label: 'IGV PEN', agg: 'sum', formato: 'money_vacio' },
+      { key: 'total_pen', label: 'Total PEN', agg: 'sum', formato: 'money_vacio' },
+      { key: 'base_usd', label: 'Base imp. USD', agg: 'sum', formato: 'money_vacio' },
+      { key: 'igv_usd', label: 'IGV USD', agg: 'sum', formato: 'money_vacio' },
+      { key: 'total_usd', label: 'Total USD', agg: 'sum', formato: 'money_vacio' }
+    ]
     if (panelId === 'repv-evolucion') {
       crearReporte('repv-evolucion', {
         id: 'repv-evolucion',
@@ -184,9 +199,14 @@ export async function construirReporteVentas(panelId) {
           { ..._dimFecha, label: 'Fecha packing' }, { ..._dimFecha, key: 'fecha_factura', label: 'Fecha factura' },
           _dimComprobante, _dimTipo, _dimMoneda, { key: 'cliente', label: 'Cliente' }, _dimVendedor
         ],
-        medidas: medidasBase,
+        medidas: [...medidasBase.filter(m => m.key !== 'packing'), ...MEDIDAS_MONEDA, ...medidasBase.filter(m => m.key === 'packing')],
         filtros: filtrosBase.map(f => f.key === 'rango' ? { ...f, label: 'Fecha packing' } : f).concat([{ key: 'rango_fact', label: 'Fecha factura', tipo: 'rango', campo: 'fecha_factura' }]),
         medidasPorDefecto: ['base', 'igv', 'total', 'costo', 'packing'],
+        // Botón para cambiar a columnas POR MONEDA (y volver); se exporta lo que se ve
+        presetsMedidas: [
+          { label: '📊 Normal', titulo: 'Importes juntos (cada uno en su moneda)', medidas: ['base', 'igv', 'total', 'costo', 'packing'] },
+          { label: '💱 Por moneda', titulo: 'Columnas separadas PEN y USD: lo que no es de esa moneda queda vacío', medidas: ['base_pen', 'igv_pen', 'total_pen', 'base_usd', 'igv_usd', 'total_usd', 'packing'] }
+        ],
         agruparPorDefecto: ['fecha'], orden: { key: '_etiqueta', dir: 'asc' }, kpis: kpisBase
       })
     }

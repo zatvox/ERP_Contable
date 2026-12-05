@@ -11,6 +11,7 @@ import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } fr
 import { query as _qRH } from '../supabase-client.js'
 import { estaAnulado } from '../anulacion.js'
 import { _escCompras } from './buscadores.js'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js'
 import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js'
 import { renderCompras } from './compras-lista.js'
 import { _crearCuentaPagarSiFactura } from './ordenes-compra.js'
@@ -20,19 +21,60 @@ import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.
 // COMPRA DE SERVICIO / GASTO (sin producto, sin stock — ej: transporte, luz)
 // ============================================================================
 
-window.calcularCompraServicio = function () {
-  const subtotal = parseFloat(document.getElementById('csSubtotal')?.value || 0)
-  const esRH     = document.getElementById('nqTipoComprobante')?.value === '02'
-  const igvPct   = esRH ? 0 : parseFloat(document.getElementById('csIGV')?.value || 0)   // el RH no lleva IGV
-  const igvMonto = parseFloat((subtotal * igvPct / 100).toFixed(2))
-  const total    = parseFloat((subtotal + igvMonto).toFixed(2))
+const _r2 = n => Math.round((+n || 0) * 100) / 100
+let _csManual = null   // 'igv' | 'total': el usuario ajustó ese campo a mano (redondeo contra el comprobante)
+const _csTipo = v => ({ pct: parseFloat(v) || 0, inc: String(v ?? '').endsWith('-inc') })
+/** Desglose de un importe según su tipo de IGV: si es «incluido» el importe ya trae el IGV. */
+const _csDesglose = (monto, valor) => { const { pct, inc } = _csTipo(valor); const base = inc ? monto / (1 + pct / 100) : monto; return { base, igv: inc ? monto - base : base * pct / 100, pct } }
 
-  const igvEl   = document.getElementById('csIGVMonto')
-  const totalEl = document.getElementById('csTotal')
-  if (igvEl)   igvEl.value   = igvMonto.toFixed(2)
-  if (totalEl) totalEl.value = total.toFixed(2)
-  if (esRH) window.calcularRetencion4ta?.(_rhEditada)
+function _csLeerCargos() {
+  return [...document.querySelectorAll('#csCargosHost .csCg')].map(r => ({
+    glosa: r.querySelector('.csCgGlosa').value.trim(), valor: r.querySelector('.csCgIgv').value, monto: parseFloat(r.querySelector('.csCgMonto').value) || 0 })).filter(c => c.monto > 0 || c.glosa)
+}
+/** Todos los montos del comprobante (principal + otros cargos), respetando ajustes manuales de IGV/Total. */
+function _csMontos() {
+  const esRH = document.getElementById('nqTipoComprobante')?.value === '02'
+  const valor = esRH ? '0' : (document.getElementById('csIGV')?.value || '0')
+  const typed = parseFloat(document.getElementById('csSubtotal')?.value || 0) || 0
+  const m = _csDesglose(typed, valor)
+  let baseMain = _r2(m.base), igvMain = m.igv
+  const cargos = _csLeerCargos().map(c => { const d = _csDesglose(c.monto, c.valor); return { ...c, base: _r2(d.base), igv: _r2(d.igv), pct: d.pct } })
+  const gravada = (m.pct > 0 ? baseMain : 0) + cargos.filter(c => c.pct > 0).reduce((a, c) => a + c.base, 0)
+  const noGrav = (m.pct > 0 ? 0 : baseMain) + cargos.filter(c => !(c.pct > 0)).reduce((a, c) => a + c.base, 0)
+  const subtotal = _r2(baseMain + cargos.reduce((a, c) => a + c.base, 0))
+  let igv = _r2(igvMain + cargos.reduce((a, c) => a + c.igv, 0)), total
+  if (_csManual === 'igv') { igv = _r2(parseFloat(document.getElementById('csIGVMonto')?.value || 0) || 0); total = _r2(subtotal + igv) }
+  else if (_csManual === 'total') { total = _r2(parseFloat(document.getElementById('csTotal')?.value || 0) || 0); igv = _r2(total - subtotal) }
+  else total = _r2(subtotal + igv)
+  return { esRH, pct: m.pct, inc: _csTipo(valor).inc, baseMain, cargos, gravada: _r2(gravada), noGrav: _r2(noGrav), subtotal, igv, total, igvAuto: _r2(igvMain + cargos.reduce((a, c) => a + c.igv, 0)) }
+}
+window._csMontos = _csMontos
+
+/** fuente = campo que el usuario está escribiendo (no se reescribe para no mover el cursor). */
+window.calcularCompraServicio = function (fuente) {
+  const M = _csMontos()
+  const igvEl = document.getElementById('csIGVMonto'), totalEl = document.getElementById('csTotal')
+  if (igvEl && fuente !== 'igv') igvEl.value = M.igv.toFixed(2)
+  if (totalEl && fuente !== 'total') totalEl.value = M.total.toFixed(2)
+  const lbl = document.getElementById('csSubLbl'); if (lbl) lbl.textContent = M.inc ? 'Importe con IGV *' : 'Subtotal *'
+  const res = document.getElementById('csResumen')
+  if (res) res.textContent = `Base gravada ${M.gravada.toFixed(2)} · No gravada ${M.noGrav.toFixed(2)} · IGV ${M.igv.toFixed(2)}${_csManual ? ` (ajustado; calculado ${M.igvAuto.toFixed(2)})` : ''}`
+  const bt = document.getElementById('csBtnRecalc'); if (bt) bt.style.display = _csManual ? '' : 'none'
+  if (M.esRH) window.calcularRetencion4ta?.(_rhEditada)
   window._csDetrActualizar?.()
+}
+window._csCambio = function () { _csManual = null; window.calcularCompraServicio() }
+window._csEditar = function (campo) { _csManual = campo; window.calcularCompraServicio(campo) }
+window._csAgregarCargo = function () {
+  const host = document.getElementById('csCargosHost'); if (!host) return
+  const row = document.createElement('div'); row.className = 'csCg'
+  row.style.cssText = 'display:grid;grid-template-columns:2fr 1.6fr 1fr 40px;gap:8px;margin-bottom:6px;align-items:center;'
+  row.innerHTML = `<input type="text" class="csCgGlosa" placeholder="Glosa (ej. Alumbrado público)"><select class="csCgIgv">${opcionesIGVHtml({ incluido: true, valor: '0' })}</select>
+    <input type="number" class="csCgMonto" step="0.01" min="0" placeholder="Monto" style="text-align:right;"><button type="button" class="btn btn-secondary btn-small" title="Quitar">✕</button>`
+  row.querySelector('button').onclick = () => { row.remove(); window._csCambio() }
+  row.querySelector('.csCgIgv').onchange = window._csCambio
+  row.querySelector('.csCgMonto').oninput = window._csCambio
+  host.appendChild(row)
 }
 
 // ── Detracción (SPOT) — SQL 157. Caja embebida: detecta si corresponde y deja elegir código/%/monto (2026-11-11) ──
@@ -52,7 +94,7 @@ window._csDetrActualizar = async function () {
     total: parseFloat(g('csTotal')?.value || 0), moneda: g('nqMoneda')?.value || 'PEN', tc: parseFloat(g('nqTipoCambio')?.value || 0) || 1,
     proveedorId: parseInt(g('nqProveedor')?.value || 0) || null, texto: g('csDescripcion')?.value || '' })
 }
-window._csDetrReiniciar = function () { _csDetr = null; const h = document.getElementById('csDetrHost'); if (h) h.innerHTML = '' }
+window._csDetrReiniciar = function () { _csDetr = null; _csManual = null; const h = document.getElementById('csDetrHost'); if (h) h.innerHTML = ''; const c = document.getElementById('csCargosHost'); if (c) c.innerHTML = '' }
 
 
 // ── Recibo por Honorarios: retención de 4ta categoría (2026-11-07) ───────────
@@ -129,8 +171,7 @@ window.guardarCompraServicio = async function () {
     const cuentaSelect = document.getElementById('csCuentaGasto')
     const cuentaCodigo = cuentaSelect?.value || ''
     const cuentaNombre = cuentaSelect?.selectedOptions?.[0]?.textContent || ''
-    const igvPct       = parseFloat(document.getElementById('csIGV')?.value || 0)
-    const subtotal     = parseFloat(document.getElementById('csSubtotal')?.value || 0)
+    const typedSub     = parseFloat(document.getElementById('csSubtotal')?.value || 0)
 
     if (!contactId)    { showToast('Selecciona un proveedor', 'warning'); return }
     if (!(await validarPerfilContacto(contactId, { rol: 'proveedor' }))) return
@@ -152,13 +193,15 @@ window.guardarCompraServicio = async function () {
       if (tipoComprobante === '02') { showToast('Una orden de servicio se factura con Factura (01), no con RH', 'warning'); return }
     }
     if (!cuentaCodigo && !osId) { showToast('Selecciona la cuenta de gasto', 'warning'); return }
-    if (!subtotal || subtotal <= 0) { showToast('Ingresa un subtotal válido', 'warning'); return }
+    if (!typedSub || typedSub <= 0) { showToast('Ingresa un subtotal válido', 'warning'); return }
 
     // Asegura que csIGVMonto/csTotal estén calculados aunque el usuario no
     // haya disparado el evento onchange (ej: pegó el valor y guardó directo).
     window.calcularCompraServicio()
-    const igvMonto = parseFloat(document.getElementById('csIGVMonto')?.value || 0)
-    const total    = parseFloat(document.getElementById('csTotal')?.value || 0)
+    const M = _csMontos()
+    const igvPct = M.pct, igvMonto = M.igv, total = M.total, subtotal = M.baseMain   // subtotal = base del servicio principal; los cargos van en líneas aparte
+    if (osId && M.cargos.length) { showToast('Una orden de servicio no admite «otros cargos» en el mismo comprobante', 'warning'); return }
+    if (M.cargos.some(c => c.monto > 0 && !c.glosa)) { showToast('Pon glosa a cada otro cargo', 'warning'); return }
 
     const retencionRH = tipoComprobante === '02' ? (parseFloat(document.getElementById('csRetencion4ta')?.value || 0) || 0) : 0
     // Detracción: se valida ANTES de crear nada (si falta el código/monto, no se registra a medias)
@@ -194,10 +237,10 @@ window.guardarCompraServicio = async function () {
       cantidad:               osId ? osMetros : 1,
       precio_unitario:        osId ? parseFloat((subtotal / osMetros).toFixed(6)) : subtotal,
       os_id:                  osId,
-      base_imponible_gravada: igvPct > 0 ? subtotal : 0,
-      monto_exonerado:        igvPct === 0 ? subtotal : 0,
+      base_imponible_gravada: M.gravada,
+      monto_exonerado:        M.noGrav,
       igv_gravado:            igvMonto,
-      subtotal,
+      subtotal:               M.subtotal,
       total,
       currency:               moneda,
       tipo_cambio:            tipoCambioServicio,
@@ -225,9 +268,13 @@ window.guardarCompraServicio = async function () {
       subtotal,
       tipo_base:       igvPct > 0 ? 'gravada' : 'exonerada',
       igv_porcentaje:  igvPct,
-      igv_monto:       igvMonto,
-      total_linea:     total
+      igv_monto:       _r2(igvMonto - M.cargos.reduce((a, c) => a + c.igv, 0)),   // incluye el ajuste manual de IGV
+      total_linea:     _r2(subtotal + igvMonto - M.cargos.reduce((a, c) => a + c.igv, 0))
     })
+    for (const c of M.cargos) {
+      await addCompraDetalle({ compra_id: compra.id, item_id: null, descripcion: c.glosa, unidad_medida: 'UND', cantidad: 1, precio_unitario: c.base, subtotal: c.base,
+        tipo_base: c.pct > 0 ? 'gravada' : 'exonerada', igv_porcentaje: c.pct, igv_monto: c.igv, total_linea: _r2(c.base + c.igv) })
+    }
 
     // Adjunto opcional: si no llegó la factura todavía, se sube después
     // desde el kebab de la tabla (window.abrirModalAdjuntoCompra).
@@ -581,7 +628,7 @@ window._csOSCalc = function () {
   const sub = parseFloat((m * p).toFixed(2))
   const st = document.getElementById('csSubtotal'); if (st) st.value = sub ? sub.toFixed(2) : ''
   const so = document.getElementById('csOSSub'); if (so) so.value = sub ? sub.toFixed(2) : ''
-  window.calcularCompraServicio?.()
+  window._csCambio?.()
 }
 window.abrirCompraServicioParaOS = async function (osId) {
   const { data: o } = await _sbOS.from('ordenes_servicio').select('id, proveedor_id').eq('id', osId).single()

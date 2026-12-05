@@ -21,6 +21,7 @@ import { vincularTCEnVivo } from '../tc-en-vivo.js'
 import { serieDefault, seriesDeTipo, getSerie, siguienteCorrelativo, registrarUsoSerie, getSeries, NOMBRE_TIPO_SERIE, poblarSelectSeries, esClienteDNI } from '../series.js'
 import { refrescarBuscador as _refrescarBuscadorPK } from '../buscador-select.js'
 import { marcarPackingFacturado } from './packing.js'
+import { ASIENTOS_AUTO_VENTAS_ACTIVO } from '../config-asientos-auto.js'
 
 // ============================================================================
 // MODAL: NUEVA VENTA
@@ -684,6 +685,22 @@ window.guardarNuevaVenta = async function() {
         if (cxc?.id) await _aplicarAnticiposVentaSeleccionados(venta, cxc, user?.db_id)
       } catch (eCxC) {
         console.warn('Venta creada pero CxC falló:', eCxC.message)
+      }
+    }
+
+    // ── Asiento contable (motor C1) ────────────────────────────────────
+    // Va al final a propósito: la factura y su CxC son el hecho real; el
+    // asiento es su reflejo. Si fallara, la venta queda igual de válida y el
+    // asiento se genera después desde el tab 📒 Apuntes o desde la
+    // regeneración masiva. contabilizarDocumento nunca lanza.
+    {
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js')
+      const r = await contabilizarDocumento({
+        origenTipo: 'venta', origenId: venta.id, userId: user?.db_id,
+        activo: ASIENTOS_AUTO_VENTAS_ACTIVO
+      })
+      if (ASIENTOS_AUTO_VENTAS_ACTIVO && !r.ok && r.motivo !== 'sin_lineas') {
+        showToast('Venta registrada. Asiento no generado: ' + (r.detalle || ''), 'warning')
       }
     }
 

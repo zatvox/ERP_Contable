@@ -241,7 +241,7 @@ body {
   background: rgba(255, 255, 255, 0.15);
   color: white;
   cursor: pointer;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   line-height: 1;
   display: flex;
   align-items: center;
@@ -257,7 +257,7 @@ body {
    en <span class="sidebar-icon"> + <span class="sidebar-label"> para poder
    ocultar el texto por completo (no solo recortarlo) al colapsar. */
 .sidebar-icon {
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale, 1));
   line-height: 1;
   flex-shrink: 0;
   width: 24px;
@@ -279,7 +279,7 @@ body {
 }
 
 .btn-logout-icon {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
   line-height: 1;
 }
 
@@ -313,7 +313,7 @@ body.sidebar-collapsed .sidebar-menu a.active {
 }
 
 body.sidebar-collapsed .sidebar-icon {
-  font-size: 26px;
+  font-size: calc(26px * var(--font-scale, 1));
   width: auto;
 }
 
@@ -330,7 +330,7 @@ body.sidebar-collapsed .btn-logout {
 }
 
 body.sidebar-collapsed .btn-logout-icon {
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale, 1));
 }
 
 body.sidebar-collapsed .btn-logout-label {
@@ -1375,10 +1375,17 @@ body.dark-mode .module-nav-config {
 
 /* --- Escala de fuente configurable (Configuración → Apariencia) --- */
 :root { --font-scale: 1; }
-body { font-size: calc(16px * var(--font-scale)); }
+/* La escala de letra vive en <html> y NO en <body>: `rem` se mide contra la
+   raíz, así que ponerla en body dejaba fuera a las ~120 reglas en rem de todo
+   el ERP. Con esto, subir la letra en Apariencia escala el sistema entero.
+   --font-scale-hint escala a la MITAD: los textos de ayuda e indicación
+   crecen menos, para que al subir la letra no se coman la pantalla. */
+html { font-size: calc(16px * var(--font-scale, 1)); }
+body { font-size: 1rem; }
+:root { --font-scale-hint: calc(1 + (var(--font-scale, 1) - 1) * .5); }
 
 /* --- Densidad de tablas --- */
-body.densidad-compacta th, body.densidad-compacta td { padding: 5px 8px;  font-size: calc(0.82rem * var(--font-scale, 1)); }
+body.densidad-compacta th, body.densidad-compacta td { padding: 5px 8px;  font-size: 0.82rem; }
 body.densidad-normal   th, body.densidad-normal   td { padding: 10px 12px; }
 body.densidad-comoda   th, body.densidad-comoda   td { padding: 15px 16px; }
 
@@ -1532,6 +1539,21 @@ body.dark-mode .reporte-chip.on { background-color: var(--color-info); border-co
 /* ============================================================================
    CONFIGURACIÓN
    ============================================================================ */
+
+/* Tarjetas sueltas de Configuración (CRM, animación, APIs, caché): en dos
+   columnas para que no estiren la página a lo largo. Bajo 1100px vuelven a
+   una sola, que en pantalla angosta dos columnas se vuelven ilegibles. */
+.cfg-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+.cfg-grid2 > .card { margin-top: 0 !important; height: 100%; }
+.cfg-grid2 .cfg-fila { align-items: flex-start; }
+.cfg-grid2 .cfg-hint { line-height: 1.45; }
+@media (max-width: 1100px) { .cfg-grid2 { grid-template-columns: 1fr; } }
 
 .cfg-grid {
   display: grid;
@@ -1997,8 +2019,8 @@ body.dark-mode .bsq-lista { box-shadow: 0 8px 26px rgba(0, 0, 0, .55); }
 }
 
 .cronograma-tabla th,
-.cronograma-tabla td { padding: 6px 8px; font-size: calc(0.84rem * var(--font-scale, 1)); }
-.cronograma-tabla input { padding: 5px 7px; font-size: calc(0.84rem * var(--font-scale, 1)); width: 100%; }
+.cronograma-tabla td { padding: 6px 8px; font-size: 0.84rem; }
+.cronograma-tabla input { padding: 5px 7px; font-size: 0.84rem; width: 100%; }
 .cronograma-tabla tfoot .rp-total td { background-color: var(--bg-secondary); }
 
 /* Badges de cuota en los listados de CxC/CxP */
@@ -2082,7 +2104,7 @@ body.dark-mode .bsq-lista { box-shadow: 0 8px 26px rgba(0, 0, 0, .55); }
 /* El cronograma dentro del modal de venta comparte fila con los campos
    opcionales: se compacta para que las 4 columnas quepan sin scroll lateral. */
 #venta-cronograma .cronograma-tabla th,
-#venta-cronograma .cronograma-tabla td { padding: 5px 6px; font-size: calc(0.8rem * var(--font-scale, 1)); }
+#venta-cronograma .cronograma-tabla td { padding: 5px 6px; font-size: 0.8rem; }
 #venta-cronograma .cronograma-cabecera { margin-bottom: 8px; }
 #venta-cronograma .cronograma-cabecera .form-group { min-width: 180px; }
 
@@ -2127,19 +2149,19 @@ body.dark-mode td.costo-promedio { background: rgba(245, 158, 11, 0.22); color: 
 .pdtf-vistas { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:16px 0 10px; }
 .pdtf-papel { display:flex; flex-direction:column; gap:18px; align-items:center; overflow-x:auto; padding:6px 0; }
 .pdtf-hoja { background:#fff; color:#000; width:820px; min-width:820px; padding:26px 30px 34px; border-radius:4px;
-  box-shadow:0 2px 10px rgba(0,0,0,.35); font-family:Arial, Helvetica, sans-serif; font-size:10.5px; line-height:1.15; }
+  box-shadow:0 2px 10px rgba(0,0,0,.35); font-family:Arial, Helvetica, sans-serif; font-size: calc(10.5px * var(--font-scale, 1)); line-height:1.15; }
 .pdtf-hoja table { border-collapse:collapse; width:100%; margin:0; background:#fff; color:#000; }
-.pdtf-hoja th, .pdtf-hoja td { padding:2px 5px; height:17px; font-weight:normal; color:#000; background:transparent; border:none; text-transform:none; letter-spacing:0; font-size:10.5px; }
+.pdtf-hoja th, .pdtf-hoja td { padding:2px 5px; height:17px; font-weight:normal; color:#000; background:transparent; border:none; text-transform:none; letter-spacing:0; font-size: calc(10.5px * var(--font-scale, 1)); }
 .pdtf-hoja .b { border:1px solid #000 !important; }
 .pdtf-hoja .sin { border:none !important; }
 .pdtf-hoja .c { text-align:center; }
 .pdtf-cab { margin-bottom:22px !important; }
 .pdtf-logo { width:150px; text-align:center; padding:0 !important; }
-.pdtf-sunat { font-size:20px; font-weight:bold; border-bottom:1px solid #000; padding:4px 0; }
-.pdtf-decl { font-size:12px; padding:6px 0 2px; }
-.pdtf-form { font-size:14px; font-weight:bold; padding:4px 0 6px; }
+.pdtf-sunat { font-size: calc(20px * var(--font-scale, 1)); font-weight:bold; border-bottom:1px solid #000; padding:4px 0; }
+.pdtf-decl { font-size: calc(12px * var(--font-scale, 1)); padding:6px 0 2px; }
+.pdtf-form { font-size: calc(14px * var(--font-scale, 1)); font-weight:bold; padding:4px 0 6px; }
 .pdtf-tit { text-align:center; font-weight:bold !important; }
-.pdtf-esq { width:96px; text-align:center; font-size:8px !important; }
+.pdtf-esq { width:96px; text-align:center; font-size: calc(8px * var(--font-scale, 1)) !important; }
 .pdtf-k { width:96px; }
 .pdtf-bloque { margin-bottom:16px; }
 .pdtf-btit { text-align:left !important; font-weight:bold !important; vertical-align:bottom; }
@@ -2147,7 +2169,7 @@ body.dark-mode td.costo-promedio { background: rgba(245, 158, 11, 0.22); color: 
 .pdtf-cg { width:22px; } .pdtf-cs { width:96px; } .pdtf-csp { width:10px; }
 .pdtf-ccas { width:38px; } .pdtf-cval { width:120px; }
 .pdtf-vert { width:22px; padding:0 !important; text-align:center; }
-.pdtf-vert span { writing-mode:vertical-rl; transform:rotate(180deg); font-weight:bold; font-size:9px; }
+.pdtf-vert span { writing-mode:vertical-rl; transform:rotate(180deg); font-weight:bold; font-size: calc(9px * var(--font-scale, 1)); }
 .pdtf-cas, .pdtf-val { cursor:help; transition:background .12s; }
 .pdtf-val { text-align:center; font-variant-numeric:tabular-nums; }
 .pdtf-input { width:100%; border:none !important; background:#fff7d6 !important; color:#000 !important; text-align:center;
@@ -2157,7 +2179,7 @@ body.dark-mode td.costo-promedio { background: rgba(245, 158, 11, 0.22); color: 
 .pdtf-hoja .pdt-difiere { box-shadow:inset 4px 0 0 #dc2626; }
 .pdtf-hoja .pdt-cuadra { box-shadow:inset 4px 0 0 #16a34a; }
 .pdt-tip { position:fixed; z-index:4000; display:none; max-width:380px; background:#111827; color:#f9fafb; border:1px solid #374151;
-  padding:9px 12px; border-radius:8px; font-size:12.5px; line-height:1.5; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+  padding:9px 12px; border-radius:8px; font-size: calc(12.5px * var(--font-scale, 1)); line-height:1.5; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.45); }
 .pdt-tip hr { border:none; border-top:1px solid #374151; margin:6px 0; }
 .pdt-tip b { color:#fde047; }
 /* PDT hoja: neutraliza estilos globales de tablas (zebra / thead oscuro / hover) dentro del papel */
@@ -2548,13 +2570,13 @@ body.dark-mode .mon-pen { color: #6ee7b7; }
   font-size: 0.65rem; font-weight: 700; color: var(--text-secondary); position: relative;
 }
 .adj-thumb img, .adj-thumb canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
-.adj-thumb .adj-thumb-tag { position:absolute; bottom:2px; right:2px; background:rgba(0,0,0,.65); color:#fff; font-size:9px; padding:0 3px; border-radius:3px; }
+.adj-thumb .adj-thumb-tag { position:absolute; bottom:2px; right:2px; background:rgba(0,0,0,.65); color:#fff; font-size: calc(9px * var(--font-scale, 1)); padding:0 3px; border-radius:3px; }
 .adj-thumbs-input { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
 .adj-thumbs-input:empty { display:none; }
 .adj-visor { position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.82); display:flex; align-items:center; justify-content:center; padding:24px; }
 .adj-visor img, .adj-visor iframe { max-width:96vw; max-height:92vh; width:auto; background:#fff; border-radius:8px; }
 .adj-visor iframe { width:min(96vw,1000px); height:92vh; border:0; }
-.adj-visor-cerrar { position:absolute; top:12px; right:18px; font-size:28px; color:#fff; cursor:pointer; background:none; border:0; }
+.adj-visor-cerrar { position:absolute; top:12px; right:18px; font-size: calc(28px * var(--font-scale, 1)); color:#fff; cursor:pointer; background:none; border:0; }
 
 /* ── Estándar Ver (ojito) → Editar (2026-10-23) ─────────────────────────── */
 .ojo-btn { background:transparent; border:1px solid var(--border-color); border-radius:var(--radius-md, 6px); cursor:pointer; padding:2px 8px; line-height:1.4; font-size:0.95rem; color:var(--text-primary); }
@@ -2611,8 +2633,8 @@ body.dark-mode .dt-ins.warn { color:#fcd34d; }
 .dt-cab-adj-item.grande .adj-thumb { width:132px; height:132px; flex:none; }
 .dt-cab-adj-item.chico  .adj-thumb { width:56px; height:56px; }
 .dt-cab-adj-mini { display:grid; grid-template-columns:repeat(2, 56px); gap:6px; }
-.dt-cab-adj-tag { position:absolute; left:3px; top:3px; font-size:9px; font-weight:700; text-transform:uppercase; padding:1px 4px; border-radius:3px; background:rgba(0,0,0,.6); color:#fff; pointer-events:none; }
-.dt-cab-adj-item.chico .dt-cab-adj-tag { font-size:8px; }
+.dt-cab-adj-tag { position:absolute; left:3px; top:3px; font-size: calc(9px * var(--font-scale, 1)); font-weight:700; text-transform:uppercase; padding:1px 4px; border-radius:3px; background:rgba(0,0,0,.6); color:#fff; pointer-events:none; }
+.dt-cab-adj-item.chico .dt-cab-adj-tag { font-size: calc(8px * var(--font-scale, 1)); }
 .dt-cab-adj-link { font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:132px; }
 @media (max-width:720px) { .dt-res.dt-res-adj { flex-wrap:wrap; } .dt-cab-adj { border-left:0; padding-left:0; } }
 
@@ -2774,7 +2796,7 @@ body.paleta-laton .login-form input:focus {
 .sidebar-logout-top {
   position: absolute; top: 10px; left: 10px; width: 26px; height: 26px;
   border: none; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.15);
-  color: white; cursor: pointer; font-size: 14px; line-height: 1;
+  color: white; cursor: pointer; font-size: calc(14px * var(--font-scale, 1)); line-height: 1;
   display: flex; align-items: center; justify-content: center; transition: background 0.2s;
 }
 .sidebar-logout-top:hover { background: var(--color-danger); }
@@ -2797,10 +2819,10 @@ input.tc-sin-dato { border-color: var(--color-warning) !important; box-shadow: 0
   box-shadow:0 1px 4px rgba(0,0,0,.18);
 }
 .sidebar .sidebar-tool:hover { background:rgba(255,255,255,.3); transform:translateY(-1px); box-shadow:0 4px 10px rgba(0,0,0,.25); }
-.sidebar .sidebar-toggle-btn.sidebar-tool { font-size:15px; font-weight:700; }
-.sidebar .sidebar-logout-top.sidebar-tool { font-size:15px; }
+.sidebar .sidebar-toggle-btn.sidebar-tool { font-size: calc(15px * var(--font-scale, 1)); font-weight:700; }
+.sidebar .sidebar-logout-top.sidebar-tool { font-size: calc(15px * var(--font-scale, 1)); }
 .sidebar .sidebar-logout-top.sidebar-tool:hover { background:var(--color-danger); border-color:var(--color-danger); }
-.sidebar .sidebar-tool-theme { font-size:16px; background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.1)); border-color:rgba(255,255,255,.4); }
+.sidebar .sidebar-tool-theme { font-size: calc(16px * var(--font-scale, 1)); background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.1)); border-color:rgba(255,255,255,.4); }
 body.sidebar-collapsed .sidebar-tools { flex-direction:column; gap:6px; }
 body.sidebar-collapsed .sidebar .sidebar-tool { margin:0; }
 @media (max-width: 768px) { .sidebar-tools .sidebar-toggle-btn { display:none; } }

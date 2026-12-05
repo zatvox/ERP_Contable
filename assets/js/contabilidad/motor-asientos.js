@@ -1,0 +1,600 @@
+// ============================================================================
+// contabilidad/motor-asientos.js — C1 (2026-12-03)
+// EL MOTOR: convierte un documento del ERP en un asiento contable.
+// ----------------------------------------------------------------------------
+// Tres ideas que lo gobiernan:
+//
+//  1) IDEMPOTENCIA — "un documento, un asiento vivo".
+//     Si editas la factura, NO se crea un segundo asiento: se reversa el
+//     anterior (queda como 'reversado', nunca se borra: eso es la auditoría) y
+//     se crea el nuevo. El índice ux_journal_origen_vivo (SQL 195) lo garantiza
+//     también a nivel de base de datos, por si alguien se salta el código.
+//
+//  2) PREVISUALIZACIÓN — las mismas líneas, con o sin guardar.
+//     construirLineas() es una función PURA: recibe el documento en memoria y
+//     devuelve las líneas. Por eso el tab "Apuntes contables" puede mostrar
+//     exactamente lo que se va a contabilizar ANTES de guardar.
+//
+//  3) PERÍODO CERRADO = CANDADO. Si el mes está cerrado no se toca nada:
+//     ni crear, ni reversar, ni regenerar. Se reabre con motivo (C1 → Períodos).
+//
+// Todo importe se contabiliza en SOLES. Una línea en USD guarda además su
+// importe original y el T.C. usado (importe_original / moneda_original / tipo_cambio).
+// ============================================================================
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js'
+import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js'
+import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js'
+import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js'
+
+const n  = x => { const v = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(v) ? 0 : v }
+const r2 = x => Math.round((n(x) + Number.EPSILON) * 100) / 100
+
+export function periodoDe(fecha) { return String(fecha || '').slice(0, 7) }
+
+// ════════════════════════════════════════════════════════════════════════════
+// 1. PERÍODOS — el candado
+// ════════════════════════════════════════════════════════════════════════════
+
+/** 'abierto' | 'cerrado' | 'reabierto' | 'inexistente' */
+export async function estadoPeriodo(fecha, empresaId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  const per = periodoDe(fecha)
+  if (!emp || !per) return 'inexistente'
+  const { data } = await supabase.from('periodos_contables')
+    .select('estado').eq('empresa_id', emp).eq('periodo', per).limit(1)
+  return data?.length ? data[0].estado : 'inexistente'
+}
+
+/**
+ * Deja el período listo para recibir asientos. Si no existe lo crea abierto
+ * (el usuario no debería tener que "abrir enero" a mano cada año).
+ * Si está cerrado, lanza — con un mensaje que dice qué hacer.
+ */
+export async function asegurarPeriodoAbierto(fecha, empresaId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  const per = periodoDe(fecha)
+  const est = await estadoPeriodo(fecha, emp)
+  if (est === 'cerrado') {
+    throw new Error(`El período ${per} está CERRADO. Para corregirlo: Contabilidad → Períodos → Reabrir, indicando el motivo.`)
+  }
+  if (est === 'inexistente') {
+    await supabase.from('periodos_contables').insert({
+      empresa_id: emp, periodo: per,
+      ano: parseInt(per.slice(0, 4), 10), mes: parseInt(per.slice(5, 7), 10),
+      estado: 'abierto'
+    })
+  }
+  return true
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2. CONSTRUCTORES DE LÍNEAS — funciones puras (no tocan la base de datos)
+// ════════════════════════════════════════════════════════════════════════════
+// Cada una recibe: (doc, C) donde C = { clave: 'codigo' } ya resuelto.
+// Devuelve { lineas, avisos }.  Un aviso NO bloquea: informa al usuario.
+
+/** Convierte un importe de la moneda del documento a soles. */
+function _linea(cuenta, debe, haber, desc, doc, extra = {}) {
+  const tc  = n(doc.tipo_cambio) || 1
+  const usd = String(doc.moneda || 'PEN').toUpperCase() === 'USD'
+  return {
+    cuenta_codigo: cuenta,
+    debe:  r2(usd ? n(debe)  * tc : n(debe)),
+    haber: r2(usd ? n(haber) * tc : n(haber)),
+    descripcion: desc,
+    contact_id: doc.contact_id || null,
+    referencia_doc: extra.referencia ?? _ref(doc),
+    fecha_vencimiento: extra.fecha_vencimiento ?? doc.fecha_vencimiento ?? null,
+    ...(usd ? {
+      importe_original: r2(n(debe) || n(haber)),
+      moneda_original: 'USD',
+      tipo_cambio: tc
+    } : {})
+  }
+}
+
+const _ref = d => [d.serie, d.numero_comprobante ?? d.correlativo ?? d.numero].filter(Boolean).join('-')
+
+/** VENTA / NOTA DE CRÉDITO / NOTA DE DÉBITO (tipo_documento SUNAT 01,03,07,08) */
+function lineasVenta(doc, C) {
+  const avisos = []
+  const esNC = String(doc.tipo_documento) === '07'
+  const base = n(doc.base_imponible ?? (n(doc.total) - n(doc.igv)))
+  const igv  = n(doc.igv)
+  const tot  = n(doc.total) || r2(base + igv)
+  const cxc  = C.cxc_serie || C.cxc_cliente
+
+  if (!cxc)                 avisos.push('Falta configurar la cuenta por cobrar de ventas.')
+  if (!C.ventas_mercaderia) avisos.push('Falta configurar la cuenta de ingreso por ventas.')
+  if (igv > 0 && !C.igv_ventas) avisos.push('Falta configurar la cuenta de IGV de ventas.')
+  if (C.cxc_serie && C.cxc_serie !== C.cxc_cliente) avisos.push(`La serie ${doc.serie} usa su propia cuenta (${C.cxc_serie}).`)
+
+  const d = esNC ? 'haber' : 'debe'    // en una NC todo se invierte
+  const h = esNC ? 'debe'  : 'haber'
+  const L = []
+  const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
+
+  push(cxc, d, tot, `${esNC ? 'NC' : 'Venta'} ${_ref(doc)}`)
+  push(esNC ? (C.devolucion_ventas || C.ventas_mercaderia) : C.ventas_mercaderia, h, base, esNC ? 'Devolución sobre ventas' : 'Venta de mercadería')
+  push(C.igv_ventas, h, igv, 'IGV de ventas')
+  return { lineas: L, avisos }
+}
+
+/** COMPRA de bien, de servicio o recibo por honorarios (tipo_documento '02') */
+function lineasCompra(doc, C) {
+  const avisos = []
+  const esRH  = String(doc.tipo_documento) === '02'
+  const esNC  = String(doc.tipo_documento) === '07'
+  const base  = n(doc.base_imponible ?? (n(doc.total) - n(doc.igv)))
+  const igv   = n(doc.igv)
+  const tot   = n(doc.total) || r2(base + igv)
+  const L = []
+  const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
+  const d = esNC ? 'haber' : 'debe'
+  const h = esNC ? 'debe'  : 'haber'
+
+  if (esRH) {
+    // Recibo por honorarios: el gasto es el bruto; se retiene 8% de renta 4ta.
+    const ret  = n(doc.retencion_4ta ?? (n(doc.retencion) || 0))
+    const neto = r2(base - ret)
+    if (!C.honorarios_rh) avisos.push('Falta configurar la cuenta de honorarios (RH).')
+    if (ret > 0 && !C.retencion_4ta) avisos.push('Falta configurar la cuenta de retención de 4ta categoría.')
+    push(C.honorarios_rh, 'debe', base, `Honorarios ${_ref(doc)}`)
+    push(C.retencion_4ta, 'haber', ret, 'Retención renta 4ta categoría (8%)')
+    push(C.rh_por_pagar || C.cxp_proveedor, 'haber', neto, 'Honorarios por pagar (neto)')
+    if (n(doc.detraccion_monto) > 0) avisos.push(`Detracción de S/ ${n(doc.detraccion_monto).toFixed(2)}: no cambia el asiento, solo condiciona el crédito fiscal.`)
+    return { lineas: L, avisos }
+  }
+
+  const esServicio = !!doc.es_servicio || String(doc.tipo_compra || '').toLowerCase().includes('servicio')
+  const ctaGasto   = doc.cuenta_gasto || (esServicio ? C.servicios_terceros : C.compras_mercaderia)
+  if (!ctaGasto)        avisos.push('Falta configurar la cuenta de compras / servicios.')
+  if (!C.cxp_proveedor) avisos.push('Falta configurar la cuenta por pagar del proveedor.')
+  if (igv > 0 && !C.igv_compras) avisos.push('Falta configurar la cuenta de IGV de compras.')
+
+  push(ctaGasto, d, base, esNC ? 'Nota de crédito de compra' : (esServicio ? 'Servicios de terceros' : 'Compra de mercadería'))
+  push(C.igv_compras, d, igv, 'IGV crédito fiscal')
+  push(C.cxp_proveedor, h, tot, `${esNC ? 'NC compra' : 'Compra'} ${_ref(doc)}`)
+
+  if (n(doc.percepcion_monto) > 0) {
+    push(C.percepcion_igv, 'debe', n(doc.percepcion_monto), 'Percepción IGV por aplicar')
+    push(C.cxp_proveedor, 'haber', n(doc.percepcion_monto), 'Percepción cobrada por el proveedor')
+  }
+  if (n(doc.detraccion_monto) > 0) avisos.push(`Detracción de S/ ${n(doc.detraccion_monto).toFixed(2)}: la cuenta por pagar queda por el total; el depósito se registra aparte.`)
+  if (!esServicio) avisos.push('El ingreso a almacén (existencias / variación de existencias) se contabiliza con la guía de ingreso, no aquí.')
+  return { lineas: L, avisos }
+}
+
+/** COBRO DE CLIENTE (incluye retención de IGV y diferencia de cambio) */
+function lineasCobro(doc, C) {
+  const avisos = []
+  const L = []
+  const monto = n(doc.monto)
+  const ret   = n(doc.monto_retencion)
+  const ctaBanco = doc.cuenta_banco || (String(doc.medio_pago || '').toLowerCase() === 'efectivo' ? C.caja : C.banco_default)
+  if (!ctaBanco)  avisos.push('Falta configurar el banco / caja por defecto.')
+  if (!C.cxc_cliente) avisos.push('Falta configurar la cuenta por cobrar.')
+
+  const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
+  push(ctaBanco, 'debe', monto, `Cobro ${_ref(doc)}`)
+  push(C.retencion_igv_cliente, 'debe', ret, 'Retención de IGV del cliente')
+  push(C.cxc_cliente, 'haber', r2(monto + ret), 'Cancelación de cuenta por cobrar')
+  if (ret > 0 && !C.retencion_igv_cliente) avisos.push('Falta la cuenta de retenciones de IGV: el asiento no cuadraría contra la CxC.')
+
+  const dif = n(doc.diferencia_cambio)
+  if (dif !== 0) {
+    const cta = dif > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida
+    push(cta, dif > 0 ? 'haber' : 'debe', Math.abs(dif), 'Diferencia de cambio')
+  }
+  return { lineas: L, avisos }
+}
+
+/** PAGO A PROVEEDOR */
+function lineasPago(doc, C) {
+  const avisos = []
+  const L = []
+  const monto = n(doc.monto)
+  const ctaBanco = doc.cuenta_banco || (String(doc.medio_pago || '').toLowerCase() === 'efectivo' ? C.caja : C.banco_default)
+  if (!ctaBanco) avisos.push('Falta configurar el banco / caja por defecto.')
+  const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
+  push(C.cxp_proveedor, 'debe', monto, `Pago ${_ref(doc)}`)
+  push(ctaBanco, 'haber', monto, 'Salida de banco / caja')
+  const dif = n(doc.diferencia_cambio)
+  if (dif !== 0) push(dif > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida, dif > 0 ? 'haber' : 'debe', Math.abs(dif), 'Diferencia de cambio')
+  if (String(doc.medio_pago || '').toLowerCase() === 'detraccion') avisos.push('Pago de detracción: sale de tu banco a la cuenta de detracciones del proveedor.')
+  return { lineas: L, avisos }
+}
+
+/** GUÍA DE DESPACHO — el costo de ventas (sale del lote, no del precio) */
+function lineasGuiaDespacho(doc, C) {
+  const avisos = []
+  const costo = n(doc.costo_total)
+  const L = []
+  if (costo <= 0) avisos.push('La guía no tiene costo valorizado: no genera asiento de costo de ventas.')
+  if (costo > 0 && (!C.costo_ventas || !C.salida_existencias)) avisos.push('Faltan las cuentas de costo de ventas / existencias.')
+  if (costo > 0 && C.costo_ventas && C.salida_existencias) {
+    L.push(_linea(C.costo_ventas, costo, 0, `Costo de ventas ${_ref(doc)}`, doc))
+    L.push(_linea(C.salida_existencias, 0, costo, 'Salida de existencias', doc))
+  }
+  return { lineas: L, avisos }
+}
+
+/** GUÍA DE INGRESO — la mercadería entra al almacén */
+function lineasGuiaIngreso(doc, C) {
+  const avisos = []
+  const valor = n(doc.valor_total ?? doc.costo_total)
+  const L = []
+  if (valor > 0 && (!C.existencias || !C.variacion_existencias)) avisos.push('Faltan las cuentas de existencias / variación de existencias.')
+  if (valor > 0 && C.existencias && C.variacion_existencias) {
+    L.push(_linea(C.existencias, valor, 0, `Ingreso a almacén ${_ref(doc)}`, doc))
+    L.push(_linea(C.variacion_existencias, 0, valor, 'Variación de existencias', doc))
+  }
+  return { lineas: L, avisos }
+}
+
+/** GASTO DE TESORERÍA */
+function lineasGasto(doc, C) {
+  const avisos = []
+  const L = []
+  const base = n(doc.base_imponible ?? (n(doc.monto) - n(doc.igv)))
+  const igv  = n(doc.igv)
+  const tot  = n(doc.monto) || r2(base + igv)
+  const ctaGasto = doc.cuenta_gasto || C.gastos_varios
+  const ctaPago  = doc.cuenta_banco || (String(doc.origen_fondo || '').includes('caja') ? C.caja_chica || C.caja : C.banco_default)
+  if (!ctaGasto) avisos.push('Falta configurar la cuenta de gastos diversos.')
+  const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
+  push(ctaGasto, 'debe', base, doc.concepto || 'Gasto')
+  push(C.igv_compras, 'debe', igv, 'IGV crédito fiscal')
+  push(ctaPago, 'haber', tot, 'Salida de banco / caja')
+  return { lineas: L, avisos }
+}
+
+// Mapa origen → (constructor, módulo de config, claves que necesita)
+const MODELOS = {
+  venta:          { fn: lineasVenta,         modulo: 'ventas',    claves: ['cxc_cliente','ventas_mercaderia','igv_ventas','devolucion_ventas','anticipo_cliente'] },
+  compra:         { fn: lineasCompra,        modulo: 'compras',   claves: ['cxp_proveedor','compras_mercaderia','igv_compras','servicios_terceros','honorarios_rh','rh_por_pagar','retencion_4ta','percepcion_igv'] },
+  cobro:          { fn: lineasCobro,         modulo: 'cobranzas', claves: ['banco_default','caja','cxc_cliente','retencion_igv_cliente','dif_cambio_ganancia','dif_cambio_perdida'], extraModulo: 'ventas', extraClaves: ['cxc_cliente'] },
+  pago_proveedor: { fn: lineasPago,          modulo: 'cobranzas', claves: ['banco_default','caja','dif_cambio_ganancia','dif_cambio_perdida'], extraModulo: 'compras', extraClaves: ['cxp_proveedor'] },
+  guia_despacho:  { fn: lineasGuiaDespacho,  modulo: 'ventas',    claves: ['costo_ventas','salida_existencias'] },
+  guia_ingreso:   { fn: lineasGuiaIngreso,   modulo: 'compras',   claves: ['existencias','variacion_existencias'] },
+  gasto:          { fn: lineasGasto,         modulo: 'tesoreria', claves: ['gastos_varios','caja_chica','transferencia_transito'], extraModulo: 'cobranzas', extraClaves: ['banco_default','caja'] }
+}
+
+export const TIPOS_SOPORTADOS = Object.keys(MODELOS)
+
+/** Qué cuentas de configuración alimenta cada tipo de documento (para auditar). */
+export function clavesDeModelo(origenTipo) {
+  const m = MODELOS[origenTipo]
+  if (!m) return []
+  const out = m.claves.map(k => ({ modulo: m.modulo, clave: k }))
+  if (m.extraModulo) out.push(...m.extraClaves.map(k => ({ modulo: m.extraModulo, clave: k })))
+  return out
+}
+export const ETIQUETA_TIPO = {
+  venta: 'Factura / boleta de venta', compra: 'Factura de compra', cobro: 'Cobro de cliente',
+  pago_proveedor: 'Pago a proveedor', guia_despacho: 'Guía de despacho (costo de ventas)',
+  guia_ingreso: 'Guía de ingreso (almacén)', gasto: 'Gasto de tesorería'
+}
+
+/** Resuelve todas las cuentas que necesita un tipo de documento. */
+async function _cuentasPara(origenTipo, doc, empresaId) {
+  const m = MODELOS[origenTipo]
+  if (!m) return {}
+  const moneda = String(doc?.moneda || 'PEN').toUpperCase()
+  const C = await cuentasDe(m.modulo, m.claves, empresaId, moneda)
+  if (m.extraModulo) Object.assign(C, await cuentasDe(m.extraModulo, m.extraClaves, empresaId, moneda))
+  if (origenTipo === 'venta' && doc?.serie) C.cxc_serie = await cuentaDeSerieVenta(doc.serie, empresaId, moneda)
+  return C
+}
+
+/** Plan de cuentas de la empresa como Map(codigo → fila), con marca de padre. */
+async function _mapaCuentas(empresaId) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  if (!emp) return new Map()
+  const { data } = await supabase.from('plan_cuentas')
+    .select('codigo,nombre,moneda,activo,nivel,codigo_padre,naturaleza_saldo,grupo_reporte')
+    .eq('empresa_id', emp)
+  const filas = data || []
+  const padres = new Set(filas.map(f => f.codigo_padre).filter(Boolean))
+  const m = new Map()
+  for (const f of filas) m.set(String(f.codigo), { ...f, es_padre: padres.has(f.codigo) })
+  return m
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 3. PREVISUALIZAR (sin guardar nada) — lo que consume el tab de Apuntes
+// ════════════════════════════════════════════════════════════════════════════
+export async function previsualizarAsiento({ origenTipo, doc, empresaId = null }) {
+  const emp = empresaId ?? doc?.empresa_id ?? empresaTrabajoCtx()
+  const m = MODELOS[origenTipo]
+  if (!m) return { lineas: [], avisos: [`Este tipo de documento (${origenTipo}) todavía no tiene modelo contable.`], totalDebe: 0, totalHaber: 0, cuadra: false, soportado: false }
+
+  const C = await _cuentasPara(origenTipo, doc, emp)
+  const { lineas, avisos } = m.fn(doc || {}, C)
+  const totalDebe  = r2(lineas.reduce((a, l) => a + n(l.debe), 0))
+  const totalHaber = r2(lineas.reduce((a, l) => a + n(l.haber), 0))
+
+  const est = doc?.fecha ? await estadoPeriodo(doc.fecha, emp) : 'inexistente'
+
+  // ── El portero: documento primero, líneas después ──────────────────────
+  const mapa = await _mapaCuentas(emp)
+  const hallazgos = [
+    ...validarDocumento(origenTipo, doc || {}, { estadoPeriodo: est, empresaId: emp }),
+    ...validarLineas(lineas, { cuentas: mapa, doc: doc || {}, empresaId: emp }),
+    // Los avisos que vienen del constructor (falta configurar X) entran como avisos.
+    ...avisos.map(a => ({ codigo: 'C00', nivel: AVISO, mensaje: a }))
+  ]
+  const resumen = resumirHallazgos(hallazgos)
+
+  return {
+    lineas, avisos, totalDebe, totalHaber,
+    hallazgos, ...resumen,
+    diferencia: r2(totalDebe - totalHaber),
+    cuadra: Math.abs(totalDebe - totalHaber) < 0.01 && lineas.length > 0,
+    soportado: true, periodo: periodoDe(doc?.fecha), estadoPeriodo: est, empresaId: emp,
+    cuentas: mapa
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 4. ASIENTO REAL de un documento
+// ════════════════════════════════════════════════════════════════════════════
+export async function asientoDeDocumento(origenTipo, origenId, empresaId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  if (!origenId) return null
+  let q = supabase.from('journal_entries').select('*')
+    .eq('origen_tipo', origenTipo).eq('origen_id', origenId).neq('status', 'reversado')
+  if (emp) q = q.eq('empresa_id', emp)
+  const { data } = await q.limit(1)
+  if (!data?.length) return null
+  const asiento = data[0]
+  const { data: lineas } = await supabase.from('journal_entry_lines')
+    .select('*, plan_cuentas(codigo, nombre)').eq('journal_entry_id', asiento.id).order('id')
+  return { ...asiento, lineas: lineas || [] }
+}
+
+/** Historial completo (incluye los reversados) — pestaña de auditoría. */
+export async function historialAsientos(origenTipo, origenId, empresaId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  let q = supabase.from('journal_entries').select('*')
+    .eq('origen_tipo', origenTipo).eq('origen_id', origenId).order('id')
+  if (emp) q = q.eq('empresa_id', emp)
+  const { data } = await q
+  return data || []
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 5. APLICAR — reversa el anterior y crea el nuevo (idempotente)
+// ════════════════════════════════════════════════════════════════════════════
+export async function aplicarAsiento({ origenTipo, origenId, doc, empresaId = null, userId = null, glosa = null, motivo = 'Regeneración' }) {
+  const emp = empresaId ?? doc?.empresa_id ?? empresaTrabajoCtx()
+  if (!origenId) throw new Error('aplicarAsiento: falta el id del documento origen')
+
+  const prev = await previsualizarAsiento({ origenTipo, doc, empresaId: emp })
+  if (!prev.soportado)      return { ok: false, motivo: 'sin_modelo', detalle: prev.avisos[0] }
+  if (prev.lineas.length === 0) return { ok: false, motivo: 'sin_lineas', detalle: 'El documento no genera movimiento contable.' }
+  // El portero manda: con un solo ERROR no se graba nada.
+  if (prev.bloquea) {
+    return { ok: false, motivo: 'validacion',
+             detalle: prev.errores.map(e => `[${e.codigo}] ${e.mensaje}`).join(' · '),
+             hallazgos: prev.hallazgos }
+  }
+  if (!prev.cuadra)         return { ok: false, motivo: 'descuadre', detalle: `Debe ${prev.totalDebe} ≠ Haber ${prev.totalHaber}. No se graba un asiento descuadrado.` }
+
+  await asegurarPeriodoAbierto(doc.fecha, emp)
+
+  // 1) Reversar el asiento vivo anterior (si lo hay). Nunca se borra.
+  const vivo = await asientoDeDocumento(origenTipo, origenId, emp)
+  if (vivo) await reversarAsiento(vivo.id, userId, motivo)
+
+  // 2) Crear el nuevo
+  const glosaFinal = (glosa || await glosaDe(origenTipo, origenId, emp) || '').trim()
+  const entry = await crearAsientoContable({
+    fecha: doc.fecha,
+    descripcion: glosaFinal || `${ETIQUETA_TIPO[origenTipo] || origenTipo} ${_ref(doc)}`.trim(),
+    documento_referencia: _ref(doc),
+    periodo_contable: periodoDe(doc.fecha),
+    tipo_movimiento: origenTipo,
+    tipo_documento: doc.tipo_documento || null,
+    contact_id: doc.contact_id || null,
+    created_by: userId,
+    lineas: prev.lineas,
+    tipo_cambio: n(doc.tipo_cambio) || 1,
+    empresa_id: emp,
+    origen_tipo: origenTipo,
+    origen_id: origenId,
+    serie_comprobante: doc.serie || null,
+    correlativo_comprobante: doc.numero_comprobante ?? doc.correlativo ?? null,
+    generado_automatico: true
+  })
+  return { ok: true, asiento: entry, regenerado: !!vivo, avisos: prev.avisos }
+}
+
+/** Quita el asiento de un documento (anulación / eliminación): lo reversa. */
+export async function quitarAsiento({ origenTipo, origenId, empresaId = null, userId = null, motivo = 'Documento anulado' }) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  const vivo = await asientoDeDocumento(origenTipo, origenId, emp)
+  if (!vivo) return { ok: true, nada: true }
+  const est = await estadoPeriodo(vivo.fecha, emp)
+  if (est === 'cerrado') throw new Error(`El asiento ${vivo.numero_asiento} está en el período ${vivo.periodo_contable}, que está CERRADO. Reábrelo para poder anularlo.`)
+  await reversarAsiento(vivo.id, userId, motivo)
+  return { ok: true, reversado: vivo.numero_asiento }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 6. GLOSAS DEL DOCUMENTO (las escribe el usuario en el tab de Apuntes)
+// ════════════════════════════════════════════════════════════════════════════
+export async function glosaDe(origenTipo, origenId, empresaId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  if (!origenId || !emp) return null
+  const { data } = await supabase.from('glosas_contables').select('glosa')
+    .eq('empresa_id', emp).eq('origen_tipo', origenTipo).eq('origen_id', origenId).limit(1)
+  return data?.length ? data[0].glosa : null
+}
+
+export async function guardarGlosa(origenTipo, origenId, glosa, empresaId = null, userId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  if (!origenId || !emp) return false
+  const txt = String(glosa || '').trim()
+  if (!txt) {
+    await supabase.from('glosas_contables').delete()
+      .eq('empresa_id', emp).eq('origen_tipo', origenTipo).eq('origen_id', origenId)
+    return true
+  }
+  const { error } = await supabase.from('glosas_contables').upsert({
+    empresa_id: emp, origen_tipo: origenTipo, origen_id: origenId,
+    glosa: txt, created_by: userId, updated_at: new Date().toISOString()
+  }, { onConflict: 'empresa_id,origen_tipo,origen_id' })
+  if (error) { console.error('guardarGlosa:', error); return false }
+  return true
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 7. REGENERACIÓN MASIVA — "Generar / regenerar asientos"
+// ════════════════════════════════════════════════════════════════════════════
+// Tablas reales y su columna de fecha. OJO: cada módulo nombró su fecha a su
+// manera (fecha_emision, fecha_guia, fecha). Por eso existe el normalizador.
+const FUENTES = {
+  venta:          { tabla: 'ventas',               fecha: 'fecha_emision' },
+  compra:         { tabla: 'compras',              fecha: 'fecha_emision' },
+  cobro:          { tabla: 'cobros',               fecha: 'fecha' },
+  pago_proveedor: { tabla: 'pagos_proveedores',    fecha: 'fecha' },
+  guia_despacho:  { tabla: 'guias_despacho_venta', fecha: 'fecha_guia' },
+  guia_ingreso:   { tabla: 'guias_ingreso_compra', fecha: 'fecha_guia' },
+  gasto:          { tabla: 'gastos',               fecha: 'fecha' }
+}
+
+// ── NORMALIZADOR ────────────────────────────────────────────────────────────
+// Traduce la fila real de cada tabla al "documento canónico" que entienden los
+// constructores de líneas. Es la pieza que evita tener siete motores distintos:
+// un solo lenguaje contable, siete dialectos de base de datos.
+//   fecha · serie · numero_comprobante · tipo_documento · contact_id · moneda
+//   tipo_cambio · base_imponible · igv · total · anulado
+export function normalizarDoc(origenTipo, f) {
+  if (!f) return null
+  const base = { ...f, _tabla: FUENTES[origenTipo]?.tabla }
+  switch (origenTipo) {
+    case 'venta': return { ...base,
+      fecha: f.fecha_emision, numero_comprobante: f.correlativo || f.numero,
+      tipo_documento: f.tipo_comprobante, anulado: f.estado === 'anulada' }
+    case 'compra': return { ...base,
+      fecha: f.fecha_emision, numero_comprobante: f.numero,
+      tipo_documento: f.tipo_comprobante,
+      moneda: f.currency || f.moneda || 'PEN',
+      base_imponible: n(f.base_imponible_gravada) + n(f.base_imponible_no_gravada) +
+                      n(f.monto_exonerado) + n(f.monto_no_gravado),
+      igv: n(f.igv_gravado),
+      es_servicio: String(f.tipo_compra || '').toLowerCase() === 'servicio',
+      anulado: f.comprobante_anulado === true }
+    case 'cobro':
+    case 'pago_proveedor': return { ...base,
+      numero_comprobante: f.referencia || f.numero_operacion || String(f.id) }
+    case 'guia_despacho':
+    case 'guia_ingreso': return { ...base,
+      fecha: f.fecha_guia, numero_comprobante: f.numero_guia }
+    case 'gasto': return { ...base,
+      numero_comprobante: f.numero_recibo, concepto: f.detalle,
+      base_imponible: n(f.monto), igv: 0, anulado: f.anulado === true }
+    default: return base
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// PUNTO DE ENTRADA ÚNICO para los módulos
+// ════════════════════════════════════════════════════════════════════════════
+// Todo módulo que quiera contabilizar un documento llama SOLO a esto. Tres
+// garantías que hacen que se pueda enchufar en código de producción:
+//
+//   1. NUNCA LANZA. Si algo falla, devuelve { ok:false, detalle } y escribe en
+//      consola. Un problema contable jamás debe tumbar el guardado de una
+//      factura: el documento es el hecho real, el asiento es su reflejo.
+//   2. Respeta el interruptor: con el flag apagado no hace absolutamente nada.
+//   3. Es idempotente: llamarlo dos veces deja un solo asiento vivo.
+export async function contabilizarDocumento({ origenTipo, origenId, doc = null, empresaId = null, userId = null, activo = true }) {
+  if (!activo) return { ok: false, motivo: 'apagado' }
+  try {
+    const documento = doc ? normalizarDoc(origenTipo, doc) : await leerDocumento(origenTipo, origenId, empresaId)
+    if (!documento) return { ok: false, motivo: 'sin_documento', detalle: 'No se encontró el documento.' }
+    return await aplicarAsiento({ origenTipo, origenId, doc: documento, empresaId, userId })
+  } catch (e) {
+    console.error(`contabilizarDocumento(${origenTipo} ${origenId}):`, e)
+    return { ok: false, motivo: 'error', detalle: e.message }
+  }
+}
+
+/** Espejo del anterior para anulaciones. Tampoco lanza. */
+export async function descontabilizarDocumento({ origenTipo, origenId, empresaId = null, userId = null, motivo = 'Documento anulado', activo = true }) {
+  if (!activo) return { ok: false, motivo: 'apagado' }
+  try { return await quitarAsiento({ origenTipo, origenId, empresaId, userId, motivo }) }
+  catch (e) {
+    console.error(`descontabilizarDocumento(${origenTipo} ${origenId}):`, e)
+    return { ok: false, motivo: 'error', detalle: e.message }
+  }
+}
+
+/** Lee un documento de su propia tabla (lo usa el tab de apuntes del detalle). */
+export async function leerDocumento(origenTipo, origenId, empresaId = null) {
+  const fuente = FUENTES[origenTipo]
+  if (!fuente || !origenId) return null
+  const emp = empresaId ?? empresaTrabajoCtx()
+  let q = supabase.from(fuente.tabla).select('*').eq('id', origenId)
+  if (emp) q = q.eq('empresa_id', emp)
+  const { data } = await q.limit(1)
+  return data?.length ? normalizarDoc(origenTipo, data[0]) : null
+}
+
+/**
+ * Recorre los documentos de un rango y deja cada uno con su asiento al día.
+ * Devuelve el detalle para que la pantalla muestre qué pasó con cada documento
+ * (es un reporte, no un "listo": el usuario tiene que poder auditarlo).
+ */
+export async function regenerarAsientos({ desde, hasta, tipos = TIPOS_SOPORTADOS, empresaId = null, userId = null, soloFaltantes = false, onProgreso = null }) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  const { lista, faltan } = await configContableLista(emp)
+  if (!lista) {
+    return { ok: false, motivo: 'config_incompleta',
+             detalle: `Faltan cuentas obligatorias por configurar: ${faltan.map(f => `${f.modulo}/${f.clave}`).join(', ')}` }
+  }
+
+  const resultados = []
+  for (const tipo of tipos) {
+    const fuente = FUENTES[tipo]
+    if (!fuente) continue
+    let q = supabase.from(fuente.tabla).select('*').gte(fuente.fecha, desde).lte(fuente.fecha, hasta)
+    if (emp) q = q.eq('empresa_id', emp)
+    const { data, error } = await q
+    if (error) { resultados.push({ tipo, id: null, estado: 'error', detalle: error.message }); continue }
+
+    for (const fila of data || []) {
+      const doc = normalizarDoc(tipo, fila)
+      if (doc.anulado === true || /anulad/i.test(String(fila.estado || ''))) {
+        try {
+          const r = await quitarAsiento({ origenTipo: tipo, origenId: doc.id, empresaId: emp, userId })
+          if (!r.nada) resultados.push({ tipo, id: doc.id, ref: _ref(doc), estado: 'reversado', detalle: r.reversado })
+        } catch (e) { resultados.push({ tipo, id: doc.id, ref: _ref(doc), estado: 'error', detalle: e.message }) }
+        continue
+      }
+      if (soloFaltantes && await asientoDeDocumento(tipo, doc.id, emp)) {
+        resultados.push({ tipo, id: doc.id, ref: _ref(doc), estado: 'omitido', detalle: 'Ya tenía asiento' })
+        continue
+      }
+      try {
+        const r = await aplicarAsiento({ origenTipo: tipo, origenId: doc.id, doc, empresaId: emp, userId })
+        resultados.push({
+          tipo, id: doc.id, ref: _ref(doc),
+          estado: r.ok ? (r.regenerado ? 'regenerado' : 'creado') : 'omitido',
+          detalle: r.ok ? (r.asiento?.numero_asiento || '') : r.detalle
+        })
+      } catch (e) {
+        resultados.push({ tipo, id: doc.id, ref: _ref(doc), estado: 'error', detalle: e.message })
+      }
+      if (onProgreso) onProgreso(resultados.length)
+    }
+  }
+  const cuenta = k => resultados.filter(r => r.estado === k).length
+  return {
+    ok: true, resultados,
+    resumen: { creados: cuenta('creado'), regenerados: cuenta('regenerado'),
+               reversados: cuenta('reversado'), omitidos: cuenta('omitido'), errores: cuenta('error') }
+  }
+}

@@ -3235,7 +3235,9 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Revertir/eliminar sigue borrando asientos que ya existían.
 // Para reactivar: poner true.
 // ============================================================================
-const ASIENTOS_COBRANZAS = false
+// El interruptor vive en config-asientos-auto.js junto con los demás.
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js'
+const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
 // MULTIEMPRESA (2026-11-09): todo lo que nace de un documento lleva la empresa
@@ -3263,15 +3265,18 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   const descripcion = `Cobro ${_descDocCP(cxc)}`
 
   let asientoId = null
-  if (ASIENTOS_COBRANZAS) try {
-    const asiento = await generarAsientoCobroCliente({
-      cobroId: cobro.id, monto, cxcId: cxc.id, bancoId,
-      medioPago: cobro.medio_pago, fecha: cobro.fecha, descripcion, userId: user?.db_id,
-      monedaDoc: cxc.moneda || 'PEN', tcDoc: parseFloat(cxc.tipo_cambio) || 1,
-      tcCobro: parseFloat(cobro.tipo_cambio) || parseFloat(cxc.tipo_cambio) || 1, contactId: cxc.contact_id
+  // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
+  {
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js')
+    const r = await contabilizarDocumento({
+      origenTipo: 'cobro', origenId: cobro.id,
+      doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
+      userId: user?.db_id, activo: ASIENTOS_COBRANZAS
     })
-    if (asiento?.id) { asientoId = asiento.id; await updateCobro(cobro.id, { asiento_id: asiento.id }) }
-  } catch (e) {
+    if (r.ok && r.asiento?.id) { asientoId = r.asiento.id; await updateCobro(cobro.id, { asiento_id: asientoId }) }
+    else if (ASIENTOS_COBRANZAS && !r.ok && r.motivo !== 'sin_lineas') showToast('⚠️ Asiento no generado: ' + (r.detalle || ''), 'warning')
+  }
+  if (false) try {
     console.warn('Asiento de cobro no generado:', e.message)
     showToast('⚠️ Asiento no generado: ' + e.message, 'warning')
   }
@@ -3307,15 +3312,18 @@ async function _aplicarEfectosPago(pago, cxp) {
   const descripcion = `Pago proveedor ${_descDocCP(cxp)}`
 
   let asientoId = null
-  if (ASIENTOS_COBRANZAS) try {
-    const asiento = await generarAsientoPagoProveedor({
-      pagoId: pago.id, monto, compraId: cxp.compra_id, bancoId,
-      moneda: cxp.moneda || pago.moneda || 'PEN', fecha: pago.fecha, descripcion, userId: user?.db_id,
-      tcDoc: parseFloat(cxp.tipo_cambio) || 1,
-      tcPago: parseFloat(pago.tipo_cambio) || parseFloat(cxp.tipo_cambio) || 1, contactId: cxp.contact_id
+  // Motor C1 (reemplaza a generarAsientoPagoProveedor).
+  {
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js')
+    const r = await contabilizarDocumento({
+      origenTipo: 'pago_proveedor', origenId: pago.id,
+      doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
+      userId: user?.db_id, activo: ASIENTOS_COBRANZAS
     })
-    if (asiento?.id) { asientoId = asiento.id; await updatePagoProveedor(pago.id, { asiento_id: asiento.id }) }
-  } catch (e) {
+    if (r.ok && r.asiento?.id) { asientoId = r.asiento.id; await updatePagoProveedor(pago.id, { asiento_id: asientoId }) }
+    else if (ASIENTOS_COBRANZAS && !r.ok && r.motivo !== 'sin_lineas') showToast('⚠️ Asiento no generado: ' + (r.detalle || ''), 'warning')
+  }
+  if (false) try {
     console.warn('Asiento de pago no generado:', e.message)
     showToast('⚠️ Asiento no generado: ' + e.message, 'warning')
   }

@@ -244,6 +244,21 @@ export async function renderEditorCronograma(containerId, opciones = {}) {
   _pintar(containerId)
 }
 
+/** 2026-12-05: el usuario escribe la fecha de vencimiento del comprobante → pasa a la ÚLTIMA cuota
+ *  (cronograma personalizado si difiere del término). No acepta una fecha anterior a la emisión ni a la cuota previa. */
+export function fijarVencimientoUltimaCuota(containerId, fecha) {
+  const e = _cronogramas.get(containerId)
+  if (!e || !fecha || !e.cuotas.length) return { ok: false }
+  const ult = e.cuotas[e.cuotas.length - 1]
+  const prev = e.cuotas.length > 1 ? e.cuotas[e.cuotas.length - 2].fecha_vencimiento : e.fechaEmision
+  if (fecha < prev) return { ok: false, motivo: `No puede ser anterior a ${prev.split('-').reverse().join('/')}` }
+  if (ult.fecha_vencimiento === fecha) return { ok: true }
+  ult.fecha_vencimiento = fecha
+  e.personalizado = true
+  _pintar(containerId)
+  return { ok: true }
+}
+
 /** Recalcula el cronograma cuando cambia el total o la fecha del documento. */
 export function actualizarCronograma(containerId, { total, fechaEmision } = {}) {
   const e = _cronogramas.get(containerId)

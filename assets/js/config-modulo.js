@@ -432,8 +432,9 @@ function _leerListaIGV(id) {
   if (lista.some(t => !t.etiqueta)) return { error: 'Cada tipo de IGV necesita un nombre.' }
   if (lista.some(t => t.igv < 0 || t.ipm < 0 || t.igv + t.ipm > 100)) return { error: 'IGV e IPM deben estar entre 0 y 100 (suma máxima 100).' }
   if (!lista.some(t => t.activo && !t.incluido)) return { error: 'Debe quedar al menos un tipo de IGV activo (sin "incluido").' }
-  const claves = lista.filter(t => t.activo).map(t => Math.round((t.igv + t.ipm) * 10000) + (t.incluido ? 'i' : ''))
-  if (new Set(claves).size !== claves.length) return { error: 'Hay dos tipos activos con el mismo % (y mismo "incluido"): desactiva uno.' }
+  // Mismo % y mismo «incluido» SÍ se permite (ej. «Exonerado 0%» e «Inafecto 0%»): solo no pueden repetir nombre.
+  const nombres = lista.filter(t => t.activo).map(t => t.etiqueta.toLowerCase())
+  if (new Set(nombres).size !== nombres.length) return { error: 'Hay dos tipos activos con el mismo nombre: cámbiale el nombre a uno (ej. «0% — Inafecto»).' }
   return { lista }
 }
 
@@ -531,7 +532,10 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
       </div>` : ''}
     </div>
 
-    <div class="card" style="margin-top:16px;">
+    <!-- Las cuatro tarjetas de abajo van en rejilla de 2 columnas: cada una es
+         corta, y una debajo de otra alargaban la página sin necesidad. -->
+    <div class="cfg-grid2">
+    <div class="card">
       <div class="card-header"><h3 class="card-title">🤝 CRM y catálogo web</h3></div>
       <div class="cfg-body">
         <div class="cfg-fila">
@@ -544,7 +548,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px;">
+    <div class="card">
       <div class="card-header"><h3 class="card-title">🎬 Animación de carga (este navegador)</h3></div>
       <div class="cfg-body">
         <div class="cfg-fila">
@@ -557,7 +561,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px;">
+    <div class="card">
       <div class="card-header"><h3 class="card-title">🔌 APIs externas (todo el sistema)</h3></div>
       <div class="cfg-body">
         <div class="cfg-fila">
@@ -573,7 +577,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
       </div>
     </div>
 
-    <div class="card" style="margin-top:16px;">
+    <div class="card">
       <div class="card-header"><h3 class="card-title">🧹 Datos y caché</h3></div>
       <div class="cfg-body">
         <div class="cfg-fila">
@@ -590,6 +594,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
           </div>
         </div>
       </div>
+    </div>
     </div>`
 
   _bindConfig(modulo, campos, opciones.onGuardar)

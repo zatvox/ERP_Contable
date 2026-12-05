@@ -203,3 +203,13 @@ function initTabsVentas() {
   // agrega abrir/cerrar y resaltar el grupo activo.
   initModuleNavDropdowns('#ventasTabs')
 }
+
+
+// ── Vista previa de apuntes contables en los modales de registro (C2, 2026-12-04)
+// Solo lee el formulario y muestra el asiento que se generaría. No escribe nada,
+// así que es seguro tenerlo activo mientras el módulo sigue en producción.
+document.addEventListener('DOMContentLoaded', () => {
+  import('../shared/apuntes-previo.js')
+    .then(m => m.montarApuntesPreviosDeLaPagina())
+    .catch(e => console.warn('apuntes previos (ventas):', e))
+})

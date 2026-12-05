@@ -764,13 +764,13 @@
 }
 
 #tabla-detalle-nueva-importacion + div .modal-label {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
 #tabla-detalle-nueva-importacion + div .modal-value {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -942,7 +942,7 @@
 #totalNetoNueva,
 #totalGrossNueva,
 #totalValorNueva {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--text-primary);
   display: block;

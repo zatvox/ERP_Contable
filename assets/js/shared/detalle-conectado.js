@@ -291,6 +291,7 @@ export async function montarConexiones(destino, tipo, id, opc = {}) {
     if (!d) { host.innerHTML = ''; host.style.display = 'none'; return }
     host.style.display = ''
     host.innerHTML = _htmlBloque(d, { k: _ALIAS[tipo] || tipo, id })
+    _montarApuntesContables(host, tipo, id)
     host.onclick = ev => {
       const mr = ev.target.closest('[data-dc-resto]'); if (mr) { const r = mr.nextElementSibling; r.hidden = !r.hidden; mr.textContent = r.hidden ? `+${r.children.length} más` : 'Ver menos'; return }
       if (ev.target.closest('[data-dc-toggle],[data-dc-mas]')) return _alternarDetalle(host, ev.target.closest('[data-dc-mas]') ? true : undefined)
@@ -497,3 +498,42 @@ function _enganchar() {
 
 window.abrirCajonDoc = abrirCajon
 window.montarConexiones = montarConexiones
+
+
+// ── APUNTES CONTABLES (C2, 2026-12-03) ───────────────────────────────────────
+// Un bloque plegado debajo de las conexiones: muestra el asiento del documento
+// (o su vista previa si todavía no tiene). Solo lectura; lo único editable es
+// la glosa. Ver shared/apuntes-contables.js para las reglas completas.
+const _TIPO_CONTABLE = {
+  venta: 'venta', compra: 'compra', cobro: 'cobro', pago: 'pago_proveedor',
+  guia_despacho: 'guia_despacho', guia_ingreso: 'guia_ingreso'
+}
+
+function _montarApuntesContables(host, tipo, id) {
+  const origenTipo = _TIPO_CONTABLE[tipo]
+  if (!origenTipo || !id) return
+  if (host.querySelector(':scope > .dc-apuntes')) host.querySelector(':scope > .dc-apuntes').remove()
+
+  const det = document.createElement('details')
+  det.className = 'dc-apuntes'
+  det.style.cssText = 'margin-top:10px;border-top:1px solid var(--border-color,#e3e3e3);padding-top:8px'
+  det.innerHTML = '<summary style="cursor:pointer;font-size:12px;font-weight:600">📒 Apuntes contables</summary>' +
+                  '<div class="dc-apuntes-host" style="margin-top:8px"></div>'
+  host.appendChild(det)
+
+  let montado = false
+  det.addEventListener('toggle', async () => {
+    if (!det.open || montado) return
+    montado = true
+    const cuerpo = det.querySelector('.dc-apuntes-host')
+    cuerpo.textContent = 'Calculando apuntes…'
+    try {
+      const m = await import('./apuntes-contables.js')
+      const ok = await m.montarApuntesDesdeBD(cuerpo, { origenTipo, origenId: id })
+      if (!ok) cuerpo.textContent = 'No se encontró el documento para calcular sus apuntes.'
+    } catch (e) {
+      console.warn('apuntes contables:', e)
+      cuerpo.textContent = 'No se pudieron cargar los apuntes contables.'
+    }
+  })
+}

@@ -99,6 +99,7 @@ window.anularCompra = async function (id) {
 
         _invalidarCacheCompras()
         showToast(`${comprobante} anulada ✅`, 'success')
+        if (compra.orden_compra_id) { try { await (await import('./oc-facturacion.js')).recalcularEstadoOC(compra.orden_compra_id) } catch (e) { console.warn('OC no recalculada:', e) } }
         await renderCompras(true)
       }
     })

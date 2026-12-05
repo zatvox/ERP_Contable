@@ -22,7 +22,9 @@
         <li><a href="crm.html" data-page="crm">&#129309; CRM</a></li>
         <li><a href="cobranzas.html" data-page="cobranzas">&#128176; Cobranza y pagos</a></li>
         <li><a href="tesoreria.html" data-page="tesoreria">&#128179; Tesorería</a></li>
-        <li><a href="tareas.html" data-page="tareas">&#9989; Tareas</a></li>
+        <!-- Módulo Tareas oculto a pedido (2026-12-04). Para volver a mostrarlo, quita este comentario.
+
+        <li><a href="tareas.html" data-page="tareas">&#9989; Tareas</a></li> -->
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
@@ -563,8 +565,8 @@
             </div>
             <div class="form-group" id="nqFechaVencimientoGroup">
               <label>Fecha Vencimiento</label>
-              <input type="date" id="nqFechaVencimiento" readonly title="La calcula el cronograma de pago: es el vencimiento de la última cuota">
-              <small style="color:var(--text-secondary); font-size:0.72rem;">La define el cronograma de abajo.</small>
+              <input type="date" id="nqFechaVencimiento" onchange="window.onCambiarVencimientoCompra?.()" title="Editable: mueve el vencimiento de la última cuota del cronograma de pago">
+              <small style="color:var(--text-secondary); font-size:0.72rem;">Editable · se sincroniza con la última cuota del cronograma.</small>
             </div>
           </div>
           <div class="grid grid-3">
@@ -647,62 +649,77 @@
 
         <!-- BODY: Servicio/Gasto -->
         <div class="tc-body" id="tcBodyServicio" style="padding: 20px; display:none;">
-          <div class="form-group">
-            <label>Descripción *</label>
-            <input type="text" id="csDescripcion" placeholder="Ej: Servicio de transporte">
+          <div style="padding:12px 14px;background:var(--bg-secondary);border-radius:var(--radius-md);border-left:3px solid var(--color-info);font-size:.88rem;line-height:1.6;margin-bottom:16px;">
+            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.4px;color:var(--text-secondary);">Servicio / gasto</div>
+            <div style="color:var(--text-secondary);">Sin producto ni stock (transporte, luz, agua, honorarios, estampado…). IGV y total se calculan solos y puedes editarlos para cuadrar redondeos contra el comprobante.</div>
           </div>
-          <!-- Orden de servicio (transformación): opcional · SQL 178 -->
-          <div class="form-group" style="border:1px dashed var(--border-color);border-radius:8px;padding:10px 12px;">
-            <label>🧵 Orden de servicio (estampado) — opcional</label>
-            <select id="csOS" onmousedown="window._csOSCargar && window._csOSCargar()" onchange="window._csOSCambio()"><option value="">— No es de una orden de servicio —</option></select>
-            <div id="csOSBox" style="display:none;margin-top:8px;">
-              <div id="csOSInfo" style="margin-bottom:8px;padding:8px 10px;border-radius:6px;background:var(--bg-secondary);font-size:.85rem;"></div>
-              <div class="grid grid-3">
-                <div class="form-group"><label>Metros facturados *</label><input type="number" id="csOSMetros" step="0.01" min="0" oninput="window._csOSCalc()"></div>
-                <div class="form-group"><label>Precio por metro (sin IGV) *</label><input type="number" id="csOSPrecio" step="0.0001" min="0" oninput="window._csOSCalc()"></div>
-                <div class="form-group"><label>Subtotal</label><input type="text" id="csOSSub" readonly disabled></div>
+
+          <div style="margin-bottom:18px;">
+            <strong style="display:block;margin:0 0 10px;color:var(--text-secondary);font-size:.85rem;text-transform:uppercase;letter-spacing:.03em;">Concepto</strong>
+            <div class="form-group">
+              <label>Descripción *</label>
+              <input type="text" id="csDescripcion" placeholder="Ej: Servicio de transporte">
+            </div>
+            <!-- Orden de servicio (transformación): opcional · SQL 180 -->
+            <div class="form-group" style="border:1px dashed var(--border-color);border-radius:8px;padding:10px 12px;">
+              <label>🧵 Orden de servicio (estampado) — opcional</label>
+              <select id="csOS" onmousedown="window._csOSCargar && window._csOSCargar()" onchange="window._csOSCambio()"><option value="">— No es de una orden de servicio —</option></select>
+              <div id="csOSBox" style="display:none;margin-top:8px;">
+                <div id="csOSInfo" style="margin-bottom:8px;padding:8px 10px;border-radius:6px;background:var(--bg-secondary);font-size:.85rem;"></div>
+                <div class="grid grid-3">
+                  <div class="form-group"><label>Metros facturados *</label><input type="number" id="csOSMetros" step="0.01" min="0" oninput="window._csOSCalc()"></div>
+                  <div class="form-group"><label>Precio por metro (sin IGV) *</label><input type="number" id="csOSPrecio" step="0.0001" min="0" oninput="window._csOSCalc()"></div>
+                  <div class="form-group"><label>Subtotal</label><input type="text" id="csOSSub" readonly disabled></div>
+                </div>
+                <small style="color:var(--text-secondary);">Es un servicio (no mercadería): lleva detracción y su costo se suma al costo por metro de la tela estampada. Cuenta de gasto no es necesaria.</small>
               </div>
-              <small style="color:var(--text-secondary);">Es un servicio (no mercadería): lleva detracción y su costo se suma al costo por metro de la tela estampada. Cuenta de gasto no es necesaria.</small>
+            </div>
+            <div class="form-group">
+              <label>Cuenta de Gasto *</label>
+              <select id="csCuentaGasto"><option value="">-- Selecciona --</option></select>
             </div>
           </div>
-          <div class="form-group">
-            <label>Cuenta de Gasto *</label>
-            <select id="csCuentaGasto">
-              <option value="">-- Selecciona --</option>
-            </select>
-          </div>
-          <div class="grid grid-2">
-            <div class="form-group">
-              <label>Tipo de Pago</label>
-              <select id="csTipoPago">
-                <option value="credito" selected>Crédito</option>
-                <option value="contado">Contado</option>
-              </select>
+
+          <div style="margin-bottom:18px;">
+            <strong style="display:block;margin:0 0 10px;color:var(--text-secondary);font-size:.85rem;text-transform:uppercase;letter-spacing:.03em;">Importes</strong>
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label>Tipo de Pago</label>
+                <select id="csTipoPago"><option value="credito" selected>Crédito</option><option value="contado">Contado</option></select>
+              </div>
+              <div class="form-group">
+                <label>Tipo de IGV</label>
+                <select id="csIGV" onchange="window._csCambio()"><option value="18" selected>18%</option></select>
+              </div>
             </div>
-            <div class="form-group">
-              <label>IGV (%)</label>
-              <select id="csIGV" onchange="window.calcularCompraServicio()">
-                <option value="18" selected>18%</option>
-                <option value="10">10%</option>
-                <option value="0">Exonerado</option>
-              </select>
+            <div class="grid grid-3">
+              <div class="form-group">
+                <label id="csSubLbl">Subtotal *</label>
+                <input type="number" id="csSubtotal" placeholder="0.00" step="0.01" min="0" oninput="window._csCambio()">
+              </div>
+              <div class="form-group">
+                <label>IGV <small style="text-transform:none;">(editable)</small></label>
+                <input type="number" id="csIGVMonto" placeholder="0.00" step="0.01" min="0" oninput="window._csEditar('igv')">
+              </div>
+              <div class="form-group">
+                <label>Total <small style="text-transform:none;">(editable)</small></label>
+                <input type="number" id="csTotal" placeholder="0.00" step="0.01" min="0" oninput="window._csEditar('total')">
+              </div>
             </div>
-          </div>
-          <div class="grid grid-3">
-            <div class="form-group">
-              <label>Subtotal *</label>
-              <input type="number" id="csSubtotal" placeholder="0.00" step="0.01" min="0" onchange="window.calcularCompraServicio()">
-            </div>
-            <div class="form-group">
-              <label>IGV</label>
-              <input type="number" id="csIGVMonto" readonly disabled placeholder="0.00">
-            </div>
-            <div class="form-group">
-              <label>Total</label>
-              <input type="number" id="csTotal" readonly disabled placeholder="0.00">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;">
+              <small id="csResumen" style="color:var(--text-secondary);"></small>
+              <button type="button" class="btn btn-small btn-secondary" id="csBtnRecalc" onclick="window._csCambio()" style="display:none;white-space:nowrap;">↺ Recalcular</button>
             </div>
           </div>
-          <div id="csRHBox" style="display:none; margin-top:10px; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-secondary);">
+
+          <div style="margin-bottom:18px;">
+            <strong style="display:block;margin:0 0 10px;color:var(--text-secondary);font-size:.85rem;text-transform:uppercase;letter-spacing:.03em;">Otros cargos (opcional)</strong>
+            <small style="display:block;margin-bottom:8px;color:var(--text-secondary);">Conceptos extra del mismo comprobante con otro tratamiento de IGV (inafecto, exonerado, otra tasa): alumbrado público, cargo fijo, redondeo, etc. Suman al total.</small>
+            <div id="csCargosHost"></div>
+            <button type="button" class="btn btn-secondary btn-small" id="csBtnCargo" onclick="window._csAgregarCargo()" style="margin-top:6px;">＋ Agregar otro cargo</button>
+          </div>
+
+          <div id="csRHBox" style="display:none; margin-bottom:18px; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-secondary);">
             <strong>Retención de 4ta categoría (Recibo por Honorarios)</strong>
             <div id="csRHAviso" style="font-size:0.8rem; color:var(--text-secondary); margin:4px 0 8px;"></div>
             <div class="grid grid-3">
@@ -712,10 +729,14 @@
             </div>
           </div>
           <div id="csDetrHost"></div>
-          <div class="form-group">
-            <label>Documento (opcional — PDF, JPEG o PNG)</label>
-            <input type="file" id="csAdjunto" accept="application/pdf,image/jpeg,image/png">
-            <small style="color:var(--text-secondary);">Si aún no te llega la factura (ej. comisión bancaria), déjalo vacío y súbelo después desde el kebab de la tabla.</small>
+
+          <div style="margin-top:18px;">
+            <strong style="display:block;margin:0 0 10px;color:var(--text-secondary);font-size:.85rem;text-transform:uppercase;letter-spacing:.03em;">Documento</strong>
+            <div class="form-group">
+              <label>Archivo (opcional — PDF, JPEG o PNG)</label>
+              <input type="file" id="csAdjunto" accept="application/pdf,image/jpeg,image/png">
+              <small style="color:var(--text-secondary);">Si aún no te llega la factura (ej. comisión bancaria), déjalo vacío y súbelo después desde el kebab de la tabla.</small>
+            </div>
           </div>
         </div>
 

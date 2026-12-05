@@ -173,7 +173,7 @@ window.cambiarTipoCompra = function (tipo) {
 
   const titulo = { mercaderia: 'Nuevo Registro (Mercadería)', servicio: 'Nuevo Registro de Servicio/Gasto', anticipo: 'Nuevo Registro — Anticipo a Proveedor' }
   const tituloEl = document.getElementById('ncTituloModal')
-  if (tituloEl) tituloEl.textContent = _ocOrigen ? `Confirmar ${_ocOrigen.numero} — Registro de compra (Mercadería)` : (titulo[tipo] || 'Nuevo Registro')
+  if (tituloEl) tituloEl.textContent = _ocOrigen ? `Facturar ${_ocOrigen.numero} — Registro de compra (Mercadería)` : (titulo[tipo] || 'Nuevo Registro')
 
   _cargarAnticiposDisponiblesProveedor()
 }
@@ -183,16 +183,17 @@ window.cambiarTipoCompra = function (tipo) {
  *  obligatorio, formato SERIE-NÚMERO y sin duplicar por proveedor · líneas
  *  editables (quitar/agregar producto; Subtotal/IGV ajustables) · el stock
  *  entra por la Guía de Remisión, por eso no se piden lote ni partida aquí. */
-window.abrirNuevaCompraDesdeOC = async function (ocId) {
+// 2026-12-04: FACTURAS PARCIALES. Sin `seleccion` abre primero el modal «Facturar OC»
+// (oc-facturacion.js: pedido / facturado / pendiente); con `seleccion` = [{detalle_oc_id,
+// cantidad, unidades, linea}] prellena solo eso y cada línea queda enlazada (detalle_oc_id).
+window.abrirNuevaCompraDesdeOC = async function (ocId, seleccion = null) {
   const oc = await getOrderCompraById(ocId)
   if (!oc) { showToast('Orden no encontrada', 'warning'); return }
-  if (oc.status === 'confirmado') { showToast('Esta OC ya fue confirmada', 'warning'); return }
   if (oc.es_importacion) { showToast('Las OC de importación se confirman con "Confirmar Proforma"', 'warning'); return }
+  if (!seleccion) { await import('./oc-facturacion.js'); return window.facturarOC(ocId) }
 
-  const [detalles, compras] = await Promise.all([getOrderCompraDetalles(ocId), getCompras()])
-  if (!detalles?.length) { showToast('La OC no tiene productos', 'warning'); return }
-  const yaEnlazada = (compras || []).find(c => c.orden_compra_id === oc.id)
-  if (yaEnlazada) { showToast(`Esta OC ya tiene la compra ${yaEnlazada.referencia || '#' + yaEnlazada.id}`, 'warning'); return }
+  const detalles = seleccion.map(s => ({ ...s.linea, cantidad: s.cantidad, cantidad_unidades: s.unidades, _detalle_oc_id: s.detalle_oc_id }))
+  if (!detalles.length) { showToast('No elegiste líneas para facturar', 'warning'); return }
 
   const items = {}
   await Promise.all([...new Set(detalles.map(d => d.item_id))].map(async id => { items[id] = await getItemById(id) }))
@@ -222,7 +223,8 @@ window.abrirNuevaCompraDesdeOC = async function (ocId) {
       subtotal: parseFloat(d.subtotal) || 0,
       igv_monto: parseFloat(d.igv_monto) || 0,
       total: parseFloat(d.total) || 0,
-      unidades: parseFloat(d.cantidad_unidades) || null
+      unidades: parseFloat(d.cantidad_unidades) || null,
+      detalle_oc_id: d._detalle_oc_id || null
     })
   }
   _totalesCompraManual = false
@@ -299,6 +301,16 @@ async function _prepararCronogramaCompra(forzarRender = false) {
       }
     })
     _cronogramaCompraListo = true
+    window.onCambiarVencimientoCompra = async () => {
+      const fv = document.getElementById('nqFechaVencimiento')
+      const { fijarVencimientoUltimaCuota } = await import('../cronograma.js')
+      const r = fijarVencimientoUltimaCuota('compra-cronograma', fv?.value)
+      if (!r.ok) {
+        if (r.motivo) showToast('Fecha de vencimiento: ' + r.motivo, 'warning')
+        const c = leerCronograma('compra-cronograma'); const u = c?.cuotas?.[c.cuotas.length - 1]
+        if (fv && u) fv.value = u.fecha_vencimiento
+      }
+    }
   } else {
     actualizarCronograma('compra-cronograma', { total, fechaEmision })
   }
@@ -556,7 +568,7 @@ window.guardarCompraMercaderia = async function () {
 
     // Confirmación de OC: comprobante obligatorio, con formato y sin duplicar
     if (_ocOrigen) {
-      if (!nroComprobante) { showToast('Ingresa el N° de comprobante del proveedor para confirmar la OC', 'warning'); return }
+      if (!nroComprobante) { showToast('Ingresa el N° de comprobante del proveedor para facturar la OC', 'warning'); return }
       if (!/^[A-Za-z0-9]{1,4}-\d{1,8}$/.test(nroComprobante)) {
         showToast('El N° de comprobante debe tener formato SERIE-NÚMERO (ej. F001-00012345)', 'warning'); return
       }
@@ -647,20 +659,25 @@ window.guardarCompraMercaderia = async function () {
     // debe reclasificar 281111/422112 (anticipo) → 60/20 Mercaderías por el
     // monto aplicado, y solo generar CxP real por el saldo restante (si
     // queda alguno). Ver TODO detallado en 55_anticipos_proveedor_cliente.sql.
-    if (ASIENTOS_AUTO_COMPRAS_ACTIVO) {
-      try {
-        await generarAsientoCompra(compra.id, user.db_id)
-      } catch (errorAsiento) {
-        console.error('Error generando asiento de compra:', errorAsiento)
-        showToast(errorAsiento.message || 'Compra registrada, pero no se pudo generar el asiento contable', 'warning')
+    // Motor C1: una sola llamada, no lanza nunca y respeta el interruptor.
+    // Sustituye a generarAsientoCompra (motor de plantillas, retirado).
+    {
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js')
+      const r = await contabilizarDocumento({
+        origenTipo: 'compra', origenId: compra.id, userId: user?.db_id,
+        activo: ASIENTOS_AUTO_COMPRAS_ACTIVO
+      })
+      if (ASIENTOS_AUTO_COMPRAS_ACTIVO && !r.ok && r.motivo !== 'sin_lineas') {
+        showToast('Compra registrada. Asiento no generado: ' + (r.detalle || ''), 'warning')
       }
     }
 
     // El stock YA NO se agrega aquí. Se agrega al registrar la Guía de
     // Remisión (tab "Guía de Remisión"), donde se pide N° de Lote, Marca y
     // Partida por producto recibido.
+    let _sinColOC = false
     for (const d of _detallesCompraEnCreacion) {
-      await addCompraDetalle({
+      const _fila = {
         compra_id:       compra.id,
         item_id:         d.item_id,
         descripcion:     (d.glosa || '').trim() || d.nombre || `Item #${d.item_id}`,
@@ -676,12 +693,24 @@ window.guardarCompraMercaderia = async function () {
         igv_monto:       d.igv_monto,
         total_linea:     d.total,
         unidades:        d.unidades
-      })
+      }
+      // Enlace con la línea de la OC (facturas parciales, SQL 199). Sin la columna se guarda igual sin enlace.
+      if (d.detalle_oc_id && !_sinColOC) {
+        const r = await addCompraDetalle({ ..._fila, detalle_oc_id: d.detalle_oc_id })
+        if (r) continue
+        _sinColOC = true
+      }
+      await addCompraDetalle(_fila)
     }
+    if (_sinColOC) showToast('Falta correr el SQL 199: la compra se guardó sin enlazar sus líneas a la OC', 'warning', 8000)
 
     if (_ocOrigen) {
-      const okOC = await updateOrderCompra(_ocOrigen.id, { status: 'confirmado' })
-      if (!okOC) showToast(`Compra registrada, pero no se pudo marcar ${_ocOrigen.numero} como confirmada. Revísala en Órdenes de Compra.`, 'warning', 8000)
+      // Estado de la OC según lo facturado (parcial / facturada) y ajuste a cantidad real si se facturó de más
+      try {
+        const { ajustarOCtrasCompra } = await import('./oc-facturacion.js')
+        const aj = await ajustarOCtrasCompra(_ocOrigen.id)
+        if (aj) showToast(`${_ocOrigen.numero}: ${aj} línea(s) ajustada(s) a la cantidad real facturada`, 'info', 6000)
+      } catch (e) { showToast(`Compra registrada, pero no se pudo actualizar ${_ocOrigen.numero}: ${e.message}`, 'warning', 8000) }
       _modoOC(null)
       renderOrdenes().catch(() => {})
     }

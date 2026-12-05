@@ -54,9 +54,10 @@ export function empresaTrabajoCtx()  { return _ctxEmpresa?.listo?.() ? _ctxEmpre
 export function familiarActivoCtx()  { return _ctxEmpresa?.listo?.() ? !!_ctxEmpresa.familiar?.() : false }
 
 // Tablas y vistas DUEÑAS: tienen columna empresa_id propia y se filtran.
-// Lo que NO está aquí es catálogo compartido (items, contacts, plan_cuentas,
+// Lo que NO está aquí es catálogo compartido (items, contacts,
 // tipos_cambio, terminos_pago, marcas, categorias, partidas…) o
 // tabla hija que hereda la empresa por FK (detalle_*, lote_bultos, cuotas_*).
+// OJO: plan_cuentas salió de los compartidos en el SQL 195 (C0).
 // Un solo menú de restaurante, tres despensas distintas.
 export const TABLAS_EMPRESA = new Set([
   // Ventas y compras
@@ -76,8 +77,11 @@ export const TABLAS_EMPRESA = new Set([
   'ordenes_servicio', 'os_envios', 'os_recepciones',
   // Documentos y correlativos
   'series_documentos', 'secuencias_documentos',
-  // Contabilidad
+  // Contabilidad — C0 (SQL 195): el plan de cuentas dejó de ser catálogo
+  // compartido; cada empresa edita el suyo sin tocar a las demás.
   'journal_entries', 'diarios', 'periodos_contables', 'pdt621_declaraciones',
+  'plan_cuentas', 'config_cuentas', 'glosas_contables', 'periodos_reaperturas',
+  'v_config_cuentas_estado',
   // Importaciones
   'carpetas_importacion', 'comercial_invoices', 'bill_of_ladings', 'dams',
   'documentos_importacion', 'gastos_locales', 'importacion_parametros',

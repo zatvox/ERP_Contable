@@ -23,7 +23,7 @@
 .tk-card h3{margin:0 0 10px}.tk-card h4{margin:14px 0 6px}
 .tk-card label{display:block;font-size:.82rem;margin:8px 0;color:var(--text-secondary)}
 .tk-card input,.tk-card select,.tk-card textarea{width:100%;padding:7px 9px;border:1px solid var(--border-color);border-radius:6px;font:inherit;box-sizing:border-box;margin-top:3px;background:var(--bg-primary);color:var(--text-primary)}
-.tk-x{position:absolute;right:10px;top:6px;border:0;background:none;font-size:24px;cursor:pointer;color:var(--text-secondary)}
+.tk-x{position:absolute;right:10px;top:6px;border:0;background:none;font-size: calc(24px * var(--font-scale, 1));cursor:pointer;color:var(--text-secondary)}
 .fila{display:flex;gap:10px;align-items:flex-end}.fila>*{flex:1}
 .tk-acc{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.tk-acc.wrap{flex-wrap:wrap;justify-content:flex-start}
 .tk-meta{display:flex;gap:12px;flex-wrap:wrap;font-size:.84rem;align-items:center;margin-bottom:8px}

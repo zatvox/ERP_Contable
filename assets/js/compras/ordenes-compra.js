@@ -18,6 +18,7 @@ import { _escCompras } from './buscadores.js'
 import { renderCompras } from './compras-lista.js'
 import { _autoFetchTCCompra } from './init.js'
 import './oc-pdf.js'
+import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js'   // facturas parciales (2026-12-04)
 
 // ============================================================================
 // ÓRDENES DE COMPRA
@@ -48,6 +49,16 @@ export async function renderOrdenes() {
       return
     }
 
+    let factOC = {}
+    try { factOC = await resumenFacturacionOCs(ordenes) } catch (e) { console.warn('Facturación de OC:', e) }
+    const _estadoOC = (oc) => {
+      const f = factOC[oc.id]
+      if (oc.es_importacion) return `<span class="badge badge-${oc.status === 'confirmado' ? 'success' : 'secondary'}">${oc.status === 'confirmado' ? 'Confirmada' : (oc.status || 'borrador')}</span>`
+      const lbl = { borrador: ['Borrador', 'secondary'], parcial: ['Parcial', 'warning'], confirmado: ['Facturada', 'success'], anulado: ['Anulada', 'danger'], cancelado: ['Cancelada', 'danger'] }[oc.status] || [oc.status || 'Borrador', 'secondary']
+      const barra = oc.status === 'parcial' && f ? `<div title="Facturado sobre el subtotal de la OC" style="margin-top:3px; height:5px; background:var(--bg-secondary); border-radius:3px; overflow:hidden;"><div style="height:100%; width:${f.avance.toFixed(0)}%; background:var(--color-warning);"></div></div><small style="color:var(--text-secondary);">${f.avance.toFixed(0)} % facturado</small>` : ''
+      const facs = f?.facturas?.length ? `<br><small style="color:var(--text-secondary); white-space:nowrap;">${f.facturas.map(x => _escCompras(x.num)).join('<br>')}</small>` : ''
+      return `<span class="badge badge-${lbl[1]}">${lbl[0]}</span>${barra}${facs}`
+    }
     const carpetaNum = {}
     try { for (const c of (await query('carpetas_importacion', {})) || []) carpetaNum[c.id] = c.numero_carpeta } catch (_) {}
     const proveedoresMap = {}
@@ -102,15 +113,15 @@ export async function renderOrdenes() {
           <td data-col-tabla="ordenes-compra" data-col="subtotal"${colStyle('ordenes-compra','subtotal')}>${(oc.total_subtotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td data-col-tabla="ordenes-compra" data-col="igv"${colStyle('ordenes-compra','igv')}>${(oc.total_igv || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td data-col-tabla="ordenes-compra" data-col="total"${colStyle('ordenes-compra','total')}><strong>${(oc.total_oc || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
-          <td data-col-tabla="ordenes-compra" data-col="estado"${colStyle('ordenes-compra','estado')}><span class="badge badge-${oc.status || 'pending'}">${oc.status || 'pending'}</span></td>
+          <td data-col-tabla="ordenes-compra" data-col="estado"${colStyle('ordenes-compra','estado')}>${_estadoOC(oc)}</td>
           <td data-col-tabla="ordenes-compra" data-col="carpeta"${colStyle('ordenes-compra','carpeta')}>${oc.carpeta_importacion_id && carpetaNum[oc.carpeta_importacion_id] != null ? 'Carpeta ' + carpetaNum[oc.carpeta_importacion_id] : (oc.es_importacion ? '<span style="color:var(--text-secondary);">—</span>' : '')}</td>
           <td>${menuAccionesFila([
             { label: 'Ver', icono: '👁', onclick: `window.verOC(${oc.id})` },
             { label: 'PDF', icono: '📄', onclick: `window.imprimirOC(${oc.id})` },
             oc.es_importacion && !oc.carpeta_importacion_id ? { label: 'Completar PI', icono: '📝', onclick: `window.completarProformaOC(${oc.id})` } : null,
-            oc.status === 'borrador' ? (oc.es_importacion
-              ? { label: 'Confirmar Proforma', icono: '✅', onclick: `window.confirmarProformaOC(${oc.id})` }
-              : { label: 'Confirmar', icono: '✅', onclick: `window.confirmarOC(${oc.id})` }) : null
+            oc.es_importacion
+              ? (oc.status === 'borrador' ? { label: 'Confirmar Proforma', icono: '✅', onclick: `window.confirmarProformaOC(${oc.id})` } : null)
+              : (['borrador', 'parcial'].includes(oc.status || 'borrador') ? { label: oc.status === 'parcial' ? 'Facturar saldo' : 'Facturar', icono: '🧾', onclick: `window.facturarOC(${oc.id})` } : null)
           ])}</td>
         </tr>
       `
@@ -136,7 +147,7 @@ let _ocDetalleIdsOrig = []    // ids de detalle al abrir, para sincronizar al gu
 /** Una OC se puede editar mientras no haya generado compra ni carpeta. */
 function _ocEditable(oc) {
   if (oc.carpeta_importacion_id) return { ok: false, motivo: 'ya tiene carpeta de importación' }
-  if (!oc.es_importacion && oc.status === 'confirmado') return { ok: false, motivo: 'ya fue confirmada y generó compra' }
+  if (!oc.es_importacion && oc.status === 'confirmado') return { ok: false, motivo: 'ya está facturada por completo' }   // parcial = editable (con saldo)
   if (oc.status === 'anulado' || oc.status === 'cancelado') return { ok: false, motivo: 'está anulada' }
   return { ok: true }
 }
@@ -632,6 +643,17 @@ window.guardarOC = async function () {
       const actual = await getOrderCompraById(id)
       const ed = actual ? _ocEditable(actual) : { ok: false, motivo: 'no existe' }
       if (!ed.ok) { showToast('No se puede editar: ' + ed.motivo, 'warning'); return }
+      // OC con facturas (parcial): ninguna línea puede quedar por debajo de lo ya facturado
+      if (!actual.es_importacion) {
+        const { lineas: lOC, porLinea } = await facturacionOC(id)
+        for (const l of lOC) {
+          const f = porLinea[l.id] || 0
+          if (f <= 0.005) continue
+          const nueva = detallesOCEnCreacion.find(d => d._id === l.id)
+          if (!nueva) { showToast(`Una línea ya tiene ${formatNumber(f)} facturado: no se puede quitar de la OC (usa «Retirar saldo» al facturar).`, 'warning', 7000); return }
+          if ((parseFloat(nueva.cantidad) || 0) < f - 0.005) { showToast(`«${nueva.nombre}»: la cantidad no puede ser menor a lo ya facturado (${formatNumber(f)}).`, 'warning', 7000); return }
+        }
+      }
       const cab = {
         contact_id: supplierId, fecha, currency: moneda, tipo_pago: tipoPago,
         cantidad_total: detallesOCEnCreacion.reduce((t, d) => t + d.cantidad, 0),
@@ -659,6 +681,7 @@ window.guardarOC = async function () {
         if (!r) fallos++
       }
       for (const oid of _ocDetalleIdsOrig) if (!conservados.has(oid)) { if (!(await deleteOrderCompraDetalle(oid))) fallos++ }
+      if (!actual.es_importacion) { try { await recalcularEstadoOC(id) } catch (_) {} }
       showToast(fallos ? `OC actualizada con ${fallos} línea(s) con error. Revisa y vuelve a guardar.` : 'Orden de Compra actualizada', fallos ? 'warning' : 'success')
       await renderOrdenes()
       await window.verOC(id)

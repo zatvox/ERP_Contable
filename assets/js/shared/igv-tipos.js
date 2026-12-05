@@ -33,11 +33,15 @@ const RESPALDO = [
 export function tiposIGV({ incluido = false } = {}) {
   let lista = getModuloConfig('compras').tiposIGV
   if (!Array.isArray(lista) || !lista.some(t => t && t.activo !== false)) lista = RESPALDO
+  const vistos = {}
   return lista
     .filter(t => t && t.activo !== false && (incluido || !t.incluido))
     .map(t => {
       const pct = r4((parseFloat(t.igv) || 0) + (parseFloat(t.ipm) || 0))
-      return { ...t, pct, valor: String(pct) + (t.incluido ? '-inc' : '') }
+      // Dos tipos con el mismo % (ej. Exonerado e Inafecto, ambos 0%) necesitan valores de <option> distintos:
+      // el 2.º en adelante lleva «~n» (parseFloat lo ignora, así que el cálculo no cambia).
+      const base = String(pct) + (t.incluido ? 'i' : ''), n = vistos[base] = (vistos[base] || 0) + 1
+      return { ...t, pct, valor: String(pct) + (n > 1 ? '~' + n : '') + (t.incluido ? '-inc' : '') }
     })
 }
 
@@ -72,7 +76,7 @@ export function poblarSelectIGV(id, { incluido = false, valor = null } = {}) {
 
 /** Selectores estáticos de compras.html. */
 export function poblarTodosIGV() {
-  poblarSelectIGV('csIGV')
+  poblarSelectIGV('csIGV', { incluido: true })   // servicio/gasto: también los «IGV incluido»
   poblarSelectIGV('atIGV')
   poblarSelectIGV('newDetalleOCIGV')
   poblarSelectIGV('newDetalleCompraIGV', { incluido: true })

@@ -8,7 +8,7 @@ import { costoNetoLineaCompra } from './compra-nueva.js'
 import { S } from './state.js'
 import { getCurrentUser } from '../auth-supabase.js'
 import { getComprasPage, getCompraById, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleCompras, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, ultimoErrorInsert, updateStockUbicacion, getStockUbicacionesByLote, generarAsientoGuiaRemision, addLoteBulto, recalcularLoteDesdeBultos } from '../supabase-data.js'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO } from '../config-asientos-auto.js'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js'
 import { showToast, formatQty } from '../helpers.js'
 import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js'
 import { buscadorContacto } from '../shared/buscador-vivo.js'
@@ -1004,19 +1004,16 @@ window.guardarGuiaIngresoCompra = async function () {
 
     // Asiento de valuación de inventario (20111 debe / 611511 haber).
     // Detrás del mismo candado de desarrollo que la factura de compra.
-    if (ASIENTOS_AUTO_COMPRAS_ACTIVO && totalValorGuia > 0.01) {
-      try {
-        await generarAsientoGuiaRemision({
-          monto: totalValorGuia,
-          documento_referencia: numeroGuia,
-          descripcion: `Guía de Remisión - Ingreso a almacén (${numeroGuia})`,
-          contact_id: compra?.contact_id || null,
-          fecha: fechaGuia,
-          userId: user?.db_id
-        })
-      } catch (errorAsiento) {
-        console.error('Error generando asiento de guía de ingreso (compra doméstica):', errorAsiento)
-        showToast(errorAsiento.message || 'Guía registrada, pero no se pudo generar el asiento de valuación de inventario', 'warning')
+    if (true) {
+      // Motor C1: el asiento de valuación lo arma el modelo 'guia_ingreso'.
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js')
+      const r = await contabilizarDocumento({
+        origenTipo: 'guia_ingreso', origenId: guia.id,
+        doc: { ...guia, valor_total: totalValorGuia },
+        userId: user?.db_id, activo: ASIENTOS_AUTO_ALMACEN_ACTIVO
+      })
+      if (ASIENTOS_AUTO_ALMACEN_ACTIVO && !r.ok && r.motivo !== 'sin_lineas') {
+        showToast('Guía registrada. Asiento no generado: ' + (r.detalle || ''), 'warning')
       }
     }
 

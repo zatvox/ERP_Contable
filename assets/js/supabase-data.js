@@ -691,13 +691,28 @@ export async function getAccountById(id) {
   return await getById('plan_cuentas', id)
 }
 
-export async function getAccountByCode(code) {
-  // Consulta puntual (antes descargaba TODO el plan de cuentas por cada línea de asiento)
+export async function getAccountByCode(code, empresaId = null) {
+  // C0 (SQL 195): el plan de cuentas es POR EMPRESA. El mismo código "1212"
+  // existe en las 3 empresas, así que SIEMPRE hay que decir de quién es.
+  // Sin empresa explícita se usa la empresa de trabajo del switch.
   const codeStr = String(code).trim()
-  const { data, error } = await supabase.from('plan_cuentas').select('*').eq('codigo', codeStr).limit(1)
+  const emp = empresaId ?? empresaTrabajoCtx()
+  let q = supabase.from('plan_cuentas').select('*').eq('codigo', codeStr)
+  if (emp) q = q.eq('empresa_id', emp)
+  const { data, error } = await q.limit(1)
   if (!error && data?.length) return data[0]
   const accounts = await getAccounts()   // respaldo: códigos guardados con espacios
-  return accounts.find(a => String(a.codigo || '').trim() === codeStr)
+  return accounts.find(a => String(a.codigo || '').trim() === codeStr &&
+                            (!emp || Number(a.empresa_id) === Number(emp)))
+}
+
+/** Plan de cuentas de UNA empresa (el switch puede tener varias marcadas). */
+export async function getAccountsDeEmpresa(empresaId = null) {
+  const emp = empresaId ?? empresaTrabajoCtx()
+  if (!emp) return await getAccounts()
+  const { data, error } = await supabase.from('plan_cuentas').select('*').eq('empresa_id', emp)
+  if (error) { console.error('getAccountsDeEmpresa:', error); return [] }
+  return data || []
 }
 
 export async function getAccountsByTipo(tipo) {
@@ -928,6 +943,17 @@ async function _comprimirImg(file) {
   } catch { return file }
 }
 
+/** SQL 202: cada tenant sube a su carpeta `t<id>/` del bucket (los archivos antiguos siguen abriéndose por su registro en `adjuntos`). */
+let _carpetaTenantCache = null
+async function _carpetaTenant() {
+  if (_carpetaTenantCache != null) return _carpetaTenantCache
+  try {
+    const { data } = await supabase.rpc('mx_tenant_id')
+    if (data) _carpetaTenantCache = `t${data}/`
+  } catch { /* sin red: se reintenta en la próxima subida */ }
+  return _carpetaTenantCache ?? ''
+}
+
 /**
  * Sube varios archivos a un registro. items = [{ file, concepto }].
  * Devuelve { ok: n, errores: [texto] } — un archivo que falla no frena a los demás.
@@ -940,7 +966,7 @@ export async function subirAdjuntos(entidad, entidadId, items, userDbId = null) 
     const err = validarArchivoAdjunto(file)
     if (err) { errores.push(err); continue }
     const ext = (file.name.split('.').pop() || 'pdf').toLowerCase()
-    const path = `${entidad}-${entidadId}/${Date.now()}-${i}.${ext}`
+    const path = `${await _carpetaTenant()}${entidad}-${entidadId}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from(ADJ_BUCKET).upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' })
     if (error) {
       errores.push(/bucket not found/i.test(error.message) ? 'Falta correr assets/sql/60_adjuntos_cobros_pagos.sql' : `${file.name}: ${error.message}`)
@@ -1782,9 +1808,12 @@ export async function aplicarModelo({ tipoMovimiento, tipoDocumento, moneda, nom
 /**
  * Genera el siguiente número de asiento contable (AS-000001, AS-000002, ...).
  */
-export async function generarNumeroAsiento() {
-  // Solo la columna necesaria (antes traía todas las columnas de todo el diario)
-  const { data: entries, error } = await supabase.from('journal_entries').select('numero_asiento')
+export async function generarNumeroAsiento(empresaId = null) {
+  // La numeración es POR EMPRESA (índice único ux_journal_entries_empresa_numero_asiento).
+  const emp = empresaId ?? empresaTrabajoCtx()
+  let qn = supabase.from('journal_entries').select('numero_asiento')
+  if (emp) qn = qn.eq('empresa_id', emp)
+  const { data: entries, error } = await qn
   if (error) throw new Error('No se pudo leer la numeración de asientos: ' + error.message)
   let max = 0
   entries.forEach(e => {
@@ -1830,19 +1859,23 @@ export async function acumularSaldoCuenta(accountId, debeOrTipo, haberOrImporte)
 export async function crearAsientoContable({
   fecha, descripcion, documento_referencia, periodo_contable,
   tipo_movimiento, tipo_documento, contact_id, created_by,
-  numero_asiento, numero, lineas, tipo_cambio   // 'numero' acepta legacy
+  numero_asiento, numero, lineas, tipo_cambio,   // 'numero' acepta legacy
+  // C0/C1 (SQL 195): dueño del asiento y trazabilidad al documento origen.
+  empresa_id, origen_tipo, origen_id, generado_automatico, serie_comprobante, correlativo_comprobante
 }) {
   if (!lineas || lineas.length === 0) {
     throw new Error('El asiento contable no tiene líneas')
   }
 
+  const empAsiento = empresa_id ?? empresaTrabajoCtx() ?? null
+
   let totalDebe = 0, totalHaber = 0
   const lineasResueltas = []
 
   for (const linea of lineas) {
-    const account = await getAccountByCode(linea.cuenta_codigo)
+    const account = await getAccountByCode(linea.cuenta_codigo, empAsiento)
     if (!account) {
-      throw new Error(`No existe la cuenta "${linea.cuenta_codigo}" en el plan de cuentas`)
+      throw new Error(`No existe la cuenta "${linea.cuenta_codigo}" en el plan de cuentas de esta empresa`)
     }
     // Soporte formato nuevo (debe/haber) y legacy (tipo/importe)
     let debe = parseFloat(linea.debe || 0)
@@ -1873,7 +1906,7 @@ export async function crearAsientoContable({
   }
 
   const fechaAsiento = fecha || new Date().toISOString().split('T')[0]
-  const nroAsiento = numero_asiento || numero || await generarNumeroAsiento()
+  const nroAsiento = numero_asiento || numero || await generarNumeroAsiento(empAsiento)
 
   const entry = await addJournalEntry({
     numero_asiento: nroAsiento,
@@ -1887,7 +1920,13 @@ export async function crearAsientoContable({
     total_debe: parseFloat(totalDebe.toFixed(2)),
     total_haber: parseFloat(totalHaber.toFixed(2)),
     status: 'confirmado',
-    created_by: created_by || null
+    created_by: created_by || null,
+    ...(empAsiento ? { empresa_id: empAsiento } : {}),
+    ...(origen_tipo ? { origen_tipo } : {}),
+    ...(origen_id   ? { origen_id }   : {}),
+    ...(serie_comprobante      ? { serie_comprobante }      : {}),
+    ...(correlativo_comprobante ? { correlativo_comprobante } : {}),
+    generado_automatico: !!generado_automatico
   })
 
   if (!entry || !entry.id) {

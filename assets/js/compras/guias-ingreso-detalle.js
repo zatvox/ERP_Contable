@@ -6,7 +6,7 @@ import { fechaDMY } from '../helpers.js'
 import { S } from './state.js'
 import { getCurrentUser } from '../auth-supabase.js'
 import { getCompraById, getCompraDetalles, getLoteById, getLotes, deleteLote, getItems, getMarcas, getGuiaIngresoCompraById, updateGuiaIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, getAlmacenes, getUbicaciones, ultimoErrorDelete, generarAsientoGuiaRemision, getLoteBultosByLote } from '../supabase-data.js'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO } from '../config-asientos-auto.js'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js'
 import { showToast, formatQty } from '../helpers.js'
 import { _invalidarCacheCompras } from './anulacion.js'
 import { _escCompras } from './buscadores.js'
@@ -421,19 +421,16 @@ export async function _guardarEdicionGuiaIngreso() {
     const guia = { id, compra_id: compraId }
     const totalValorGuia = await _aplicarRecepcionesAGuiaIngreso(guia, compra, compraId, recepcionesValidadas, user, fechaGuia, numeroGuia)
 
-    if (ASIENTOS_AUTO_COMPRAS_ACTIVO && totalValorGuia > 0.01) {
-      try {
-        await generarAsientoGuiaRemision({
-          monto: totalValorGuia,
-          documento_referencia: numeroGuia,
-          descripcion: `Guía de Remisión - Edición (${numeroGuia})`,
-          contact_id: compra?.contact_id || null,
-          fecha: fechaGuia,
-          userId: user?.db_id
-        })
-      } catch (errorAsiento) {
-        console.error('Error generando asiento tras editar guía de ingreso:', errorAsiento)
-        showToast(errorAsiento.message || 'Guía actualizada, pero no se pudo generar el asiento de valuación de inventario', 'warning')
+    if (true) {
+      // Motor C1: el asiento de valuación lo arma el modelo 'guia_ingreso'.
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js')
+      const r = await contabilizarDocumento({
+        origenTipo: 'guia_ingreso', origenId: guia.id,
+        doc: { ...guia, valor_total: totalValorGuia },
+        userId: user?.db_id, activo: ASIENTOS_AUTO_ALMACEN_ACTIVO
+      })
+      if (ASIENTOS_AUTO_ALMACEN_ACTIVO && !r.ok && r.motivo !== 'sin_lineas') {
+        showToast('Guía registrada. Asiento no generado: ' + (r.detalle || ''), 'warning')
       }
     }
 

@@ -267,11 +267,20 @@ window.osVer = async osId => {
   const o = d.os, r = L.resumenOS(d), [tEst, cEst] = L.ESTADOS_OS[o.estado] || [o.estado, '']
   const anulada = o.estado === 'anulada', cerrada = o.estado === 'recibida'
   const adj = await _adjHtml('orden_servicio', o.id)
+  const idsLote = [...new Set(d.envios.flatMap(e => e.lineas.map(l => l.lote_id)))]
+  const { data: lotesEnv } = idsLote.length ? await supabase.from('lotes').select('id, numero_lote').in('id', idsLote) : { data: [] }
+  const nLote = id => (lotesEnv || []).find(x => x.id === id)?.numero_lote || `#${id}`
+  const lineasLotes = (ls, uid) => {
+    const fila = l => `<div style="white-space:nowrap;">Lote <strong>${esc(nLote(l.lote_id))}</strong> · ${formatQty(l.cantidad, 2)} m · ${l.cantidad_unidades || 0} rollo(s)</div>`
+    if (ls.length <= 3) return ls.map(fila).join('')
+    return ls.slice(0, 3).map(fila).join('') + `<div id="${uid}" style="display:none;">${ls.slice(3).map(fila).join('')}</div>` +
+      `<a href="#" style="font-size:.82rem;" onclick="event.preventDefault();var b=document.getElementById('${uid}');var o=b.style.display==='none';b.style.display=o?'':'none';this.textContent=o?'▴ Ocultar':'▾ Ver ${ls.length - 3} más';">▾ Ver ${ls.length - 3} más</a>`
+  }
   const envHtml = d.envios.map(e => {
     const tot = e.lineas.reduce((s, l) => s + (+l.cantidad || 0), 0)
     return _tr(`${_td(`<strong>${esc(e.numero_guia)}</strong><br><small>${fechaDMY(e.fecha, '-')} · ${esc(L.motivoTxt(e.motivo))}</small>`)}
-      ${_td(e.lineas.map(l => `Lote ${esc(l.lote_id)} · ${formatQty(l.cantidad, 2)} m · ${l.cantidad_unidades || 0} rollo(s)`).join('<br>'))}
-      ${_td(formatQty(tot, 2) + ' m', true)}${_td(e.estado === 'emitida' ? '<span class="badge badge-success">Vigente</span>' : `<span class="badge badge-danger" title="${esc(e.motivo_anulacion || '')}">Anulada</span>`)}
+      ${_td(lineasLotes(e.lineas, 'envl' + e.id))}
+      ${_td(`<strong>${formatQty(tot, 2)} m</strong><br><small>${e.lineas.reduce((a, l) => a + (+l.cantidad_unidades || 0), 0)} rollo(s) · ${e.lineas.length} lote(s)</small>`, true)}${_td(e.estado === 'emitida' ? '<span class="badge badge-success">Vigente</span>' : `<span class="badge badge-danger" title="${esc(e.motivo_anulacion || '')}">Anulada</span>`)}
       ${_td(e.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarEnvio(${e.id},${o.id})` }, { label: 'Anular guía', icono: '🚫', peligro: true, onclick: `window.osAnularEnvio(${e.id},${o.id})` }]) : '')}`, e.estado === 'anulada')
   }).join('') || _vacio(5, 'Aún no se envió tela al taller')
   const facsVig = d.compras.filter(x => x.os_id === o.id && L.facturaVigente(x))
@@ -295,7 +304,7 @@ window.osVer = async osId => {
   const m = _modal('os-detalle', `Orden de servicio ${esc(o.numero)} <span class="badge ${cEst}" style="margin-left:8px;">${tEst}</span>`, `
     ${_ctx('Taller', esc(nomC(_prov(o.proveedor_id))), `${badgeEmpresa(o.empresa_id)} · ${fechaDMY(o.fecha, '-')} · ${esc(nomI(_item(o.item_origen_id)))} → ${esc(nomI(_item(o.item_destino_id)))}`)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">
-      ${_kpi('Diseños (pedido → recibido)', porDis.map(x => `<strong>${esc(_dis(x.diseno_id)?.codigo || '—')}</strong> ${x.pedido ? formatQty(x.pedido, 2) : '—'} → ${formatQty(x.recibido, 2)} m${x.cots.length ? ' <small>(' + esc(x.cots.join(', ')) + ')</small>' : ''}`).join('<br>') || '—')}
+      ${_kpi('Diseños (pedido → recibido)', porDis.map(x => { const dd = _dis(x.diseno_id); return `<div style="margin-bottom:6px;"><div style="font-size:1.05rem;font-weight:700;line-height:1.2;">${esc(dd?.nombre || dd?.codigo || '—')} <small style="font-size:.7rem;font-weight:400;color:var(--text-secondary);">${esc(dd?.codigo || '')}</small></div><div style="font-size:.85rem;">${x.pedido ? formatQty(x.pedido, 2) : '—'} → ${formatQty(x.recibido, 2)} m${x.cots.length ? ' <small style="color:var(--text-secondary);">(' + esc(x.cots.join(', ')) + ')</small>' : ''}</div></div>` }).join('') || '—')}
       ${_kpi('Enviado / Recibido', `<strong>${formatQty(r.enviado, 2)} m</strong> / <strong>${formatQty(r.recibido, 2)} m</strong><br><small>${r.rollosEnv} → ${r.rollosRec} rollos</small>`)}
       ${_kpi('Merma', mermaTxt)}
       ${_kpi('Valor de la tela enviada', `<strong>S/ ${money(r.valorEnviado)}</strong>`)}</div>
@@ -359,53 +368,86 @@ window.osNuevoEnvio = async osId => {
     ${_ctx('Salida hacia Partners/Estampado', esc(nomI(_item(o.item_origen_id))), `Taller: <strong>${esc(nomC(prov))}</strong> · la guía se emite en Odoo; aquí solo se registra. Los rollos quedan «en servicio».`)}
     ${_sec('Datos de la guía', _grid('1.2fr 0.8fr 2fr', _lbl('N° guía (serie-número) *', '<input type="text" id="oseNum" placeholder="T001-00001234" style="text-transform:uppercase;">') + _lbl('Fecha *', `<input type="date" id="oseFecha" value="${hoy()}">`) + _lbl('Motivo de traslado (SUNAT) *', '<div id="oseMot"></div>')) +
       _grid(dirs.segunda ? '1fr 1.6fr 1.6fr' : '1fr 1fr', (dirs.segunda ? _lbl('Establecimiento de partida', '<div id="osePartSel"></div>') : '') + _lbl('Punto de partida', `<input type="text" id="osePar" value="${esc(dirs.principal)}" placeholder="Dirección del almacén">`) + _lbl('Punto de llegada (taller) *', `<input type="text" id="oseLle" value="${esc(dirProv)}" placeholder="Dirección fiscal del taller según la guía">`)))}
-    ${_sec('Tela que sale', `<div id="oseLineasHost"></div><button type="button" class="btn btn-secondary btn-small" id="oseAdd" style="margin-top:8px;">＋ Agregar lote</button>`)}
+    ${_sec('Tela que sale — marca los lotes que viajan', `<div id="oseLineasHost"></div>`)}
     ${_sec('Adicionales', _lbl('Observaciones', '<textarea id="oseObs" rows="2" style="width:100%;"></textarea>') + '<div style="height:10px;"></div>' + _lbl('📎 Adjuntar guía (PDF/foto)', '<input type="file" id="oseFile" accept="image/*,.pdf">'))}`,
     1020, _btn('oseNo', 'Cancelar') + _btn('oseOk', '💾 Registrar guía', 'btn-primary'))
   const bMot = crearBuscador(m.querySelector('#oseMot'), { opciones: L.MOTIVOS_GRE.map(x => ({ v: x.c, l: `${x.c} - ${x.t}` })), valor: L.MOTIVO_GUIA_TRANSFORMACION, placeholder: 'Motivo…', flotante: true })
   if (dirs.segunda) crearBuscador(m.querySelector('#osePartSel'), { opciones: opsPartida, valor: 'p', placeholder: 'Domicilio…', flotante: true, onChange: v => { m.querySelector('#osePar').value = v === 's' ? dirs.segunda : dirs.principal } })
-  m.querySelector('#oseLineasHost').innerHTML = _tbl([{ t: 'Lote / zona de origen' }, { t: 'Metros', w: '120px', r: true }, { t: 'Rollos', w: '90px', r: true }, { t: '', w: '40px' }], '')
-  const tbody = m.querySelector('#oseLineasHost tbody')
-  if (!stock.length) tbody.innerHTML = _vacio(4, '<span style="color:var(--color-danger);">No hay stock disponible de esta tela en zonas reales de la empresa.</span>')
-  const filas = []
-  const inp = 'width:100%;text-align:right;padding:6px 8px;'
-  const nuevaFila = () => {
-    const tr = document.createElement('tr'); tr.style.borderTop = '1px solid var(--border-color)'
-    tr.innerHTML = `<td style="padding:6px 8px;vertical-align:middle;"><div class="oseLz"></div><div class="oseRollos"></div></td><td style="padding:6px 8px;vertical-align:middle;"><div class="oseCant"></div></td><td style="padding:6px 8px;vertical-align:middle;"><div class="oseUni"></div></td><td style="padding:6px 4px;vertical-align:middle;"><button type="button" class="btn btn-secondary btn-small oseDel" title="Quitar">✕</button></td>`
-    if (tbody.querySelector('td[colspan]')) tbody.innerHTML = ''
-    tbody.appendChild(tr)
-    const cantHost = tr.querySelector('.oseCant'), uniHost = tr.querySelector('.oseUni'), rolHost = tr.querySelector('.oseRollos')
-    const bl = crearBuscador(tr.querySelector('.oseLz'), { opciones: opsLote, valor: '', placeholder: 'Elige lote / zona…', flotante: true,
-      onChange: async val => {
-        const [lid, uid] = String(val).split('|').map(Number)
-        rolHost.innerHTML = ''
-        if (!lid) { cantHost.innerHTML = ''; uniHost.innerHTML = ''; return }
-        const s = stock.find(x => x.lote.id === lid), z = s.zonas.find(x => x.ubicacion_id === uid)
-        if (s.lote.es_peso_variable) {
-          const bs = await L.bultosDisponiblesZona(lid, uid)
-          cantHost.innerHTML = `<input type="text" readonly class="oseTot" value="0.00" style="${inp}">`
-          uniHost.innerHTML = `<input type="text" readonly class="oseUniV" value="0" style="${inp}">`
-          rolHost.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${bs.map(b => `<label style="border:1px solid var(--border-color);border-radius:6px;padding:2px 7px;cursor:pointer;font-size:.8rem;text-transform:none;letter-spacing:0;font-weight:400;margin:0;"><input type="checkbox" class="oseB" value="${b.id}" data-m="${b.peso}"> ${esc(b.codigo_bulto || '#' + b.id)} · ${formatQty(b.peso, 2)} m</label>`).join('')}</div>`
-          const act = () => { const c = [...rolHost.querySelectorAll('.oseB:checked')]; tr.querySelector('.oseTot').value = formatQty(c.reduce((a, x) => a + (+x.dataset.m || 0), 0), 2); tr.querySelector('.oseUniV').value = c.length }
-          rolHost.querySelectorAll('.oseB').forEach(c => c.onchange = act)
-        } else {
-          cantHost.innerHTML = `<input type="number" class="oseQ" step="0.01" min="0" max="${z.cantidad}" value="${z.cantidad}" style="${inp}">`
-          uniHost.innerHTML = `<input type="number" class="oseU" step="1" min="0" max="${z.unidades}" value="${z.unidades}" style="${inp}">`
-          // al cambiar metros, rollos se sugiere en proporción (editable)
-          cantHost.firstChild.addEventListener('input', e => { if (z.cantidad > 0) uniHost.firstChild.value = Math.min(z.unidades, Math.round((+e.target.value || 0) / z.cantidad * z.unidades)) })
+  // ── Lista de stock con casillas: marcas varios lotes a la vez; subtotales al pie ──
+  const host = m.querySelector('#oseLineasHost')
+  const num = 'width:100%;text-align:right;padding:4px 8px;'
+  const filas = []   // { key, lid, uid, s, z, tr, tr2, chk, q, u, bultos }
+  if (!stock.length) host.innerHTML = '<p style="color:var(--color-danger);margin:0;">No hay stock disponible de esta tela en zonas reales de la empresa.</p>'
+  else {
+    host.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+        <input type="text" id="oseBus" placeholder="🔎 Filtrar lote o zona…" style="flex:1;min-width:200px;">
+        <button type="button" class="btn btn-secondary btn-small" id="oseTodos">☑ Marcar visibles</button><button type="button" class="btn btn-secondary btn-small" id="oseNinguno">☐ Quitar todos</button></div>
+      <div style="border:1px solid var(--border-color);border-radius:var(--radius-md);max-height:340px;overflow:auto;">
+      <table style="width:100%;border-collapse:collapse;margin:0;"><thead><tr style="background:var(--bg-secondary);position:sticky;top:0;z-index:1;">
+        <th style="width:36px;padding:8px 10px;"></th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Lote</th><th style="text-align:left;padding:8px 10px;font-size:.78rem;">Zona</th>
+        <th style="text-align:right;padding:8px 10px;font-size:.78rem;width:110px;">Disp. (m)</th><th style="text-align:right;padding:8px 10px;font-size:.78rem;width:80px;">Disp. rollos</th>
+        <th style="text-align:right;padding:8px 10px;font-size:.78rem;width:120px;">Enviar (m)</th><th style="text-align:right;padding:8px 10px;font-size:.78rem;width:90px;">Enviar rollos</th></tr></thead>
+        <tbody id="oseBody"></tbody>
+        <tfoot><tr style="background:var(--bg-secondary);font-weight:600;border-top:2px solid var(--border-color);"><td colspan="3" style="padding:8px 10px;" id="oseSubLotes"></td>
+          <td style="padding:8px 10px;text-align:right;" id="oseSubDisp"></td><td style="padding:8px 10px;text-align:right;" id="oseSubDispU"></td>
+          <td style="padding:8px 10px;text-align:right;" id="oseSubM">0.00</td><td style="padding:8px 10px;text-align:right;" id="oseSubU">0</td></tr></tfoot></table></div>`
+    const tbody = host.querySelector('#oseBody')
+    const resumen = () => {
+      const sel = filas.filter(f => f.chk.checked)
+      const tm = sel.reduce((a, f) => a + (+f.q.value || 0), 0), tu = sel.reduce((a, f) => a + (+f.u.value || 0), 0)
+      host.querySelector('#oseSubLotes').textContent = `Seleccionado: ${sel.length} de ${filas.length} lote(s)`
+      host.querySelector('#oseSubM').textContent = formatQty(tm, 2); host.querySelector('#oseSubU').textContent = tu
+      host.querySelector('#oseSubDisp').textContent = formatQty(filas.reduce((a, f) => a + f.z.cantidad, 0), 2); host.querySelector('#oseSubDispU').textContent = filas.reduce((a, f) => a + f.z.unidades, 0)
+    }
+    const aplicar = async (f, on) => {
+      f.chk.checked = on; f.tr.style.background = on ? 'var(--bg-secondary)' : ''
+      if (f.s.lote.es_peso_variable) {
+        if (on && !f.bultos) f.bultos = await L.bultosDisponiblesZona(f.lid, f.uid)
+        f.tr2.style.display = on ? '' : 'none'
+        if (on && !f.tr2.dataset.ok) {
+          f.tr2.dataset.ok = 1
+          f.tr2.firstChild.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:4px;">${f.bultos.map(b => `<label style="border:1px solid var(--border-color);border-radius:6px;padding:2px 7px;cursor:pointer;font-size:.8rem;text-transform:none;letter-spacing:0;font-weight:400;margin:0;"><input type="checkbox" class="oseB" value="${b.id}" data-m="${b.peso}" checked> ${esc(b.codigo_bulto || '#' + b.id)} · ${formatQty(b.peso, 2)} m</label>`).join('')}</div>`
+          f.tr2.querySelectorAll('.oseB').forEach(c => c.onchange = () => { sumarRollos(f); resumen() })
         }
-      } })
-    tr.querySelector('.oseDel').onclick = () => { tr.remove(); filas.splice(filas.findIndex(f => f.tr === tr), 1) }
-    filas.push({ tr, bl })
+        if (on) sumarRollos(f); else { f.q.value = ''; f.u.value = '' }
+      } else {
+        f.q.disabled = f.u.disabled = !on
+        f.q.value = on ? f.z.cantidad : ''; f.u.value = on ? f.z.unidades : ''
+      }
+      resumen()
+    }
+    const sumarRollos = f => { const c = [...f.tr2.querySelectorAll('.oseB:checked')]; f.q.value = +c.reduce((a, x) => a + (+x.dataset.m || 0), 0).toFixed(2); f.u.value = c.length }
+    for (const s of stock) for (const z of s.zonas) {
+      const tr = document.createElement('tr'); tr.style.borderTop = '1px solid var(--border-color)'
+      const pv = s.lote.es_peso_variable
+      tr.innerHTML = `<td style="padding:6px 10px;"><input type="checkbox" class="oseChk"></td><td style="padding:6px 10px;font-weight:600;">${esc(s.lote.numero_lote)}</td><td style="padding:6px 10px;">${esc(zlabel(z.ubicacion_id))}</td>
+        <td style="padding:6px 10px;text-align:right;">${formatQty(z.cantidad, 2)}</td><td style="padding:6px 10px;text-align:right;">${z.unidades}</td>
+        <td style="padding:4px 10px;"><input type="number" class="oseQ" step="0.01" min="0" max="${z.cantidad}" disabled ${pv ? 'readonly' : ''} style="${num}"></td>
+        <td style="padding:4px 10px;"><input type="number" class="oseU" step="1" min="0" max="${z.unidades}" disabled readonly style="${num}"></td>`
+      const tr2 = document.createElement('tr'); tr2.style.display = 'none'; tr2.innerHTML = '<td></td><td colspan="6" style="padding:0 10px 8px;"></td>'
+      tr2.firstChild.remove()   // deja colspan=6 desplazado: celda vacía a la izquierda no hace falta
+      tr2.firstChild.colSpan = 7
+      tbody.appendChild(tr); tbody.appendChild(tr2)
+      const f = { key: `${s.lote.id}|${z.ubicacion_id}`, lid: s.lote.id, uid: z.ubicacion_id, s, z, tr, tr2, chk: tr.querySelector('.oseChk'), q: tr.querySelector('.oseQ'), u: tr.querySelector('.oseU'), q0: z.cantidad }
+      f.q.disabled = true; f.u.disabled = true
+      if (!pv) { f.u.readOnly = false
+        f.q.addEventListener('input', () => { f.u.value = z.cantidad > 0 ? Math.min(z.unidades, Math.round((+f.q.value || 0) / z.cantidad * z.unidades)) : 0; resumen() })   // rollos en proporción (editable)
+        f.u.addEventListener('input', resumen) }
+      f.chk.onchange = () => aplicar(f, f.chk.checked)
+      filas.push(f)
+    }
+    host.querySelector('#oseBus').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase()
+      filas.forEach(f => { const ok = !q || `${f.s.lote.numero_lote} ${zlabel(f.uid)}`.toLowerCase().includes(q); f.tr.style.display = ok ? '' : 'none'; f.vis = ok; if (!ok) f.tr2.style.display = 'none'; else if (f.chk.checked && f.s.lote.es_peso_variable) f.tr2.style.display = '' })
+    })
+    host.querySelector('#oseTodos').onclick = async () => { for (const f of filas) if (f.tr.style.display !== 'none' && !f.chk.checked) await aplicar(f, true) }
+    host.querySelector('#oseNinguno').onclick = async () => { for (const f of filas) if (f.chk.checked) await aplicar(f, false) }
+    resumen()
   }
-  m.querySelector('#oseAdd').onclick = nuevaFila; if (stock.length) nuevaFila()
   m.querySelector('#oseNo').onclick = () => _cerrar('os-envio')
   m.querySelector('#oseOk').onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true
-    const lineas = filas.map(f => {
-      const [lid, uid] = String(f.bl.get() || '|').split('|').map(Number)
-      return { lote_id: lid, ubicacion_id: uid, cantidad: +f.tr.querySelector('.oseQ')?.value || 0, cantidad_unidades: +f.tr.querySelector('.oseU')?.value || 0, bulto_ids: [...f.tr.querySelectorAll('.oseB:checked')].map(c => +c.value) }
-    }).filter(l => l.lote_id)
+    const lineas = filas.filter(f => f.chk.checked).map(f => ({ lote_id: f.lid, ubicacion_id: f.uid, cantidad: +f.q.value || 0, cantidad_unidades: +f.u.value || 0, bulto_ids: [...f.tr2.querySelectorAll('.oseB:checked')].map(c => +c.value) }))
     const r = await _hacer(async () => {
       const e = await L.registrarEnvio(osId, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || L.MOTIVO_GUIA_TRANSFORMACION, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null, lineas })
       const f = m.querySelector('#oseFile').files[0]

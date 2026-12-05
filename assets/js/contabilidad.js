@@ -5,7 +5,7 @@ import { fechaDMY } from './helpers.js'
 
 import { getCurrentUser } from './auth-supabase.js'
 import {
-  getJournalEntries, getJournalEntryById, getAccounts, getAccountByCode, calcularBalancesCuentas,
+  getJournalEntries, getJournalEntryById, getAccounts, getAccountsDeEmpresa, getAccountByCode, calcularBalancesCuentas,
   getJournalEntryLinesByEntry, agregarLineaManualAsiento, eliminarLineaAsiento, cerrarPeriodoContable,
   getDiarios, getDiarioById, addDiario, updateDiario, deleteDiario,
   getDiarioLineas, addDiarioLinea, updateDiarioLinea, deleteDiarioLinea,
@@ -35,6 +35,14 @@ import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } fro
 import { cacheado, invalidarTodo } from './data-cache.js'
 import { crearReporte, nombreMes, mesActual } from './reportes.js'
 import { renderPDT621 } from './pdt621.js'
+// C0/C1 (2026-12-03): configuración contable por empresa, generador de
+// asientos y cierre/reapertura asistida de períodos.
+import { renderCuentasPorModulo, renderCuentasPorSerie,
+         renderGeneradorAsientos, renderPanelPeriodos } from './contabilidad/panel-contable.js'
+import { renderLibroMayorContable } from './contabilidad/libro-mayor.js'
+import { renderPlanCuentasArbol } from './contabilidad/plan-cuentas-arbol.js'
+import { renderModelosContables } from './contabilidad/modelos-contables.js'
+import { renderLibrosTributarios } from './contabilidad/libros-tributarios.js'
 
 const MODULO_CONTA = 'contabilidad'
 let _cfgConta = getModuloConfig(MODULO_CONTA)
@@ -60,7 +68,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     })
 
     await getTipoDocumentosMap()   // precarga cache para getNombreTipoDocumentoSync
-    await renderPlanCuentas()
+    await renderPlanCuentasArbol()
+
+    // Paneles de C0/C1. Se montan en diferido para no retrasar la primera
+    // pintada: son pestañas que el usuario abre después.
+    setTimeout(() => {
+      renderCuentasPorModulo().catch(e => console.warn('cuentas por módulo:', e))
+      renderCuentasPorSerie().catch(e => console.warn('cuentas por serie:', e))
+      renderGeneradorAsientos().catch(e => console.warn('generador de asientos:', e))
+      renderPanelPeriodos().catch(e => console.warn('panel de períodos:', e))
+    }, 0)
   } catch (error) {
     console.error('Error en DOMContentLoaded:', error)
     showToast('Error al cargar el módulo de contabilidad', 'danger')
@@ -84,13 +101,14 @@ function initTabsContabilidad() {
         tabContent.classList.add('active')
       }
 
-      if (tab === 'cuentas')     await renderPlanCuentas()
+      if (tab === 'cuentas')     await renderPlanCuentasArbol()
       if (tab === 'diario')      await renderLibroDiario()
       if (tab === 'balance')     await renderBalanceComprobacion()
       if (tab === 'resultado')   await renderEstadoResultados()
       if (tab === 'general')     await renderBalanceGeneral()
-      if (tab === 'mayor')       await renderLibroMayor()
-      if (tab === 'diarios')     await renderDiarios()
+      if (tab === 'mayor')       await renderLibroMayorContable()
+      if (tab === 'librostrib')  await renderLibrosTributarios()
+      if (tab === 'diarios')     await renderModelosContables()
       if (tab === 'asientos')    await renderAsientosContables()
       if (tab === 'apuntes')     await renderApuntesContables()
       if (tab === 'periodos')    await renderPeriodosContables()
@@ -345,6 +363,8 @@ function clasificarCuenta(c) {
 // 1. PLAN DE CUENTAS
 // ============================================================================
 
+// C0 (SQL 195): el plan es por empresa. Con varias empresas marcadas en el
+// switch se muestra el de la empresa de TRABAJO, no todas mezcladas.
 async function renderPlanCuentas() {
   try {
     const cuentas = await calcularBalancesCuentas()
@@ -478,6 +498,7 @@ async function renderAsientosContables() {
   }
 }
 
+// REPORTE: respeta el switch de empresas (puede mostrar varias a la vez).
 async function renderApuntesContables() {
   try {
     const apuntesContables = await getJournalEntryLines()
@@ -487,7 +508,7 @@ async function renderApuntesContables() {
 
     // Obtener todos los asientos y cuentas para crear mapas
     const asientos = await getJournalEntries()
-    const cuentas = await getAccounts()
+    const cuentas = await getAccountsDeEmpresa()
     
     const asientosMap = {}
     const cuentasMap = {}
@@ -724,7 +745,7 @@ async function renderLineasAsiento(entryId) {
 
 window.abrirModalLineaManual = async function (entryId) {
   try {
-    const cuentas = await getAccounts()
+    const cuentas = await getAccountsDeEmpresa()
     const select = document.getElementById('lineaManualCuenta')
     if (select) {
       select.innerHTML = '<option value="">-- Selecciona cuenta --</option>'
@@ -767,7 +788,7 @@ window.guardarLineaManual = async function () {
     if (form) form.reset()
 
     await renderLibroDiario()
-    await renderPlanCuentas()
+    await renderPlanCuentasArbol()
   } catch (error) {
     console.error('Error en guardarLineaManual:', error)
     showToast(error.message || 'Error al agregar la línea', 'danger')
@@ -780,7 +801,7 @@ window.eliminarLineaManual = async function (lineaId, entryId) {
     await eliminarLineaAsiento(lineaId)
     showToast('Línea eliminada', 'success')
     await renderLibroDiario()
-    await renderPlanCuentas()
+    await renderPlanCuentasArbol()
   } catch (error) {
     console.error('Error en eliminarLineaManual:', error)
     showToast(error.message || 'Error al eliminar la línea', 'danger')
@@ -801,7 +822,7 @@ window.ejecutarCierre = async function () {
 
     showToast(`Cierre del periodo ${periodo} realizado`, 'success')
     await renderLibroDiario()
-    await renderPlanCuentas()
+    await renderPlanCuentasArbol()
     await renderEstadoResultados()
   } catch (error) {
     console.error('Error en ejecutarCierre:', error)
@@ -1082,12 +1103,15 @@ async function renderBalanceGeneral() {
 // 6. LIBRO MAYOR (cuenta individual)
 // ============================================================================
 
+// ⚠ REEMPLAZADO (2026-12-03) por contabilidad/libro-mayor.js (formato contable
+// completo, por empresa, con balance inicial y export). Se conserva como visor
+// rápido de una sola cuenta: window.cargarMayor() sigue funcionando.
 async function renderLibroMayor() {
   try {
     const container = document.getElementById('content-mayor')
     if (!container) return
 
-    const cuentas = await getAccounts()
+    const cuentas = await getAccountsDeEmpresa()
     const selectHtml = cuentas
       .sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)))
       .map(c => `<option value="${c.codigo}">${c.codigo} - ${c.nombre}</option>`)
@@ -1163,10 +1187,16 @@ window.cargarMayor = async function() {
 // 7. DIARIOS (plantillas de asientos automáticos)
 // ============================================================================
 
-async function renderDiarios() {
+window.renderDiariosLegacy = () => renderDiarios('content-diarios-legacy')
+
+// El tab ahora muestra los modelos del motor; esta tabla vive dentro del
+// bloque plegado «Plantillas de diarios (motor anterior)». Si ese contenedor
+// no está en pantalla, se cae al id de siempre.
+async function renderDiarios(destino = null) {
+  destino = destino || (document.getElementById('content-diarios-legacy') ? 'content-diarios-legacy' : 'content-diarios')
   try {
     const diarios = await getDiarios()
-    const container = document.getElementById('content-diarios')
+    const container = document.getElementById(destino)
     if (!container) return
 
     let html = `
@@ -1217,7 +1247,7 @@ async function renderDiarios() {
 window.verLineasDiario = async function(diarioId, nombreDiario) {
   try {
     const lineas = await getDiarioLineas(diarioId)
-    const cuentas = await getAccounts()
+    const cuentas = await getAccountsDeEmpresa()
     const cuentasMap = {}
     cuentas.forEach(c => { cuentasMap[c.codigo] = c.nombre })
 
@@ -1371,7 +1401,7 @@ function _valorConta(id, v) { const el = document.getElementById(id); if (el) el
 
 window.abrirModalNuevoAsiento = async function() {
   try {
-    const cuentas = await getAccounts()
+    const cuentas = await getAccountsDeEmpresa()
     const periodo = await asegurarPeriodoAbierto()
 
     document.getElementById('nuevoAsientoFecha').value = new Date().toISOString().split('T')[0]
@@ -1399,7 +1429,7 @@ window.abrirModalNuevoAsiento = async function() {
 window._asientoLineas = []
 
 window.agregarFilaLinea = async function() {
-  const cuentas = await getAccounts()
+  const cuentas = await getAccountsDeEmpresa()
   const idx = window._asientoLineas.length
   window._asientoLineas.push({ id: idx })
 
@@ -1496,7 +1526,7 @@ window.guardarNuevoAsiento = async function() {
     window.closeModal('modal-nuevo-asiento')
     window._asientoLineas = []
     await renderLibroDiario()
-    await renderPlanCuentas()
+    await renderPlanCuentasArbol()
   } catch (e) {
     console.error('guardarNuevoAsiento:', e)
     showToast('Error: ' + e.message, 'danger')
@@ -1520,7 +1550,7 @@ window.reversarAsientoUI = async function(entryId) {
     const newId  = await reversarAsiento(entryId, user?.id, motivo)
     showToast(`Reversión creada: asiento AS-${String(newId).padStart(6,'0')}`, 'success')
     await renderLibroDiario()
-    await renderPlanCuentas()
+    await renderPlanCuentasArbol()
   } catch (e) {
     showToast('Error al reversar: ' + e.message, 'danger')
   }

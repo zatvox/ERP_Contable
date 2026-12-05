@@ -214,6 +214,7 @@ export function formatearMedida(valor, formato) {
     case 'qty':     return formatQty(n)
     case 'int':     return Math.round(n).toLocaleString('en-US')
     case 'pct':     return formatNumber(n, 1) + ' %'
+    case 'money_vacio': return Math.abs(n) < 0.005 ? '' : formatNumber(n, 2)   // columnas por moneda: lo que no aplica queda vacío
     default:        return formatNumber(n, 2)
   }
 }
@@ -443,7 +444,10 @@ export function crearReporte(containerId, config) {
 
         ${config.medidas.length > 1 ? `
         <div class="reporte-filtro">
-          <label>Columnas</label>
+          <label>Columnas${(config.presetsMedidas || []).length ? `<span class="rp-presets" style="margin-left:10px; display:inline-flex; gap:6px; vertical-align:middle;">${config.presetsMedidas.map((p, i) => {
+            const on = p.medidas.length === estado.medidas.length && p.medidas.every(k => estado.medidas.includes(k))
+            return `<button type="button" class="reporte-chip ${on ? 'on' : ''}" style="text-transform:none; letter-spacing:normal;" data-rp-preset="${i}" title="${_esc(p.titulo || '')}">${_esc(p.label)}</button>`
+          }).join('')}</span>` : ''}</label>
           <div class="reporte-chips" id="rp-meds-${id}">
             ${_medsOrden(config, estado).map(m => `
               <button type="button" class="reporte-chip ${estado.medidas.includes(m.key) ? 'on' : ''}" draggable="true" title="Clic: mostrar/ocultar · Arrastra para cambiar el orden"
@@ -778,6 +782,15 @@ function _bindEventos(id) {
       })
     })
 
+    cajaFiltros.querySelectorAll('[data-rp-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = (config.presetsMedidas || [])[parseInt(btn.dataset.rpPreset)]
+        if (!p) return
+        estado.medidas = p.medidas.slice()
+        if (p.ordenMed) estado.ordenMed = p.ordenMed.slice()
+        crearReporte(reg.containerId, config)
+      })
+    })
     cajaFiltros.querySelectorAll('[data-rp-med]').forEach(btn => {
       btn.addEventListener('click', () => {
         const k = btn.getAttribute('data-rp-med')
@@ -864,7 +877,7 @@ function _matrizExport(id) {
   })
   const dims = estado.agrupar.length ? estado.agrupar.map(k => _labelDim(config, k)) : ['Total']
   const dec = (m) => (m.formato === 'money4' ? 6 : (m.formato === 'int' ? 0 : ((m.formato === 'qty' || m.formato === 'tc') ? 3 : 2)))
-  const num = (m, v) => { if (m.agg === 'texto') return String(v ?? '-'); const n = parseFloat(v) || 0; const p = 10 ** dec(m); return Math.round(n * p) / p }
+  const num = (m, v) => { if (m.agg === 'texto') return String(v ?? '-'); if (m.formato === 'money_vacio' && Math.abs(parseFloat(v) || 0) < 0.005) return ''; const n = parseFloat(v) || 0; const p = 10 ** dec(m); return Math.round(n * p) / p }
   const cab = [...dims, 'N° registros', ...medidas.map(m => m.label)]
   const filas = grupos.map(g => [...(g._claves.length ? g._claves : ['Total']), g._filas.length, ...medidas.map(m => num(m, g[m.key]))])
   const tot = calcularMedidas(filtrados, medidas)

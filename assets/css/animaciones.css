@@ -90,7 +90,7 @@
   border-radius: 24px;
   display: grid;
   place-items: center;
-  font-size: 34px;
+  font-size: calc(34px * var(--font-scale, 1));
   font-weight: 800;
   letter-spacing: .5px;
   color: #fff;
@@ -107,14 +107,14 @@
 .carga-texto { display: flex; flex-direction: column; gap: 9px; width: 100%; }
 .carga-titulo {
   margin: 0;
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale, 1));
   font-weight: 650;
   color: #f4f6fb;
   letter-spacing: .2px;
 }
 .carga-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: rgba(226, 232, 240, .66);
   letter-spacing: .3px;
 }
@@ -143,7 +143,7 @@
 }
 .carga-detalle {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-variant-numeric: tabular-nums;
   color: rgba(226, 232, 240, .5);
   min-height: 15px;
@@ -324,7 +324,7 @@
   font-weight: 300;
   letter-spacing: 5px;
   text-transform: uppercase;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
 }
 @keyframes carga-banda {
   from { transform: translateY(calc(var(--dir) * 100%)); }
@@ -443,13 +443,13 @@
 .anim-tarjeta:hover { transform: translateY(-2px); border-color: var(--color-info); }
 .anim-tarjeta.activa { border-color: var(--color-success); box-shadow: 0 0 0 1px var(--color-success) inset; }
 .anim-tarjeta b { display: block; font-size: var(--font-size-sm); margin-bottom: 4px; }
-.anim-tarjeta small { color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+.anim-tarjeta small { color: var(--text-secondary); font-size: calc(12px * var(--font-scale-hint, 1)); line-height: 1.45; }
 .anim-familia {
   display: inline-block;
   margin-bottom: 8px;
   padding: 2px 8px;
   border-radius: 99px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--font-scale, 1));
   letter-spacing: .6px;
   text-transform: uppercase;
   background: var(--bg-tertiary);

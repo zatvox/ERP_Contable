@@ -54,7 +54,10 @@ export const FLUJO = {
   despachado:         { t: 'Despachado',        c: '#16a34a', i: '✅' }
 }
 const flujoChip = e => { const f = FLUJO[e] || { t: e, c: '#6b7280' }; return chip(f.t, f.c) }
-const despLabel = r => r.termino_despacho === 'despacho' ? `🚚 ${esc(r.distrito || '')}${r.maps_url ? ` <a href="${esc(r.maps_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Abrir en Google Maps">📍</a>` : ''}`
+// 📍 verde = ubicación exacta que dejó el vendedor (link de Maps) · 🔎 = búsqueda por distrito (sin link)
+const despLabel = r => r.termino_despacho === 'despacho' ? `🚚 ${esc(r.distrito || '')}${r.maps_url
+  ? ` <a href="${esc(r.maps_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ubicación exacta (link del vendedor)">📍</a>`
+  : r.distrito ? ` <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.distrito + ', Lima, Perú')}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Sin link exacto: buscar el distrito en Maps" style="opacity:.6">🔎</a>` : ''}`
   : r.termino_despacho === 'recoge_cliente' ? '🏭 Recoge' : '<span style="color:var(--text-secondary)">—</span>'
 const espera = r => r.dias_espera == null ? '' : (r.dias_espera <= 0 ? 'hoy' : `${r.dias_espera} d`)
 const colorEspera = r => r.dias_espera >= 3 ? 'var(--color-danger)' : r.dias_espera >= 1 ? 'var(--color-warning)' : 'inherit'

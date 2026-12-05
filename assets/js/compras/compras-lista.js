@@ -554,7 +554,7 @@ window.eliminarCompra = async function (id) {
       return
     }
 
-    if (compraOC) await updateOrderCompra(compraOC, { status: 'borrador' })   // la OC se puede confirmar de nuevo
+    if (compraOC) { try { await (await import('./oc-facturacion.js')).recalcularEstadoOC(compraOC) } catch (e) { console.warn('OC no recalculada:', e) } }   // su cantidad vuelve a pendiente
     _invalidarCacheCompras()
     showToast('Compra eliminada correctamente', 'success')
     await _cargarComprasConGuia(true)

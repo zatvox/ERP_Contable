@@ -61,7 +61,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       onGuardar: () => { _cfg = getModuloConfig(MODULO); programarAutoRefresco(); showToast('Configuración guardada ✅', 'success') }
     })
 
-    import('./shared/tareas-resumen.js').then(m => m.montarResumenTareas('.content')).catch(() => {})
+    // Resumen de tareas oculto a pedido (2026-12-04); el módulo sigue existiendo.
+    // import('./shared/tareas-resumen.js').then(m => m.montarResumenTareas('.content')).catch(() => {})
     await cargarDatos()
     window.refrescarDashboard()
     programarAutoRefresco()
