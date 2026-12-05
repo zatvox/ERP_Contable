@@ -17,16 +17,20 @@
 //     ventas): las alimentan inventario y costeo; crearlas a mano descuadra el costo.
 //   · 609 (costos vinculados a compras: flete, seguro, derechos) se permite con aviso:
 //     normalmente va al costo del inventario vía costeo de importaciones (NIC 2).
-//   · El plan de cuentas es GLOBAL (sin columna empresa): la cuenta nueva la ven
-//     Jhiro y Benji. Se desactiva, no se borra.
+//   · El plan de cuentas es POR EMPRESA desde el SQL 195 (C0): la cuenta nueva
+//     nace SOLO en la empresa de trabajo del switch. Se desactiva, no se borra.
+//     La RLS `mx_tenant_iso` exige `empresa_id` dentro de las empresas del
+//     usuario: una fila sin empresa_id es RECHAZADA por la base. Por eso aquí
+//     la empresa se sella explícitamente y, si no hay, ni se intenta guardar.
 //
-// NOTA PARA LA SESIÓN DE CONTABILIDAD: estas cuentas nacen con saldo 0 y sin
-// asociación a empresa; el mapeo concepto→cuenta de los asientos de compra de
-// servicio sale del código elegido en csCuentaGasto.
+// NOTA PARA LA SESIÓN DE CONTABILIDAD: estas cuentas nacen con saldo 0; el mapeo
+// concepto→cuenta de los asientos de compra de servicio sale del código elegido
+// en csCuentaGasto.
 // ============================================================================
 
-import { getAccounts } from '../supabase-data.js'
-import { insert, ultimoErrorInsert } from '../supabase-client.js'
+import { getAccountsDeEmpresa } from '../supabase-data.js'
+import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js'
+import { nombreEmpresa } from '../empresa.js'
 import { showToast } from '../helpers.js'
 import { refrescarBuscador } from '../buscador-select.js'
 import { _escCompras as esc } from './buscadores.js'
@@ -78,7 +82,7 @@ export function sugerirCodigoCuentaGasto(grupo, cuentas) {
 }
 
 /** Fila a insertar: clona la cuenta hermana más cercana (hereda clasificación). */
-function _filaNueva({ grupo, codigo, nombre }, cuentas) {
+function _filaNueva({ grupo, codigo, nombre, empresaId }, cuentas) {
   const g = GRUPOS.find(x => x.cod === grupo)
   const c6 = cuentas.filter(a => esClase6(a) && a.naturaleza_saldo === 'deudor')
   const hermana = c6.find(a => String(a.codigo).trim().startsWith(grupo)) ||
@@ -98,7 +102,8 @@ function _filaNueva({ grupo, codigo, nombre }, cuentas) {
     subgrupo: hermana.subgrupo,
     subgrupo_fino: mismoGrupo ? hermana.subgrupo_fino : g.nombre,
     naturaleza_saldo: 'deudor',
-    saldo_debe: 0, saldo_haber: 0, activo: true
+    saldo_debe: 0, saldo_haber: 0, activo: true,
+    empresa_id: empresaId
   }
 }
 
@@ -146,11 +151,13 @@ function _asegurarModal() {
 
 let _cuentas = []
 let _alCrear = null
+let _empresaId = null
 
 window.abrirModalCuentaGasto = async function (opciones = {}) {
   _alCrear = opciones.alCrear || null
   _asegurarModal()
-  _cuentas = await getAccounts() || []
+  _empresaId = empresaTrabajoCtx()
+  _cuentas = await getAccountsDeEmpresa(_empresaId) || []
   $('cgGrupo').value = ''; $('cgNombre').value = ''; $('cgCodigo').value = ''; $('cgAviso').style.display = 'none'
   window._cgResumen()
   window.openModal('modal-cuenta-gasto')
@@ -169,7 +176,7 @@ window._cgResumen = function () {
   const grupo = $('cgGrupo').value, cod = $('cgCodigo').value.trim(), nom = $('cgNombre').value.trim()
   const g = GRUPOS.find(x => x.cod === grupo)
   $('cgResumen').innerHTML = g
-    ? `Se creará <strong>${esc(cod || '—')}</strong> · ${esc(nom || '—')}<br>Gasto de naturaleza <strong>deudora</strong>, en <strong>PEN</strong>, dentro de <strong>${g.cod} ${esc(g.nombre)}</strong>. El plan de cuentas es único: la verán Jhiro y Benji.`
+    ? `Se creará <strong>${esc(cod || '—')}</strong> · ${esc(nom || '—')}<br>Gasto de naturaleza <strong>deudora</strong>, en <strong>PEN</strong>, dentro de <strong>${g.cod} ${esc(g.nombre)}</strong>.<br>Se crea <strong>solo en ${esc(_empresaId ? nombreEmpresa(_empresaId) : 'la empresa de trabajo')}</strong>: desde el SQL 195 cada empresa tiene su propio plan de cuentas.`
     : 'Elige el grupo para ver el código sugerido.'
 }
 
@@ -192,11 +199,18 @@ window._cgGuardar = async function () {
   const btn = $('cgBtnGuardar'); if (btn.disabled) return
   btn.disabled = true
   try {
-    const fila = _filaNueva({ grupo: v.grupo, codigo: v.cod, nombre: v.nombre }, _cuentas)
+    // Sin empresa de trabajo la fila saldría con empresa_id NULL y la RLS la
+    // rechaza con un mensaje que nadie entiende. Mejor pararlo aquí.
+    const empresaId = _empresaId ?? empresaTrabajoCtx()
+    if (!empresaId) {
+      showToast('Elige primero una empresa de trabajo en el switch: el plan de cuentas es por empresa.', 'warning', 7000)
+      return
+    }
+    const fila = _filaNueva({ grupo: v.grupo, codigo: v.cod, nombre: v.nombre, empresaId }, _cuentas)
     const creada = await insert('plan_cuentas', fila)
     if (!creada) {
       const e = ultimoErrorInsert?.()
-      showToast('No se pudo crear la cuenta' + (e?.mensaje ? ': ' + e.mensaje : ' (¿código duplicado?)'), 'danger', 7000)
+      showToast('No se pudo crear la cuenta' + (e?.mensaje ? ': ' + e.mensaje : ' (¿código duplicado?)'), 'danger', 8000)
       return
     }
     window.closeModal('modal-cuenta-gasto')

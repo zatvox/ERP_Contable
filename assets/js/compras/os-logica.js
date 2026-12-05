@@ -472,10 +472,12 @@ export async function editarRecepcionDetalle(recepId, cambios, { permitirExceso 
     if (!rollos.length || rollos.some(x => !(x > 0))) throw new Error(`Lote ${l.numero_lote}: cada rollo debe tener metros mayores a 0 (quita los vacíos).`)
     const cantidad = r4(rollos.reduce((a, x) => a + x, 0))
     const antes = (l.rollos || []).map(Number)
-    if (Math.abs(cantidad - (+l.cantidad || 0)) < TOL && antes.length === rollos.length && antes.every((x, i) => Math.abs(x - rollos[i]) < TOL)) continue
+    const ubi = c.ubicacion_id ? +c.ubicacion_id : +l.ubicacion_id, zonaCambia = ubi !== +l.ubicacion_id
+    if (zonaCambia && !(await zonasReales(d.os.empresa_id)).some(z => z.id === ubi)) throw new Error(`Lote ${l.numero_lote}: elige una zona de almacén válida.`)
+    if (!zonaCambia && Math.abs(cantidad - (+l.cantidad || 0)) < TOL && antes.length === rollos.length && antes.every((x, i) => Math.abs(x - rollos[i]) < TOL)) continue
     const t = await loteDestinoIntacto(l)
     if (!t.ok) throw new Error(`No se puede editar el lote ${l.numero_lote}: ${t.motivo}.`)
-    plan.push({ l, rollos, cantidad })
+    plan.push({ l, rollos, cantidad, ubi, zonaCambia })
   }
   if (!plan.length) return false
   const res = resumenOS(d), delta = plan.reduce((a, p) => a + p.cantidad - (+p.l.cantidad || 0), 0)
@@ -484,6 +486,13 @@ export async function editarRecepcionDetalle(recepId, cambios, { permitirExceso 
   const notas = []
   for (const p of plan) {
     const l = p.l
+    if (p.zonaCambia) {
+      if (!(await update('lotes', l.lote_id, { ubicacion_id: p.ubi }))) throw new Error(`No se pudo cambiar la zona del lote ${l.numero_lote}.`)
+      const { error: eb } = await supabase.from('lote_bultos').update({ ubicacion_id: p.ubi }).eq('lote_id', l.lote_id); if (eb) throw new Error('No se pudo mover los rollos de zona: ' + eb.message)
+      if (l.kardex_id && !(await update('kardex', l.kardex_id, { ubicacion_destino_id: p.ubi }))) throw new Error('No se pudo actualizar la zona en el Kardex.')
+      if (!(await update('os_recepcion_lineas', l.id, { ubicacion_id: p.ubi }))) throw new Error('No se pudo actualizar la zona de la línea.')
+      l.ubicacion_id = p.ubi
+    }
     const { data: bs } = await supabase.from('lote_bultos').select('*').eq('lote_id', l.lote_id).order('id')
     let unidades = +l.cantidad_unidades || 0
     if ((bs || []).length) {
@@ -502,7 +511,7 @@ export async function editarRecepcionDetalle(recepId, cambios, { permitirExceso 
     }
     const ln = await update('os_recepcion_lineas', l.id, { cantidad: p.cantidad, cantidad_unidades: unidades, rollos: p.rollos })
     if (!ln) throw new Error('No se pudo actualizar la línea del ingreso: ' + (ultimoErrorUpdate()?.mensaje || 'error'))
-    notas.push(`${l.numero_lote}: ${r4(+l.cantidad)}→${p.cantidad} m`)
+    notas.push(`${l.numero_lote}: ${r4(+l.cantidad)}→${p.cantidad} m${p.zonaCambia ? ' (zona cambiada)' : ''}`)
   }
   const hoyS = new Date().toISOString().slice(0, 10)
   await update('os_recepciones', recepId, { observaciones: [r.observaciones, `[Edición ${hoyS}] ${notas.join('; ')}`].filter(Boolean).join('\n'), updated_at: new Date().toISOString() })
@@ -749,6 +758,30 @@ export async function anularRecepcion(recepId, motivo) {
   if (!x) throw new Error('Los lotes se revirtieron pero no se pudo marcar el ingreso como anulado. Avisa a soporte.')
   await sincronizarEstadoOS(d.os.id)
   await recostearOS(d.os.id)
+}
+
+/** Elimina un ingreso. Si está vigente lo revierte primero (mismos candados que anular); si ya estaba anulado solo borra el registro. */
+export async function eliminarRecepcion(recepId) {
+  const { data: r } = await supabase.from('os_recepciones').select('*').eq('id', recepId).single()
+  if (!r) throw new Error('El ingreso ya no existe.')
+  if (r.estado === 'emitida') await anularRecepcion(recepId, 'Eliminado')
+  else { const os = ((await query('ordenes_servicio', { id: r.os_id })) || [])[0]; _exigirEmpresa(os) }
+  const e1 = await supabase.from('os_recepcion_lineas').delete().eq('recepcion_id', recepId); if (e1.error) throw new Error('No se pudo borrar el detalle: ' + e1.error.message)
+  const e2 = await supabase.from('os_recepciones').delete().eq('id', recepId).select('id')
+  if (e2.error || !(e2.data || []).length) throw new Error('El ingreso se revirtió pero no se pudo borrar el registro: ' + (e2.error?.message || 'sin permiso'))
+  await sincronizarEstadoOS(r.os_id); await recostearOS(r.os_id)
+}
+
+/** Elimina una guía de traslado (vigente: la revierte antes, con los mismos candados que anular; anulada: solo borra el registro). */
+export async function eliminarEnvio(envioId) {
+  const { data: e } = await supabase.from('os_envios').select('*').eq('id', envioId).single()
+  if (!e) throw new Error('La guía ya no existe.')
+  if (e.estado === 'emitida') await anularEnvio(envioId, 'Eliminada')
+  else { const os = ((await query('ordenes_servicio', { id: e.os_id })) || [])[0]; _exigirEmpresa(os) }
+  const e1 = await supabase.from('os_envio_lineas').delete().eq('envio_id', envioId); if (e1.error) throw new Error('No se pudo borrar el detalle: ' + e1.error.message)
+  const e2 = await supabase.from('os_envios').delete().eq('id', envioId).select('id')
+  if (e2.error || !(e2.data || []).length) throw new Error('La guía se revirtió pero no se pudo borrar el registro: ' + (e2.error?.message || 'sin permiso'))
+  await sincronizarEstadoOS(e.os_id); await recostearOS(e.os_id)
 }
 
 // ─── Costeo ──────────────────────────────────────────────────────────────────

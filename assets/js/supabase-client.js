@@ -267,6 +267,20 @@ function _interpretarErrorInsert(error, tabla) {
   if (codigo === '23503') {
     return { codigo, tabla, mensaje: 'hace referencia a un registro que no existe (llave foránea inválida).' }
   }
+  if (codigo === '23502') {
+    return { codigo, tabla, mensaje: 'falta un dato obligatorio en la fila (columna NOT NULL sin valor).' }
+  }
+  // 42501 / "row-level security": la fila salió con una empresa que el usuario
+  // no tiene permitida, o sin empresa. El mensaje crudo de Postgres no le dice
+  // nada al usuario, así que se traduce al único problema que lo causa aquí.
+  if (codigo === '42501' || /row-level security/i.test(error?.message || '')) {
+    return {
+      codigo: codigo || '42501', tabla,
+      mensaje: 'la empresa de la fila no está dentro de las que tu usuario puede ver. ' +
+               'Revisa que tengas una empresa de trabajo elegida en el switch y que tu usuario ' +
+               'tenga permiso sobre ella (Configuración → Usuarios → empresas permitidas).'
+    }
+  }
   return { codigo, tabla, mensaje: error?.message || 'error desconocido' }
 }
 

@@ -13,6 +13,7 @@ import { badgeEmpresa, nombreEmpresa } from '../empresa.js'
 import { menuAccionesFila } from '../main.js'
 import { columnasAuto } from '../col-menu.js'
 import * as L from './os-logica.js'
+import { conCarga as _cargar } from '../animaciones/cargador.js'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const hoy = () => new Date().toISOString().slice(0, 10)
@@ -23,10 +24,14 @@ const docC = c => c?.nro_documento || c?.numero_documento || c?.ruc || c?.docume
 const nomI = i => i ? (i.sku ? `(${i.sku}) ` : '') + (i.nombre || i.name || `Ítem #${i.id}`) : '—'   // estándar «(SKU) Nombre»
 
 let _cache = { items: [], prov: [], disenos: [] }
-async function _cargarCatalogos() {
+let _cacheT = 0
+async function _cargarCatalogos(forzar = false) {
+  if (!forzar && Date.now() - _cacheT < 20000 && _cache.items.length) return   // evita recargar catálogos en cada refresco
   const [items, prov, disenos] = await Promise.all([getItems(), getSuppliers(), L.getDisenos()])
-  _cache = { items: items || [], prov: prov || [], disenos: disenos || [] }
+  _cache = { items: items || [], prov: prov || [], disenos: disenos || [] }; _cacheT = Date.now()
 }
+// Operaciones de escritura de la lógica con animación de carga
+const LC = new Proxy(L, { get: (t, k) => (typeof t[k] === 'function' && /^(registrar|editar|asignar)/.test(k)) ? (...a) => _cargar({ titulo: 'Guardando…', subtitulo: 'Actualizando stock, Kardex y costos' }, () => t[k](...a)) : t[k] })
 const _item = id => _cache.items.find(i => i.id === +id)
 const _prov = id => _cache.prov.find(p => p.id === +id)
 const _dis = id => _cache.disenos.find(d => d.id === +id)
@@ -76,7 +81,7 @@ function _pedirMotivo(titulo, aviso = '') {
   })
 }
 async function _hacer(fn, ok) {
-  try { const r = await fn(); if (ok) showToast(ok, 'success'); return r ?? true }
+  try { const r = await _cargar({ titulo: 'Procesando…', subtitulo: 'Actualizando stock, Kardex y costos' }, fn); if (ok) showToast(ok, 'success'); return r ?? true }
   catch (e) { console.error(e); showToast(e.message || String(e), 'danger', 7000); return false }
 }
 
@@ -220,7 +225,7 @@ function _nuevoDiseno(alCrear) {
     _btn('osdNo', 'Cancelar') + _btn('osdOk', '💾 Guardar diseño', 'btn-primary'))
   m.querySelector('#osdNo').onclick = () => _cerrar('os-diseno')
   m.querySelector('#osdOk').onclick = async () => {
-    const r = await _hacer(() => L.crearDiseno({ codigo: m.querySelector('#osdCod').value, nombre: m.querySelector('#osdNom').value }), 'Diseño creado')
+    _cacheT = 0; const r = await _hacer(() => L.crearDiseno({ codigo: m.querySelector('#osdCod').value, nombre: m.querySelector('#osdNom').value }), 'Diseño creado')
     if (r) { _cerrar('os-diseno'); await alCrear(r) }
   }
 }
@@ -261,8 +266,7 @@ async function _adjHtml(entidad, id) {
 }
 
 window.osVer = async osId => {
-  try { await _cargarCatalogos() } catch { /* se reintenta abajo */ }
-  try { await L.recostearOS(osId) } catch (e) { console.warn('recosteo OS', e) }   // por si la factura se editó/anuló
+  await Promise.all([_cargarCatalogos().catch(() => {}), L.recostearOS(osId).catch(e => console.warn('recosteo OS', e))])   // por si la factura se editó/anuló
   const d = await L.getOSDetalle(osId); if (!d) { showToast('La orden ya no existe', 'warning'); return }
   const o = d.os, r = L.resumenOS(d), [tEst, cEst] = L.ESTADOS_OS[o.estado] || [o.estado, '']
   const anulada = o.estado === 'anulada', cerrada = o.estado === 'recibida'
@@ -287,25 +291,27 @@ window.osVer = async osId => {
     return _tr(`${_td(`<strong>${esc(e.numero_guia)}</strong><br><small>${fechaDMY(e.fecha, '-')} · ${esc(L.motivoTxt(e.motivo))}</small>`)}
       ${_td(lineasLotes(e, 'envl' + e.id))}
       ${_td(`<strong>${formatQty(tot, 2)} m</strong><br><small>${e.lineas.reduce((a, l) => a + (+l.cantidad_unidades || 0), 0)} rollo(s) · ${e.lineas.length} lote(s)</small>`, true)}${_td(e.estado === 'emitida' ? '<span class="badge badge-success">Vigente</span>' : `<span class="badge badge-danger" title="${esc(e.motivo_anulacion || '')}">Anulada</span>`)}
-      ${_td(e.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarEnvio(${e.id},${o.id})` }, { label: 'Asignar diseño a los lotes', icono: '🎨', onclick: `window.osAsignarDisenoGuia(${e.id},${o.id})` }, { label: 'Anular guía', icono: '🚫', peligro: true, onclick: `window.osAnularEnvio(${e.id},${o.id})` }]) : '')}`, e.estado === 'anulada')
+      ${_td(e.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarEnvio(${e.id},${o.id})` }, { label: 'Asignar diseño a los lotes', icono: '🎨', onclick: `window.osAsignarDisenoGuia(${e.id},${o.id})` }, { label: 'Anular guía', icono: '🚫', peligro: true, onclick: `window.osAnularEnvio(${e.id},${o.id})` }, { label: 'Eliminar guía', icono: '🗑️', peligro: true, onclick: `window.osEliminarEnvio(${e.id},${o.id})` }]) : (e.estado === 'anulada' && !anulada ? menuAccionesFila([{ label: 'Eliminar registro', icono: '🗑️', peligro: true, onclick: `window.osEliminarEnvio(${e.id},${o.id})` }]) : ''))}`, e.estado === 'anulada')
   }).join('') || _vacio(5, 'Aún no se envió tela al taller')
+  const _zs = await L.zonasReales(o.empresa_id).catch(() => []), nZona = id => _zs.find(z => z.id === +id)?.label || ''
   const facsVig = d.compras.filter(x => x.os_id === o.id && L.facturaVigente(x))
   const recHtml = d.recepciones.map(rc => {
     const g = new Map(); for (const l of rc.lineas) { const k = l.diseno_id || 0; (g.get(k) || g.set(k, []).get(k)).push(l) }
     return [...g.entries()].map(([k, ls], i) => {
-      const m = ls.reduce((a, l) => a + (+l.cantidad || 0), 0), u = ls.reduce((a, l) => a + (+l.cantidad_unidades || 0), 0), id = `recl_${rc.id}_${i}`
+      const m = ls.reduce((a, l) => a + (+l.cantidad || 0), 0), u = ls.reduce((a, l) => a + (+l.cantidad_unidades || (l.rollos || []).length || 1), 0), id = `recl_${rc.id}_${i}`
       const cs = ls.map(l => +l.costo_unitario || 0), cMin = Math.min(...cs), cMax = Math.max(...cs), prov = ls.some(l => l.costo_estado !== 'definitivo')
       const facIds = [...new Set(ls.map(l => l.compra_id || 0))], unica = facIds.length === 1 ? facIds[0] : -1
       const sel = rc.estado === 'emitida' && !anulada
         ? `<select onchange="window.osAsignarFacturaGrupo('${ls.map(l => l.id).join(',')}',this.value,${o.id})" style="max-width:180px;"><option value="">— sin factura —</option>${unica === -1 ? '<option value="" selected>(varias)</option>' : ''}${facsVig.map(x => `<option value="${x.id}" ${x.id === unica ? 'selected' : ''}>${esc(x.referencia || x.numero || '#' + x.id)}</option>`).join('')}</select>`
         : esc(facIds.map(id => { const c = d.compras.find(x => x.id === id); return c?.referencia || c?.numero || '—' }).join(', '))
-      const lotes = ls.map(l => `<div style="white-space:nowrap;padding-left:10px;font-size:.85rem;">Lote ${esc(l.numero_lote)} · ${formatQty(l.cantidad, 2)} m · ${l.cantidad_unidades || 0} rollo(s)</div>`).join('')
+      const rl = l => (l.rollos || []).length ? l.rollos.map(Number) : [+l.cantidad]
+      const lotes = ls.map(l => `<div style="padding-left:10px;font-size:.85rem;margin-top:4px;"><strong>Lote ${esc(l.numero_lote)}</strong> <small style="color:var(--text-secondary);">${esc(nZona(l.ubicacion_id))}</small>${rl(l).map((x, n) => `<div style="padding-left:12px;white-space:nowrap;">Rollo ${n + 1} · ${formatQty(x, 2)} m</div>`).join('')}</div>`).join('')
       const costo = cMin === cMax ? `${cost4(ls[0].costo_tela_unit)} + ${cost4(ls[0].costo_servicio_unit)}<br><strong>${cost4(cMin)}</strong>` : `<strong>${cost4(cMin)} – ${cost4(cMax)}</strong>`
       return _tr(`${_td(i === 0 ? `<strong>${esc(rc.numero_guia || '(sin guía)')}</strong><br><small>${fechaDMY(rc.fecha, '-')}</small>` : '')}
-        ${_td(`${_dn(k)}<br><small>${ls.length} lote(s)</small> ${_lnk(id, 'lotes')}<div id="${id}" style="display:none;">${lotes}</div>`)}
+        ${_td(`${_dn(k)} ${_lnk(id, 'lotes')}<div id="${id}" style="display:none;">${lotes}</div>`)}
         ${_td(`<strong>${formatQty(m, 2)} m</strong><br><small>${u} rollo(s)</small>`, true)}
         ${_td(sel)}${_td(`${costo} <span class="badge ${prov ? 'badge-warning' : 'badge-success'}">${prov ? 'provisional' : 'definitivo'}</span>`, true)}
-        ${_td(i === 0 ? (rc.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarRecepcion(${rc.id},${o.id})` }, { label: 'Anular ingreso', icono: '🚫', peligro: true, onclick: `window.osAnularRecepcion(${rc.id},${o.id})` }]) : (rc.estado === 'anulada' ? '<span class="badge badge-danger">Anulado</span>' : '')) : '')}`, rc.estado === 'anulada')
+        ${_td(i === 0 ? (rc.estado === 'emitida' && !anulada ? menuAccionesFila([{ label: 'Editar datos', icono: '✏️', onclick: `window.osEditarRecepcion(${rc.id},${o.id})` }, { label: 'Anular ingreso', icono: '🚫', peligro: true, onclick: `window.osAnularRecepcion(${rc.id},${o.id})` }, { label: 'Eliminar ingreso', icono: '🗑️', peligro: true, onclick: `window.osEliminarRecepcion(${rc.id},${o.id})` }]) : (rc.estado === 'anulada' ? '<span class="badge badge-danger">Anulado</span> ' + (anulada ? '' : menuAccionesFila([{ label: 'Eliminar registro', icono: '🗑️', peligro: true, onclick: `window.osEliminarRecepcion(${rc.id},${o.id})` }])) : '')) : '')}`, rc.estado === 'anulada')
     }).join('')
   }).join('') || _vacio(6, 'Aún no se recibió tela estampada')
   const factHtml = d.compras.filter(c => c.os_id === o.id).map(c => _tr(`${_td(`<strong>${esc(c.referencia || c.numero)}</strong><br><small>${fechaDMY(c.fecha_emision, '-')}</small>`)}
@@ -336,7 +342,7 @@ window.osVer = async osId => {
   m.querySelector('#osdCerrar') && (m.querySelector('#osdCerrar').onclick = () => window.osCerrar(osId))
   m.querySelector('#osdReab') && (m.querySelector('#osdReab').onclick = () => window.osReabrir(osId))
 }
-const _refrescar = async id => { await renderOS(); if (document.getElementById('os-detalle')) window.osVer(id) }
+const _refrescar = id => _cargar({ titulo: 'Actualizando orden…' }, async () => { await Promise.all([renderOS(), document.getElementById('os-detalle') ? window.osVer(id) : null]) })
 
 window.osCerrar = async id => {
   const d = await L.getOSDetalle(id), r = L.resumenOS(d)
@@ -511,11 +517,11 @@ window.osNuevoEnvio = async (osId, editId = null) => {
     const lineas = marc.map(f => ({ diseno_id: f.diseno, lote_id: f.lid, ubicacion_id: f.uid, cantidad: +f.q.value || 0, cantidad_unidades: +f.u.value || 0, bulto_ids: [...f.tr2.querySelectorAll('.oseB:checked')].map(c => +c.value) }))
     const r = await _hacer(async () => {
       if (envEd) {
-        await L.editarEnvioDetalle(envEd.id, lineas)
-        await L.editarEnvio(envEd.id, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || envEd.motivo, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null })
+        await LC.editarEnvioDetalle(envEd.id, lineas)
+        await LC.editarEnvio(envEd.id, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || envEd.motivo, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null })
         return true
       }
-      const e = await L.registrarEnvio(osId, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || L.MOTIVO_GUIA_TRANSFORMACION, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null, lineas })
+      const e = await LC.registrarEnvio(osId, { numeroGuia: m.querySelector('#oseNum').value, fecha: m.querySelector('#oseFecha').value, motivo: bMot.get() || L.MOTIVO_GUIA_TRANSFORMACION, puntoPartida: m.querySelector('#osePar').value.trim(), puntoLlegada: m.querySelector('#oseLle').value, observaciones: m.querySelector('#oseObs').value.trim() || null, lineas })
       const f = m.querySelector('#oseFile').files[0]
       if (f) { const u = await getCurrentUser(); await subirAdjuntos('os_envio', e.id, [{ file: f, concepto: 'guia' }], u?.db_id || null) }
       return e
@@ -675,7 +681,7 @@ window.osNuevaRecepcion = async osId => {
   const enviar = async (permitirExceso = false) => {
     const lineas = cards.map(c => ({ diseno_id: c.id, numero_lote: c.lote.value, ubicacion_id: c.bz.get(), rollos: c.valores().filter(x => x > 0), compra_id: c.bf.get() || null, unidad_medida: item?.unidad_medida || 'MTR' }))
     try {
-      const rc = await L.registrarRecepcion(osId, { numeroGuia: m.querySelector('#osrNum').value, fecha: m.querySelector('#osrFecha').value, observaciones: m.querySelector('#osrObs').value.trim() || null, lineas }, { permitirExceso })
+      const rc = await LC.registrarRecepcion(osId, { numeroGuia: m.querySelector('#osrNum').value, fecha: m.querySelector('#osrFecha').value, observaciones: m.querySelector('#osrObs').value.trim() || null, lineas }, { permitirExceso })
       const fl = m.querySelector('#osrFile').files[0]
       if (fl) { const u = await getCurrentUser(); await subirAdjuntos('os_recepcion', rc.id, [{ file: fl, concepto: 'guia' }], u?.db_id || null) }
       showToast('Ingreso registrado: lote(s) creados', 'success'); _cerrar('os-recep'); _refrescar(osId)
@@ -693,9 +699,10 @@ window.osEditarRecepcion = async (recepId, osId) => {
   const m = _modal('os-recep-ed', `Editar ingreso ${esc(r.numero_guia || '(sin guía)')}`, `${_ctx('Ingreso de tela estampada', esc(r.numero_guia || '(sin guía)'), 'Corrige datos del documento y los metros de cada rollo. El lote, el Kardex y el costo se actualizan solos (solo si el lote no tuvo ventas, despachos ni traslados).')}
     ${cerrada ? _aviso('La orden está cerrada: reábrela para corregir los rollos.', 'warning') : ''}
     ${_sec('Datos del documento', _grid('1fr 1fr', _lbl('N° guía del taller', `<input type="text" id="orNum" value="${esc(r.numero_guia || '')}" style="text-transform:uppercase;">`) + _lbl('Fecha', `<input type="date" id="orFec" value="${r.fecha}">`)) + _lbl('Observaciones', `<textarea id="orObs" rows="2" style="width:100%;">${esc(r.observaciones || '')}</textarea>`))}
-    ${_sec('Rollos recibidos por diseño', '<div id="orLineas"></div><div id="orTotal" style="margin-top:6px;padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md);font-weight:600;"></div>')}`, 940,
+    ${_sec('Rollos recibidos por diseño', '<div id="orLineas"></div><div id="orTotal" style="position:sticky;bottom:-1px;z-index:2;margin-top:6px;padding:10px 12px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-md);font-weight:600;"></div>')}`, 940,
     _btn('orNo', 'Cancelar') + _btn('orOk', '💾 Guardar cambios', 'btn-primary'))
   const r2 = n => Math.round((+n || 0) * 100) / 100, bloques = []
+  const zonasE = await L.zonasReales(d.os.empresa_id).catch(() => [])
   const total = () => {
     const tm = bloques.reduce((a, b) => a + b.suma().m, 0), tu = bloques.reduce((a, b) => a + b.suma().u, 0)
     m.querySelector('#orTotal').innerHTML = `Total del ingreso: ${tu} rollo(s) · <span style="font-size:1.05rem;">${formatQty(tm, 2)} m</span>`
@@ -703,10 +710,11 @@ window.osEditarRecepcion = async (recepId, osId) => {
   for (const [k, ls] of gr) for (const l of ls) {
     const dd = _dis(k), orig = (l.rollos || []).length ? l.rollos.map(Number) : [+l.cantidad]
     const box = document.createElement('div'); box.style.cssText = 'border:1px solid var(--border-color);border-radius:var(--radius-md);margin-bottom:12px;'
-    box.innerHTML = `<div style="padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md) var(--radius-md) 0 0;"><span style="font-size:1.02rem;font-weight:700;">${esc(dd?.nombre || dd?.codigo || 'Sin diseño')}</span> <small style="color:var(--text-secondary);">${esc(dd?.codigo || '')} · lote ${esc(l.numero_lote)}</small></div>
+    box.innerHTML = `<div style="padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-md) var(--radius-md) 0 0;"><span style="font-size:1.02rem;font-weight:700;">${esc(dd?.nombre || dd?.codigo || 'Sin diseño')}</span> <small style="color:var(--text-secondary);">${esc(dd?.codigo || '')} · lote ${esc(l.numero_lote)}</small><div class="zn" style="margin-top:8px;max-width:360px;"></div></div>
       <div style="padding:12px;"><div class="rl" style="display:flex;flex-wrap:wrap;gap:6px;overflow:hidden;"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;"><div><button type="button" class="btn btn-secondary btn-small ad" ${cerrada ? 'disabled' : ''}>＋ Rollo</button> <a href="#" class="mas" style="display:none;font-size:.85rem;margin-left:8px;"></a></div><div class="sb" style="font-weight:600;"></div></div></div>`
     m.querySelector('#orLineas').appendChild(box)
+    const bz = crearBuscador(box.querySelector('.zn'), { opciones: zonasE.map(z => ({ v: z.id, l: z.label })), valor: l.ubicacion_id, placeholder: 'Zona de almacén…', flotante: true })
     const rl = box.querySelector('.rl'), mas = box.querySelector('.mas'); let abierto = false
     const plegar = () => { const n = rl.children.length; rl.style.maxHeight = (n > 12 && !abierto) ? '78px' : 'none'; mas.style.display = n > 12 ? '' : 'none'; mas.textContent = abierto ? '▴ Ver menos' : `▾ Ver todos (${n})` }
     const vals = () => [...rl.querySelectorAll('.cdR')].map(i => parseFloat(i.value) || 0)
@@ -723,17 +731,17 @@ window.osEditarRecepcion = async (recepId, osId) => {
     orig.forEach(nuevo); numerar(); sub()
     box.querySelector('.ad').onclick = () => { nuevo(''); abierto = true; numerar(); rl.lastChild.querySelector('input').focus(); sub() }
     mas.onclick = ev => { ev.preventDefault(); abierto = !abierto; plegar() }
-    bloques.push({ linea: l, vals, suma })
+    bloques.push({ linea: l, vals, suma, bz })
   }
   total()
   m.querySelector('#orNo').onclick = () => _cerrar('os-recep-ed')
   m.querySelector('#orOk').onclick = async ev => {
     const btn = ev.currentTarget; btn.disabled = true
-    const cambios = cerrada ? [] : bloques.map(b => ({ linea_id: b.linea.id, rollos: b.vals().filter(x => x > 0) }))
+    const cambios = cerrada ? [] : bloques.map(b => ({ linea_id: b.linea.id, rollos: b.vals().filter(x => x > 0), ubicacion_id: b.bz.get() || b.linea.ubicacion_id }))
     const hacer = async (permitirExceso = false) => {
       try {
-        if (cambios.length) await L.editarRecepcionDetalle(recepId, cambios, { permitirExceso })
-        await L.editarRecepcion(recepId, { numeroGuia: m.querySelector('#orNum').value, fecha: m.querySelector('#orFec').value, observaciones: m.querySelector('#orObs').value })
+        if (cambios.length) await LC.editarRecepcionDetalle(recepId, cambios, { permitirExceso })
+        await LC.editarRecepcion(recepId, { numeroGuia: m.querySelector('#orNum').value, fecha: m.querySelector('#orFec').value, observaciones: m.querySelector('#orObs').value })
         showToast('Ingreso actualizado', 'success'); _cerrar('os-recep-ed'); _refrescar(osId)
       } catch (e) {
         if (e.codigo === 'EXCESO') { if (confirm(e.message + ' ¿Guardar de todas formas?')) await hacer(true) } else { console.error(e); showToast(e.message, 'danger', 7000) }
@@ -741,6 +749,14 @@ window.osEditarRecepcion = async (recepId, osId) => {
     }
     await hacer(); btn.disabled = false
   }
+}
+window.osEliminarRecepcion = async (recepId, osId) => {
+  if (!confirm('¿Eliminar este ingreso? Se borra el registro (y, si está vigente, se revierten sus lotes y Kardex). No se puede deshacer.')) return
+  if (await _hacer(() => L.eliminarRecepcion(recepId), 'Ingreso eliminado')) _refrescar(osId)
+}
+window.osEliminarEnvio = async (envioId, osId) => {
+  if (!confirm('¿Eliminar esta guía de traslado? Se borra el registro (y, si está vigente, la tela vuelve a tu almacén). No se puede deshacer.')) return
+  if (await _hacer(() => L.eliminarEnvio(envioId), 'Guía eliminada')) _refrescar(osId)
 }
 window.osAnularRecepcion = async (recepId, osId) => {
   const mot = await _pedirMotivo('Anular ingreso de tela estampada', 'Se eliminan los lotes creados y su Kardex. Se bloquea si el lote ya tuvo ventas, despachos o traslados (punto de no retorno).'); if (!mot) return
