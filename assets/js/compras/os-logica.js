@@ -806,6 +806,45 @@ export async function recostearOS(osId) {
   return { lineas: n }
 }
 
+/** Recostea la TELA CRUDA enviada: toma el costo vigente de la factura de compra de cada lote (precio × T.C. si es USD) y lo lleva a
+ *  lote, Kardex (entrada + salida a servicio), líneas de la guía y, al final, al costo/m de la OS. Devuelve el detalle de cambios. */
+export async function recostearTelaOS(osId) {
+  const d = await getOSDetalle(osId); if (!d) throw new Error('La orden ya no existe.')
+  _exigirEmpresa(d.os)
+  const cambios = []
+  const lineas = lineasEnvioVig(d)
+  const porLote = new Map()
+  for (const l of lineas) { if (l.lote_id) (porLote.get(l.lote_id) || porLote.set(l.lote_id, []).get(l.lote_id)).push(l) }
+  for (const [loteId, ls] of porLote) {
+    const lote = await getLoteById(loteId); if (!lote) continue
+    const { data: dg } = await supabase.from('detalle_guias_ingreso_compra').select('guia_id, detalle_compra_id').eq('lote_id', loteId)
+    if (!(dg || []).length) continue
+    const { data: gi } = await supabase.from('guias_ingreso_compra').select('id, compra_id').eq('id', dg[0].guia_id).single()
+    const { data: dc } = await supabase.from('detalle_compras').select('precio_unitario').eq('id', dg[0].detalle_compra_id).single()
+    const { data: c } = gi ? await supabase.from('compras').select('currency, tipo_cambio, comprobante_anulado').eq('id', gi.compra_id).single() : { data: null }
+    if (!c || !dc || c.comprobante_anulado) continue
+    const tc = c.currency === 'USD' ? (+c.tipo_cambio || 1) : 1
+    const orig = +dc.precio_unitario || 0, nuevo = r6(orig * tc), viejo = +lote.costo_unitario || 0
+    const kIds = [...new Set([...ls.map(l => l.kardex_id).filter(Boolean)])]
+    const { data: kAll } = await supabase.from('kardex').select('id, tipo_movimiento, cantidad_entrada, cantidad_salida, saldo_cantidad, costo_unitario').eq('lote_id', loteId)
+    const tocar = (kAll || []).filter(k => kIds.includes(k.id) || (k.tipo_movimiento === 'entrada' && Math.abs((+k.costo_unitario || 0) - viejo) < 1e-4 && !(+k.cantidad_salida)))
+    const kdesfasado = tocar.some(k => Math.abs((+k.costo_unitario || 0) - nuevo) > 1e-6)
+    if (Math.abs(viejo - nuevo) < 1e-6 && !kdesfasado && ls.every(l => Math.abs((+l.costo_unitario || 0) - nuevo) < 1e-6)) continue
+    if (Math.abs(viejo - nuevo) > 1e-6) {
+      if (!(await update('lotes', loteId, { costo_unitario: nuevo, costo_unit_original: orig, moneda: c.currency || 'PEN', tipo_cambio: tc }))) throw new Error(`No se pudo actualizar el costo del lote ${lote.numero_lote}.`)
+    }
+    for (const k of tocar) {
+      const ent = +k.cantidad_entrada || 0, sal = +k.cantidad_salida || 0
+      const r = await update('kardex', k.id, { costo_unitario: nuevo, costo_unit_original: orig, moneda: c.currency || 'PEN', tipo_cambio: tc, valor_entrada: r2(ent * nuevo), valor_salida: r2(sal * nuevo), saldo_valor: r2((+k.saldo_cantidad || 0) * nuevo) })
+      if (!r) throw new Error(`No se pudo corregir el Kardex del lote ${lote.numero_lote}: ${ultimoErrorUpdate()?.mensaje || 'error'}`)
+    }
+    for (const l of ls) { if (!(await update('os_envio_lineas', l.id, { costo_unitario: nuevo, valor: r2((+l.cantidad || 0) * nuevo) }))) throw new Error('No se pudo actualizar la línea de la guía.') }
+    cambios.push({ lote: lote.numero_lote, de: viejo, a: nuevo })
+  }
+  await recostearOS(osId)
+  return cambios
+}
+
 /** Al registrar/vincular una factura de servicio: si es la ÚNICA de la orden, cubre todas las líneas de ingreso aún sin factura. */
 export async function alVincularFactura(osId, compraId) {
   const d = await getOSDetalle(osId); if (!d) return

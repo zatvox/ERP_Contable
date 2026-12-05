@@ -320,7 +320,7 @@ window.osVer = async osId => {
   const mermaTxt = r.enviado > 0 && r.recibido > 0 ? `<span style="color:${r.merma > 0.0005 ? 'var(--color-warning)' : 'var(--color-success)'};font-weight:600;">${formatQty(r.merma, 2)} m (${r.mermaPct.toFixed(1)} %)</span>` : '—'
   const porDis = L.resumenPorDiseno(d)
   const pie = (o.estado === 'recibida' ? _btn('osdReab', '↩ Reabrir') : '') +
-    (!anulada && !cerrada && d.recepciones.some(x => x.estado === 'emitida') ? _btn('osdCerrar', '✔ Cerrar orden', 'btn-primary') : '') +
+    (!anulada && !cerrada && d.envios.some(x => x.estado === 'emitida') ? _btn('osdRecost', '🔄 Recostear', '') : '') + (!anulada && !cerrada && d.recepciones.some(x => x.estado === 'emitida') ? _btn('osdCerrar', '✔ Cerrar orden', 'btn-primary') : '') +
     (!anulada ? _btn('osdEditar', '✏️ Editar') : '') + _btn('osdFin', 'Cerrar ventana')
   const m = _modal('os-detalle', `Orden de servicio ${esc(o.numero)} <span class="badge ${cEst}" style="margin-left:8px;">${tEst}</span>`, `
     ${_ctx('Taller', esc(nomC(_prov(o.proveedor_id))), `${badgeEmpresa(o.empresa_id)} · ${fechaDMY(o.fecha, '-')} · ${esc(nomI(_item(o.item_origen_id)))} → ${esc(nomI(_item(o.item_destino_id)))}`)}
@@ -339,11 +339,19 @@ window.osVer = async osId => {
       (!anulada && !cerrada && d.envios.some(e => e.estado === 'emitida') ? '<button type="button" class="btn btn-secondary btn-small" style="margin-top:8px;" onclick="window.osNuevaRecepcion(' + o.id + ')">＋ Registrar ingreso</button>' : ''))}`, 1120, pie)
   m.querySelector('#osdFin').onclick = () => _cerrar('os-detalle')
   m.querySelector('#osdEditar') && (m.querySelector('#osdEditar').onclick = () => { _cerrar('os-detalle'); window.osEditar(osId) })
+  m.querySelector('#osdRecost') && (m.querySelector('#osdRecost').onclick = () => window.osRecostear(osId))
   m.querySelector('#osdCerrar') && (m.querySelector('#osdCerrar').onclick = () => window.osCerrar(osId))
   m.querySelector('#osdReab') && (m.querySelector('#osdReab').onclick = () => window.osReabrir(osId))
 }
 const _refrescar = id => _cargar({ titulo: 'Actualizando orden…' }, async () => { await Promise.all([renderOS(), document.getElementById('os-detalle') ? window.osVer(id) : null]) })
 
+window.osRecostear = async id => {
+  if (!confirm('¿Recostear la orden? Toma el costo actual de la factura de la tela cruda (precio × T.C.) y actualiza lotes, Kardex, guías y el costo/m de esta orden.')) return
+  const r = await _hacer(() => L.recostearTelaOS(id))
+  if (r === false) return
+  showToast(Array.isArray(r) && r.length ? `Recosteado: ${r.map(x => `${x.lote} ${x.de.toFixed(4)}→${x.a.toFixed(4)}`).join(' · ')}` : 'Los costos ya estaban al día', 'success', 7000)
+  _refrescar(id)
+}
 window.osCerrar = async id => {
   const d = await L.getOSDetalle(id), r = L.resumenOS(d)
   const msg = r.merma > 0.0005 ? `Se enviaron ${formatQty(r.enviado, 2)} m y se recibieron ${formatQty(r.recibido, 2)} m. La merma de ${formatQty(r.merma, 2)} m quedará cargada al costo y se avisará en la campanita. ¿Cerrar la orden?` : '¿Cerrar la orden? El costo pasará a definitivo (si todas las líneas tienen factura).'
