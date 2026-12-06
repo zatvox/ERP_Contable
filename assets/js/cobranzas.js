@@ -3276,10 +3276,6 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
     if (r.ok && r.asiento?.id) { asientoId = r.asiento.id; await updateCobro(cobro.id, { asiento_id: asientoId }) }
     else if (ASIENTOS_COBRANZAS && !r.ok && r.motivo !== 'sin_lineas') showToast('⚠️ Asiento no generado: ' + (r.detalle || ''), 'warning')
   }
-  if (false) try {
-    console.warn('Asiento de cobro no generado:', e.message)
-    showToast('⚠️ Asiento no generado: ' + e.message, 'warning')
-  }
 
   // Cobro masivo: el movimiento bancario es UNO solo por el depósito (lo crea el lote)
   if (!opts.sinMov) await _registrarMovimientoBancario({
@@ -3322,10 +3318,6 @@ async function _aplicarEfectosPago(pago, cxp) {
     })
     if (r.ok && r.asiento?.id) { asientoId = r.asiento.id; await updatePagoProveedor(pago.id, { asiento_id: asientoId }) }
     else if (ASIENTOS_COBRANZAS && !r.ok && r.motivo !== 'sin_lineas') showToast('⚠️ Asiento no generado: ' + (r.detalle || ''), 'warning')
-  }
-  if (false) try {
-    console.warn('Asiento de pago no generado:', e.message)
-    showToast('⚠️ Asiento no generado: ' + e.message, 'warning')
   }
 
   await _registrarMovimientoBancario({
