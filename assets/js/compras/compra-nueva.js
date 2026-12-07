@@ -332,6 +332,7 @@ window.abrirModalDetalleCompraMercaderia = async function () {
     if (form) form.reset()
     document.getElementById('newDetalleCompraIGV').value = String(getModuloConfig('compras').igvDefault ?? 18)
     document.getElementById('newDetalleCompraDescuento').value = '0'
+    const gl = document.getElementById('newDetalleCompraGlosa'); if (gl) gl.value = ''
     window.calcularDetalleCompraMercaderia()
 
     window.openModal('modal-nuevo-detalle-compra')
@@ -404,6 +405,7 @@ window.crearDetalleCompraMercaderia = function () {
     const descuento   = parseFloat(document.getElementById('newDetalleCompraDescuento')?.value || 0)
     const igvValor    = document.getElementById('newDetalleCompraIGV')?.value || '18'
     const nroUnidades = parseFloat(document.getElementById('newDetalleCompraUnidades')?.value || 0) || null
+    const glosa       = (document.getElementById('newDetalleCompraGlosa')?.value || '').trim()
 
     if (cantidad <= 0 || precio <= 0) { showToast('Cantidad y precio deben ser mayores a 0', 'warning'); return }
 
@@ -412,7 +414,7 @@ window.crearDetalleCompraMercaderia = function () {
     _detallesCompraEnCreacion.push({
       item_id:         itemId,
       nombre:          sel?.selectedOptions[0]?.text || '',
-      glosa:           '', // vacío = usa el nombre del ítem; editable en la tabla para anotar algo distinto (ej. "incluye flete")
+      glosa,           // vacío = usa el nombre del ítem; se escribe aquí o se edita después en la tabla (ej. "incluye flete")
       cantidad,
       unidad_medida:   unidad,
       precio_unitario: precioNeto,   // sin IGV aunque se haya tipeado con IGV incluido

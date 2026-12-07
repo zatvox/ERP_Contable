@@ -893,11 +893,12 @@ window.cargarAsistencia = async function () {
   const fecha = _asisFecha || _asisHoy
   const esHoy = fecha === _asisHoy
   const { desde, hasta } = _rangoAsis(fecha, _asisVista)
-  const [emps, asis, mar, cts] = await Promise.all([
+  const [emps, asis, mar, cts, evi] = await Promise.all([
     supabase.from('empleados').select('*').order('id'),
     supabase.from('asistencias').select('*').gte('fecha', desde).lte('fecha', hasta),
     supabase.from('asistencia_marcas').select('*').gte('fecha', desde).lte('fecha', hasta).order('hora'),
-    getContacts()
+    getContacts(),
+    supabase.from('asistencia_evidencias').select('*').gte('fecha', desde).lte('fecha', hasta).order('hora')   // SQL 207 (app): GPS + foto
   ])
   if (emps.error || asis.error) return _errTabla('card-asis', (emps.error || asis.error).message)
   const sin158 = !!mar.error         // sin SQL 158 la pantalla sigue funcionando (solo ingreso/salida)
@@ -906,6 +907,8 @@ window.cargarAsistencia = async function () {
   ;(mar.data || []).forEach(m => { (marcasPorAsis[m.asistencia_id] ||= []).push(m) })
   const porEmpDia = {}
   ;(asis.data || []).forEach(a => { (porEmpDia[a.empleado_id] ||= {})[a.fecha] = a })
+  _evidPorEmpDia = {}
+  ;(evi?.error ? [] : (evi?.data || [])).forEach(v => { ((_evidPorEmpDia[v.empleado_id] ||= {})[v.fecha] ||= []).push(v) })
 
   // Se listan los activos (que ya habían ingresado) y cualquiera que tenga marcación en el periodo
   const filas = (emps.data || [])
@@ -913,7 +916,7 @@ window.cargarAsistencia = async function () {
     .map(e => {
       const dias = porEmpDia[e.id] || {}
       const a = dias[fecha]
-      return { e, c: _contactoById(e.contact_id), dias, a, marcas: a ? (marcasPorAsis[a.id] || []) : [], marcasPorAsis }
+      return { e, c: _contactoById(e.contact_id), dias, a, marcas: a ? (marcasPorAsis[a.id] || []) : [], marcasPorAsis, ev: _evidPorEmpDia[e.id]?.[fecha] || [] }
     })
   _asisFilas = filas
 
@@ -948,6 +951,10 @@ function _tablaAsisDia({ filas, fecha, esHoy, reloj, botones, avisoSql }) {
       { key: 'almuerzo', label: 'Almuerzo', val: f => almDe(f).s?.hora || '', html: f => { const { s, r } = almDe(f); return !s ? GUION : r ? `${_hhmm(s.hora)} – ${_hhmm(r.hora)} <small>(${_difMin(s.hora, r.hora)} min)</small>` : `${_hhmm(s.hora)} – <span class="badge badge-warning">en almuerzo</span>` } },
       { key: 'salida', label: 'Salida', val: f => f.a?.salida || '', html: f => (_hhmm(f.a?.salida) || '—') + (f.a?.origen_salida === 'admin' ? ' <small title="Registrado/editado por el administrador">(admin)</small>' : '') },
       { key: 'horas', label: 'Horas netas', der: true, val: f => _netoMin(f.a, f.marcas) ?? -1, html: f => { const n = _netoMin(f.a, f.marcas); return n == null ? GUION : _fmtDur(n) } },
+      { key: 'ubic', label: '📍 Ubicación / foto', val: f => f.ev.length, html: f => f.ev.length
+          ? `<a href="#" onclick="window.asisVerEvid(${f.e.id}, '${fecha}'); return false;" style="text-decoration:none; display:inline-flex; gap:4px; flex-wrap:wrap;">${f.ev.map(v =>
+              `<span class="badge ${v.en_campo ? 'badge-warning' : 'badge-info'}" title="${_esc(_EV_TIPO[v.tipo] || v.tipo)} ${_hhmm(v.hora)}${v.en_campo ? ' · en campo' : ''}">${v.lat != null ? '📍' : ''}${v.foto_path ? '📷' : ''} ${_EV_CORTO[v.tipo] || v.tipo}${v.en_campo ? ' · campo' : ''}</span>`).join('')}</a>`
+          : GUION },
       { key: 'otras', label: 'Otras marcas', oculta: true, val: f => f.marcas.filter(m => m.tipo === 'otro').length, html: f => f.marcas.filter(m => m.tipo === 'otro').map(m => `${_hhmm(m.hora)} ${_esc(m.nota || '')}`).join('<br>') || GUION },
       { key: 'estado', label: 'Estado', val: f => f.a?.entrada ? (_tardeMin(f.e, f.a) > 0 ? 1 : 0) : 2, html: f => {
           if (!f.a?.entrada) return '<span class="badge badge-secondary">Sin marcar</span>'
@@ -963,6 +970,7 @@ function _tablaAsisDia({ filas, fecha, esHoy, reloj, botones, avisoSql }) {
     ],
     acciones: f => [
       esHoy && f.e.estado === 'activo' && !f.a?.salida ? { icono: '🕐', label: 'Marcar ahora…', onclick: `window.rrhhMarcar(${f.e.id})` } : null,
+      f.ev.length ? { icono: '📍', label: 'Ver ubicación y foto', onclick: `window.asisVerEvid(${f.e.id}, '${fecha}')` } : null,
       { icono: '✏️', label: f.a ? 'Editar marcación' : 'Registrar marcación (con horas)', onclick: `window.asisEditar(${f.e.id})` },
       f.a?.salida ? { icono: '↩', label: 'Quitar salida', onclick: `window.asisEliminar(${f.a.id}, 'salida')` } : null,
       f.a ? { separador: true } : null,
@@ -1029,6 +1037,48 @@ function _tablaAsisPeriodo({ filas, desde, hasta, botones, avisoSql, compacto })
       { icono: '👤', label: 'Editar ficha', onclick: `window.irATabRRHH('empleados'); setTimeout(() => window.abrirModalEmpleado(${f.e.id}), 300)` }
     ]
   })
+}
+
+// ── Evidencias de la app (SQL 207): dónde marcó (GPS) y foto si fue en campo ─────────
+let _evidPorEmpDia = {}
+const _EV_TIPO = { entrada: 'Ingreso a labores', almuerzo_salida: 'Salida a almuerzo', almuerzo_regreso: 'Regreso de almuerzo', salida: 'Salida de labores', otro: 'Otro' }
+const _EV_CORTO = { entrada: 'Ingreso', almuerzo_salida: 'Almuerzo', almuerzo_regreso: 'Regreso', salida: 'Salida', otro: 'Otro' }
+window.asisVerEvid = async function (empleadoId, fecha) {
+  window.cerrarMenuAcciones?.()
+  const f = _asisFilas.find(x => x.e.id === empleadoId)
+  const lista = _evidPorEmpDia[empleadoId]?.[fecha] || []
+  $('evidTitulo').textContent = `📍 ${f?.c?.nombre || 'Empleado'} · ${fechaDMY(fecha)}`
+  $('evidCuerpo').innerHTML = '<p class="rr-nota">Cargando…</p>'
+  window.openModal('modal-asis-evid')
+  const fotos = {}
+  await Promise.all(lista.filter(v => v.foto_path).map(async v => {
+    const { data } = await supabase.storage.from('tesoreria-adjuntos').createSignedUrl(v.foto_path, 3600)
+    fotos[v.id] = data?.signedUrl || null
+  }))
+  $('evidCuerpo').innerHTML = lista.map(v => {
+    const tieneGps = v.lat != null && v.lng != null
+    const lat = Number(v.lat), lng = Number(v.lng), d = 0.003
+    const mapa = tieneGps
+      ? `<iframe title="Mapa" loading="lazy" style="width:100%; height:220px; border:0; border-radius:10px;"
+           src="https://www.openstreetmap.org/export/embed.html?bbox=${lng - d},${lat - d},${lng + d},${lat + d}&layer=mapnik&marker=${lat},${lng}"></iframe>
+         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:.85rem;">
+           <span style="font-variant-numeric:tabular-nums; color:var(--text-secondary);">${lat.toFixed(6)}, ${lng.toFixed(6)}${v.precision_m != null ? ` · ±${Math.round(v.precision_m)} m` : ''}</span>
+           <a class="btn btn-secondary btn-small" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${lat},${lng}">Abrir en Google Maps ↗</a>
+         </div>`
+      : '<div class="rr-aviso">Sin ubicación: el celular no dio permiso o no tenía señal GPS.</div>'
+    const foto = v.foto_path
+      ? (fotos[v.id] ? `<a href="${fotos[v.id]}" target="_blank" rel="noopener"><img src="${fotos[v.id]}" alt="Foto de la marca" style="width:100%; max-height:320px; object-fit:contain; border-radius:10px; background:var(--bg-tertiary);"></a>`
+        : '<div class="rr-aviso">No se pudo cargar la foto.</div>')
+      : ''
+    return `<div style="border:1px solid var(--border-color); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong>${_esc(_EV_TIPO[v.tipo] || v.tipo)}</strong>
+          <span style="font-variant-numeric:tabular-nums;">${_hhmm(v.hora)}</span>
+          ${v.en_campo ? '<span class="badge badge-warning">En campo</span>' : '<span class="badge badge-info">Oficina</span>'}
+        </div>
+        ${foto}${mapa}
+      </div>`
+  }).join('') || '<p class="rr-nota">No hay ubicaciones registradas ese día (solo se guardan las marcas hechas desde la app).</p>'
 }
 
 window.addEventListener('asistencia:marcada', () => {

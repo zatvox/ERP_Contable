@@ -264,6 +264,16 @@
     </div>
   </div>
 
+  <!-- MODAL: Evidencias de asistencia desde la app (GPS + foto en campo, SQL 207) -->
+  <div id="modal-asis-evid" class="modal">
+    <div class="modal-content ui-moderna" style="width:min(96vw, 560px); max-width:min(96vw, 560px);">
+      <div class="modal-header"><h3 class="modal-title" id="evidTitulo">Ubicación y foto</h3>
+        <button class="modal-close" onclick="window.closeModal('modal-asis-evid')">&times;</button></div>
+      <div id="evidCuerpo" style="padding:8px 4px; display:flex; flex-direction:column; gap:12px; max-height:72vh; overflow:auto;"></div>
+      <div class="modal-footer"><button class="btn btn-secondary" onclick="window.closeModal('modal-asis-evid')">Cerrar</button></div>
+    </div>
+  </div>
+
   <!-- MODAL: Cambiar mi contraseña -->
   <div id="modal-password" class="modal">
     <div class="modal-content ui-moderna" style="width:min(96vw, 420px); max-width:min(96vw, 420px);">
@@ -287,6 +297,6 @@
   <script type="module" src="assets/js/supabase-data.js"></script>
   <script type="module" src="assets/js/helpers.js"></script>
   <script type="module" src="assets/js/main.js"></script>
-  <script type="module" src="assets/js/rrhh.js?v=13"></script>
+  <script type="module" src="assets/js/rrhh.js?v=14"></script>
 </body>
 </html>
