@@ -2,15 +2,15 @@
 // compras/compras-editar.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { updateCompra, getCompraDetalles, updateCompraDetalle, getLoteById, deleteLote, getGuiasIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, updateCuentaPagar, getLoteBultosByLote } from '../supabase-data.js'
-import { showToast } from '../helpers.js'
-import { _calcularMontosDetalleCompra } from './compra-nueva.js'
-import { renderCompras } from './compras-lista.js'
-import { _aplicarReversionGuiaIngreso, _planRevertirGuiaIngreso } from './guias-ingreso-lista.js'
-import { _aplicarRecepcionesAGuiaIngreso } from './guias-ingreso-nueva.js'
+import { S } from './state.js?v=23'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { updateCompra, getCompraDetalles, updateCompraDetalle, getLoteById, deleteLote, getGuiasIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, updateCuentaPagar, getLoteBultosByLote } from '../supabase-data.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=23'
+import { renderCompras } from './compras-lista.js?v=23'
+import { _aplicarReversionGuiaIngreso, _planRevertirGuiaIngreso } from './guias-ingreso-lista.js?v=23'
+import { _aplicarRecepcionesAGuiaIngreso } from './guias-ingreso-nueva.js?v=23'
 
 // ── Patrón Ver Detalle / Editar (toggle) ───────────────────────────────────
 // El modal abre SIEMPRE en modo lectura (Ver Detalle): título dinámico,

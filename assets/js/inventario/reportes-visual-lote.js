@@ -7,7 +7,7 @@
 // TODOS los movimientos del lote (no depende del filtro de tipo).
 // SVG/HTML puro, sin librerías (GitHub Pages estático).
 // ============================================================================
-import { formatQty } from '../helpers.js'
+import { formatQty } from '../helpers.js?v=23'
 
 const MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic']
 const _esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

@@ -15,8 +15,8 @@
 // Cada modal declara un ADAPTADOR: de qué campo sale cada dato del documento.
 // Así el módulo de contabilidad no necesita saber nada de ventas ni compras.
 // ============================================================================
-import { previsualizarAsiento, ETIQUETA_TIPO } from '../contabilidad/motor-asientos.js'
-import { empresaTrabajoCtx } from '../supabase-client.js'
+import { previsualizarAsiento, ETIQUETA_TIPO } from '../contabilidad/motor-asientos.js?v=23'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=23'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const num = x => { const v = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(v) ? 0 : v }

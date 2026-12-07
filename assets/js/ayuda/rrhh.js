@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('rrhh.emp', T('empleados'), 'Empleados', 'Tu equipo: personas con ficha por empresa (cargo, sueldo, régimen, horario).', ['Una persona puede tener ficha en varias empresas. Pueden aparecer también usuarios **por completar** (tienen cuenta pero aún no ficha).', 'En la ficha defines **Área** y **Jefe de área** para el módulo Tareas.'], { q: true }),

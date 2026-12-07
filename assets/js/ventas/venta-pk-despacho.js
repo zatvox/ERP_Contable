@@ -11,9 +11,9 @@
 // SQL 146: ventas.packing_ref, termino_despacho, despacho_direccion,
 //          despacho_distrito, despacho_maps_url.
 // ============================================================================
-import { supabase } from '../supabase-client.js'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js'
-import { fechaDMY, formatNumber } from '../helpers.js'
+import { supabase } from '../supabase-client.js?v=23'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=23'
+import { fechaDMY, formatNumber } from '../helpers.js?v=23'
 
 const $ = id => document.getElementById(id)
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

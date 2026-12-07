@@ -7,14 +7,14 @@
 // saldo de la cuenta).
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js'
-import { supabase, empresaTrabajoCtx } from './supabase-client.js'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js'
-import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js'
-import { montarConexiones } from './shared/detalle-conectado.js'
-import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js'
-import { getTipoCambioDia } from './sunat-api.js'
-import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js'
+import { getCurrentUser } from './auth-supabase.js?v=23'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=23'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=23'
+import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=23'
+import { montarConexiones } from './shared/detalle-conectado.js?v=23'
+import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=23'
+import { getTipoCambioDia } from './sunat-api.js?v=23'
+import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=23'
 import {
   getCuentasCobrar, updateCuentaCobrar,
   getCuotasCobrar, updateCuotaCobrar, getAntiguedadCxC,
@@ -33,22 +33,22 @@ import {
   getSuppliers, getCuentasGasto, addCompra, addCompraDetalle, addCuentaPagar,
   generarAsientoCobroCliente, generarAsientoPagoProveedor, crearAsientoCancelacionME, crearAsientoMultiME, ctaCob,
   subirAdjuntos, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjunto, eliminarAdjuntosDe, ADJ_CONCEPTOS
-} from './supabase-data.js'
-import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js'
-import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js'
-import { cacheado, invalidarVarios } from './data-cache.js'
-import { renderEstadoCuentaCliente } from './estado-cuenta.js'
-import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js'
-import { abrirPrevisualizarLetras } from './letras-imprimir.js'
+} from './supabase-data.js?v=23'
+import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=23'
+import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=23'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=23'
+import { cacheado, invalidarVarios } from './data-cache.js?v=23'
+import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=23'
+import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=23'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=23'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
-import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js'
-import { initRetencionCRE } from './retencion-cre.js'
-import { columnasAuto } from './col-menu.js'
-import { badgeEmpresa } from './empresa.js'
-import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js'
-import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js'
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=23'
+import { initRetencionCRE } from './retencion-cre.js?v=23'
+import { columnasAuto } from './col-menu.js?v=23'
+import { badgeEmpresa } from './empresa.js?v=23'
+import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=23'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=23'
+import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=23'
 
 const MODULO = 'cobranzas'
 
@@ -3236,7 +3236,7 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Para reactivar: poner true.
 // ============================================================================
 // El interruptor vive en config-asientos-auto.js junto con los demás.
-import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js'
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=23'
 const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
@@ -3267,7 +3267,7 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=23')
     const r = await contabilizarDocumento({
       origenTipo: 'cobro', origenId: cobro.id,
       doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
@@ -3310,7 +3310,7 @@ async function _aplicarEfectosPago(pago, cxp) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoPagoProveedor).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=23')
     const r = await contabilizarDocumento({
       origenTipo: 'pago_proveedor', origenId: pago.id,
       doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
@@ -5464,7 +5464,7 @@ async function _movDeLetra(l) {
 
 async function _numeroAsiento(asId) {
   if (!asId) return '—'
-  const { supabase } = await import('./supabase-client.js')
+  const { supabase } = await import('./supabase-client.js?v=23')
   const { data } = await supabase.from('journal_entries').select('numero_asiento').eq('id', asId).maybeSingle()
   return data?.numero_asiento || `#${asId}`
 }

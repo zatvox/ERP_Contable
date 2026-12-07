@@ -19,10 +19,10 @@
 //   Determinación: 140 = 131 − 178 · 184 = 140 − 145 · luego percepciones
 //   (168+171) y retenciones (176+179) solo si hay tributo a pagar.
 // ============================================================================
-import { supabase } from './supabase-client.js'
-import { showToast } from './helpers.js'
-import { estaAnulado } from './anulacion.js'
-import { getSeries } from './series.js'
+import { supabase } from './supabase-client.js?v=23'
+import { showToast } from './helpers.js?v=23'
+import { estaAnulado } from './anulacion.js?v=23'
+import { getSeries } from './series.js?v=23'
 
 const EMPRESA = { nombre: 'JHIRO PERU S.A.C.', ruc: '20600842995' }
 const MANUALES = ['145', '168', '171', '176', '179', '303', '315', '380']
@@ -489,7 +489,7 @@ function _bloquesPDT621(V) {
 window._pdt621PDF = async function () {
   if (!S.r) return
   try {
-    const { nuevoDocPDT, dibujarPaginaPDT } = await import('./pdt-constancia.js')
+    const { nuevoDocPDT, dibujarPaginaPDT } = await import('./pdt-constancia.js?v=23')
     const { applyPlugin } = await import('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/+esm')
     const doc = await nuevoDocPDT()
     applyPlugin(doc.constructor)
@@ -665,7 +665,7 @@ function _textoTip(k) {
 function _activarInteraccion(cuerpo) {
   if (S.vista !== 'form') return
   if (!_constancia) {
-    import('./pdt-constancia.js').then(m => { _constancia = m; _pintar() })
+    import('./pdt-constancia.js?v=23').then(m => { _constancia = m; _pintar() })
     return
   }
   let tip = document.getElementById('pdtTip')

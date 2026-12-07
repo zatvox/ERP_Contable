@@ -2,11 +2,11 @@
 // ventas/cotizaciones.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { getSalesQuotes, getSalesQuoteById, addSalesQuote, updateSalesQuote } from '../supabase-data.js'
-import { showToast, formatNumber, formatQty } from '../helpers.js'
-import { _nombreCliente } from './helpers.js'
+import { S } from './state.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getSalesQuotes, getSalesQuoteById, addSalesQuote, updateSalesQuote } from '../supabase-data.js?v=23'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=23'
+import { _nombreCliente } from './helpers.js?v=23'
 
 // ============================================================================
 // TAB: COTIZACIONES (legacy — se mantiene funcional)

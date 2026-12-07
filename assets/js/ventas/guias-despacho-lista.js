@@ -1,24 +1,24 @@
-import { fechaDMY } from '../helpers.js'
+import { fechaDMY } from '../helpers.js?v=23'
 // ============================================================================
 // ventas/guias-despacho-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js'
-import { registrarColumnas, colStyle } from '../col-menu.js'
-import { supabase } from '../supabase-client.js'
-import { getAlmacenes, getUbicaciones } from '../supabase-data.js'
-import { formatQty } from '../helpers.js'
-import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js'
-import { showToast } from '../helpers.js'
-import { menuAccionesFila } from '../main.js'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js'
-import { _invalidarCacheVentas } from './anulacion.js'
+import { S } from './state.js?v=23'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=23'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=23'
+import { supabase } from '../supabase-client.js?v=23'
+import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=23'
+import { formatQty } from '../helpers.js?v=23'
+import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { menuAccionesFila } from '../main.js?v=23'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=23'
+import { _invalidarCacheVentas } from './anulacion.js?v=23'
 import '../shared/despacho-viaje.js'
-import { _esc } from './init.js'
-import { _guiaEstaVigente } from './ventas-editar.js'
-import { reduccionDespachoPorNC } from './despacho-nc.js'
-import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js'
+import { _esc } from './init.js?v=23'
+import { _guiaEstaVigente } from './ventas-editar.js?v=23'
+import { reduccionDespachoPorNC } from './despacho-nc.js?v=23'
+import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=23'
 
 /** Compara lo despachado (detalle_guias_despacho_venta) contra lo vendido (detalle_ventas) y actualiza ventas.estado_despacho. */
 export async function _recalcularEstadoDespachoVenta(ventaId) {

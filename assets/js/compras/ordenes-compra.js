@@ -1,24 +1,24 @@
-import { espejoCxP } from '../shared/detraccion.js'
-import { poblarSelectIGV } from '../shared/igv-tipos.js'
-import { ultimoErrorInsert, query } from '../supabase-client.js'
-import { registrarColumnas, colStyle } from '../col-menu.js'
-import { badgeEmpresa } from '../empresa.js'
-import { menuAccionesFila } from '../main.js'
-import { fechaDMY } from '../helpers.js'
-import { validarCamposPI } from '../importaciones/pi-validaciones.js'
+import { espejoCxP } from '../shared/detraccion.js?v=23'
+import { poblarSelectIGV } from '../shared/igv-tipos.js?v=23'
+import { ultimoErrorInsert, query } from '../supabase-client.js?v=23'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=23'
+import { badgeEmpresa } from '../empresa.js?v=23'
+import { menuAccionesFila } from '../main.js?v=23'
+import { fechaDMY } from '../helpers.js?v=23'
+import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=23'
 // ============================================================================
 // compras/ordenes-compra.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js'
-import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js'
-import { showToast, formatNumber, formatQty } from '../helpers.js'
-import { refrescarBuscador } from '../buscador-select.js'
-import { _escCompras } from './buscadores.js'
-import { renderCompras } from './compras-lista.js'
-import { _autoFetchTCCompra } from './init.js'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=23'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=23'
+import { refrescarBuscador } from '../buscador-select.js?v=23'
+import { _escCompras } from './buscadores.js?v=23'
+import { renderCompras } from './compras-lista.js?v=23'
+import { _autoFetchTCCompra } from './init.js?v=23'
 import './oc-pdf.js'
-import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js'   // facturas parciales (2026-12-04)
+import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=23'   // facturas parciales (2026-12-04)
 
 // ============================================================================
 // ÓRDENES DE COMPRA

@@ -21,10 +21,10 @@
 //   · Crédito fiscal IGV: se usa recién desde el período en que se acredita el depósito → reporte «Detracciones por depositar» (compras.detraccion_estado='pendiente').
 //   · Si la factura es en USD: el monto en soles usa T.C. venta; al pagar se recalcula con el T.C. venta de la fecha del voucher (pagos_proveedores.monto_pen).
 // ============================================================================
-import { query } from '../supabase-client.js'
-import { getContactById, updateContact, updateCompra, updateCuentaPagar, subirAdjuntoCompra } from '../supabase-data.js'
-import { getTCVenta } from '../sunat-api.js'
-import { showToast } from '../helpers.js'
+import { query } from '../supabase-client.js?v=23'
+import { getContactById, updateContact, updateCompra, updateCuentaPagar, subirAdjuntoCompra } from '../supabase-data.js?v=23'
+import { getTCVenta } from '../sunat-api.js?v=23'
+import { showToast } from '../helpers.js?v=23'
 
 export const DETR_MIN_DEFAULT = 700
 const num = x => { const n = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(n) ? 0 : n }
@@ -246,7 +246,7 @@ export async function guardarDetraccionCompra({ compraId, valores, perfilPatch, 
   for (const x of cxps.filter(x => x.estado !== 'anulado')) await updateCuentaPagar(x.id, espejo)
   try {
     const docs = (await query('documentos_importacion', { compra_id: compraId })) || []
-    const { update } = await import('../supabase-client.js')
+    const { update } = await import('../supabase-client.js?v=23')
     for (const d of docs) await update('documentos_importacion', d.id, { detraccion_monto: valores.detraccion_aplica ? valores.detraccion_monto : null, detraccion_estado: valores.detraccion_estado })
   } catch (e) { console.warn('espejo documentos_importacion', e) }
   if (contactId && perfilPatch && Object.keys(perfilPatch).length) { try { await updateContact(contactId, perfilPatch) } catch (e) { console.warn('perfil detracción', e) } }

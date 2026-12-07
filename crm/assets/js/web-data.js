@@ -5,7 +5,7 @@
 // El visitante NUNCA toca tablas: solo crm_catalogo / crm_crear_cotizacion / etc.
 // ============================================================================
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/+esm'
-import { SUPABASE_CONFIG } from '../../../assets/js/config.js'
+import { SUPABASE_CONFIG } from '../../../assets/js/config.js?v=23'
 
 export const supabase = createClient(SUPABASE_CONFIG.URL, SUPABASE_CONFIG.ANON_KEY)
 

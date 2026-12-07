@@ -11,10 +11,10 @@
 //   3. Panel de ganancia con efecto HUD según el margen (objetivo/mínimo del CRM).
 // packing.js solo llama a las funciones exportadas; aquí vive toda la lógica nueva.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js'
-import { formatNumber } from '../helpers.js'
-import { S } from './state.js'
-import { coordsDeMaps, coordsDeTexto } from '../shared/maps-coords.js'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=23'
+import { formatNumber } from '../helpers.js?v=23'
+import { S } from './state.js?v=23'
+import { coordsDeMaps, coordsDeTexto } from '../shared/maps-coords.js?v=23'
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const _$ = id => document.getElementById(id)

@@ -13,8 +13,8 @@
 // (?tab=…&q=…; lo aplica main.js). Si el SQL 136 no está, no muestra nada.
 // API para otros módulos: crearAviso(), resolverAviso().
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js'
-import { getCurrentUser } from '../auth-supabase.js'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
 
 const _m = v => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

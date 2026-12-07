@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Genko · Ingresar</title>
-  <link rel="stylesheet" href="assets/css/styles.css">
-  <link rel="stylesheet" href="assets/css/login-v2.css">
+  <link rel="stylesheet" href="assets/css/styles.css?v=23">
+  <link rel="stylesheet" href="assets/css/login-v2.css?v=23">
   <style>
     .login-volver { display:block; text-align:center; margin-top:18px; font-size:.88rem; color:rgba(255,255,255,.72); text-decoration:none; transition:color .2s, transform .2s; }
     .login-volver:hover { color:#fff; transform:translateX(-2px); }
@@ -175,11 +175,11 @@
   </main>
 </div>
 
-  <script type="module" src="assets/js/config.js"></script>
-  <script type="module" src="assets/js/supabase-client.js"></script>
-  <script type="module" src="assets/js/auth-supabase.js"></script>
-  <script type="module" src="assets/js/auth-init.js"></script>
-  <script type="module" src="assets/js/helpers.js"></script>
+  <script type="module" src="assets/js/config.js?v=23"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=23"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=23"></script>
+  <script type="module" src="assets/js/auth-init.js?v=23"></script>
+  <script type="module" src="assets/js/helpers.js?v=23"></script>
 
   <script>
     // ── LOGIN ────────────────────────────────────────────────────────────────
@@ -197,7 +197,7 @@
       try {
         const cod = (document.getElementById('codigoEmpresa').value || '').trim()
         if (cod) {
-          const { supabase } = await import('./assets/js/supabase-client.js')
+          const { supabase } = await import('./assets/js/supabase-client.js?v=23')
           const { data: info } = await supabase.rpc('tenant_login_info', { p_codigo: cod })
           if (!info) { errorDiv.textContent = 'Código de empresa no encontrado'; errorDiv.style.display = 'block'; return }
           if (info.supabase_url && info.supabase_anon_key) {
@@ -208,7 +208,7 @@
         }
         const result = await window.login(email, password)
         if (result && result.success) {
-          const ts = await import('./assets/js/shared/tenant-switch.js')
+          const ts = await import('./assets/js/shared/tenant-switch.js?v=23')
           const lista = (await ts.listarMisTenants()).filter(t => t.activo)
           if (lista.length > 1) { mostrarSelectorTenant(lista, ts); return }
           window.location.href = 'dashboard.html'
@@ -264,7 +264,7 @@
 
       try {
         // Accedemos a supabase a través del módulo cargado
-        const { supabase } = await import('./assets/js/supabase-client.js')
+        const { supabase } = await import('./assets/js/supabase-client.js?v=23')
 
         const codigoReg = document.getElementById('reg-codigo').value.trim().toUpperCase()
         const { data: info } = await supabase.rpc('tenant_login_info', { p_codigo: codigoReg })

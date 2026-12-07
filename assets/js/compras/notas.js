@@ -1,17 +1,17 @@
-import { fechaDMY } from '../helpers.js'
+import { fechaDMY } from '../helpers.js?v=23'
 // ============================================================================
 // compras/notas.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCompras, getCompraById, addCompra, updateCompra, getLoteById, getLotesByCompraId, getItemById, getCuentasPagarByCompra, updateCuentaPagar, getNotaCreditoCompraDetalleByNota, addNotaCreditoCompraDetalle } from '../supabase-data.js'
-import { showToast, formatNumber, formatQty } from '../helpers.js'
-import { camposAnulacion, estaAnulado } from '../anulacion.js'
-import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js'
-import { getModuloConfig } from '../config-modulo.js'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js'
-import { _invalidarCacheCompras } from './anulacion.js'
-import { _calcularMontosDetalleCompra } from './compra-nueva.js'
-import { renderCompras } from './compras-lista.js'
+import { getCompras, getCompraById, addCompra, updateCompra, getLoteById, getLotesByCompraId, getItemById, getCuentasPagarByCompra, updateCuentaPagar, getNotaCreditoCompraDetalleByNota, addNotaCreditoCompraDetalle } from '../supabase-data.js?v=23'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=23'
+import { camposAnulacion, estaAnulado } from '../anulacion.js?v=23'
+import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=23'
+import { getModuloConfig } from '../config-modulo.js?v=23'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=23'
+import { _invalidarCacheCompras } from './anulacion.js?v=23'
+import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=23'
+import { renderCompras } from './compras-lista.js?v=23'
 
 // ============================================================================
 // NOTAS DE CRÉDITO Y DÉBITO — RECIBIDAS DEL PROVEEDOR

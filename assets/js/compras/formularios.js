@@ -2,13 +2,13 @@
 // compras/formularios.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js'
-import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js'
-import { showToast } from '../helpers.js'
-import { refrescarBuscador } from '../buscador-select.js'
-import { _resolverCategoriaId } from '../shared/catalogo.js'
-import { _escCompras } from './buscadores.js'
-import { cargarItemsSelectDetalle } from './ordenes-compra.js'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { refrescarBuscador } from '../buscador-select.js?v=23'
+import { _resolverCategoriaId } from '../shared/catalogo.js?v=23'
+import { _escCompras } from './buscadores.js?v=23'
+import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=23'
 
 // ============================================================================
 // SELECT LOADERS

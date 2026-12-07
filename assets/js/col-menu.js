@@ -10,7 +10,7 @@
 //
 // Uso típico en un módulo (compras.js, ventas.js, inventario.js, ...):
 //
-//   import { registrarColumnas, colMenuHtml, colStyle } from './col-menu.js'
+//   import { registrarColumnas, colMenuHtml, colStyle } from './col-menu.js?v=23'
 //
 //   registrarColumnas('compras', [
 //     { key: 'id', label: 'Id' }, { key: 'proveedor', label: 'Proveedor' }, ...
@@ -27,7 +27,7 @@
 // columna del mismo nombre (ej. "fecha") se pisen entre sí al ocultar/mostrar.
 // ============================================================================
 
-import { esMultiEmpresaActiva } from './empresa.js'
+import { esMultiEmpresaActiva } from './empresa.js?v=23'
 
 const _colDefsPorTabla = {}
 

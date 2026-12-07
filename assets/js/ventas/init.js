@@ -2,22 +2,22 @@
 // ventas/init.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { getCustomers, getContactsByType, getLotes, getItems, getTipoDocumentosMap, getAlmacenes, getUbicaciones, getStockUbicaciones } from '../supabase-data.js'
-import { attachRucAutocomplete, attachConsultaDocumento, getTCVenta, textoAvisoTC } from '../sunat-api.js'
-import { showToast } from '../helpers.js'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js'
-import { convertirEnBuscador } from '../buscador-select.js'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js'
-import { renderClientes } from './clientes.js'
-import { renderCotizaciones } from './cotizaciones.js'
-import { renderPacking } from './packing.js'
-import { renderSeriesConfig } from './series-config.js'
-import { renderGuiasDespachoVenta } from './guias-despacho-lista.js'
-import { _poblarSelectClientes, _poblarSelectItems, _poblarSelectLotes, _poblarSelectVendedores } from './helpers.js'
-import { construirReporteVentas } from './reportes.js'
-import { renderVentas } from './ventas-lista.js'
+import { S } from './state.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getCustomers, getContactsByType, getLotes, getItems, getTipoDocumentosMap, getAlmacenes, getUbicaciones, getStockUbicaciones } from '../supabase-data.js?v=23'
+import { attachRucAutocomplete, attachConsultaDocumento, getTCVenta, textoAvisoTC } from '../sunat-api.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=23'
+import { convertirEnBuscador } from '../buscador-select.js?v=23'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=23'
+import { renderClientes } from './clientes.js?v=23'
+import { renderCotizaciones } from './cotizaciones.js?v=23'
+import { renderPacking } from './packing.js?v=23'
+import { renderSeriesConfig } from './series-config.js?v=23'
+import { renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=23'
+import { _poblarSelectClientes, _poblarSelectItems, _poblarSelectLotes, _poblarSelectVendedores } from './helpers.js?v=23'
+import { construirReporteVentas } from './reportes.js?v=23'
+import { renderVentas } from './ventas-lista.js?v=23'
 
 // Escapa HTML al inyectar texto libre en innerHTML (nombres de cliente,
 // motivos de anulación, mensajes de error, etc.) — mismo helper que ya
@@ -209,7 +209,7 @@ function initTabsVentas() {
 // Solo lee el formulario y muestra el asiento que se generaría. No escribe nada,
 // así que es seguro tenerlo activo mientras el módulo sigue en producción.
 document.addEventListener('DOMContentLoaded', () => {
-  import('../shared/apuntes-previo.js')
+  import('../shared/apuntes-previo.js?v=23')
     .then(m => m.montarApuntesPreviosDeLaPagina())
     .catch(e => console.warn('apuntes previos (ventas):', e))
 })

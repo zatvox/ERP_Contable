@@ -11,7 +11,7 @@
 //  · 80/20    «Solo lo que pesa»: oculta la cola que no llega al 80 % de cada grupo.
 //  · ALERTAS  ⚠ en grupos «(sin dato)» o con resultado negativo; filtro «solo alertas».
 // ============================================================================
-import { alertaDeNodo } from './observaciones-reporte.js'
+import { alertaDeNodo } from './observaciones-reporte.js?v=23'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const MALAS_SUBEN = /pendiente|vencid|deuda|costo|descuadre|por pagar|por cobrar|mora/i

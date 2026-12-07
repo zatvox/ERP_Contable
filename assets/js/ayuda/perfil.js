@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('per.datos', T('datos'), 'Mis datos', 'Tu información personal y de contacto.', null, { q: true }),

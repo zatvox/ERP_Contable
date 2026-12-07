@@ -1,5 +1,5 @@
 // tareas-ui.js — pantalla de Tareas (3 vistas: Mis tareas · Las que pedí · Gerencia) + modal de detalle y de nueva tarea.
-import { T, msgError } from './tareas-data.js';
+import { T, msgError } from './tareas-data.js?v=23';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

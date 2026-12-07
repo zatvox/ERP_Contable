@@ -1,9 +1,9 @@
 // shared/despacho-viaje.js — acciones del camión (2026-11-06)
 // "Despachar" guarda hora_salida = ahora; "Entregado" guarda hora_llegada = ahora (y salida si faltaba).
 // Se usa desde el mapa del CRM y desde el menú ⋮ de la lista de guías.
-import { supabase } from '../supabase-client.js'
-import { showToast } from '../helpers.js'
-import { invalidateGuiasDespachoVentaCache } from '../supabase-data.js'
+import { supabase } from '../supabase-client.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { invalidateGuiasDespachoVentaCache } from '../supabase-data.js?v=23'
 
 async function marcar(id, campos, soloSiNulo) {
   let q = supabase.from('guias_despacho_venta').update(campos).eq('id', id)

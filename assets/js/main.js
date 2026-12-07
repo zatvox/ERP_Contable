@@ -1,8 +1,8 @@
 // ============================================================================
 // MAIN.JS - Funciones globales de la aplicación
 // ============================================================================
-import { getItems } from './supabase-data.js'
-import { getCurrentUser } from './auth-supabase.js'
+import { getItems } from './supabase-data.js?v=23'
+import { getCurrentUser } from './auth-supabase.js?v=23'
 import './modal-guardia.js'   // confirmar cierre de modales con cambios (2026-10-06)
 import './shared/adj-preview.js'   // miniaturas de adjuntos en todos los inputs de archivo (2026-10-22)
 import './shared/tenant-switch.js'   // cambiar de tenant sin cerrar sesión (contador/superadmin, SQL 167)
@@ -571,9 +571,9 @@ function iniciarCampanita() {
   let intentos = 0
   const revisar = () => {
     if (getCurrentUser()) {
-      import('./shared/campanita.js').then(m => m.initCampanita()).catch(() => {})
+      import('./shared/campanita.js?v=23').then(m => m.initCampanita()).catch(() => {})
         // 💱 T.C. compra/venta del día (2026-11-26): va a la izquierda de la campanita
-        .finally(() => import('./shared/tc-cabecera.js').then(m => m.initTcCabecera()).catch(e => console.warn('tc-cabecera:', e.message)))
+        .finally(() => import('./shared/tc-cabecera.js?v=23').then(m => m.initTcCabecera()).catch(e => console.warn('tc-cabecera:', e.message)))
       return
     }
     if (++intentos < 30) setTimeout(revisar, 150)
@@ -590,7 +590,7 @@ if (document.readyState === 'loading') {
 function iniciarAyuda() {
   let intentos = 0
   const revisar = () => {
-    if (getCurrentUser()) { import('./shared/ayuda.js').then(m => m.initAyuda()).catch(e => console.warn('ayuda:', e.message)); return }
+    if (getCurrentUser()) { import('./shared/ayuda.js?v=23').then(m => m.initAyuda()).catch(e => console.warn('ayuda:', e.message)); return }
     if (++intentos < 30) setTimeout(revisar, 150)
   }
   revisar()
@@ -605,7 +605,7 @@ function iniciarBotonAsistencia() {
   let intentos = 0
   const revisar = () => {
     if (getCurrentUser()) {
-      import('./shared/asistencia-boton.js').then(m => m.initBotonAsistencia()).catch(() => {})
+      import('./shared/asistencia-boton.js?v=23').then(m => m.initBotonAsistencia()).catch(() => {})
       return
     }
     if (++intentos < 30) setTimeout(revisar, 150)

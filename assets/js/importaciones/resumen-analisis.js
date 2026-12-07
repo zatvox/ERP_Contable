@@ -21,9 +21,9 @@
 // con la misma estructura de la hoja original.
 // ============================================================================
 
-import { supabase, update, query, esperarContextoEmpresa } from '../supabase-client.js'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js'
-import { columnasAuto } from '../col-menu.js'
+import { supabase, update, query, esperarContextoEmpresa } from '../supabase-client.js?v=23'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
+import { columnasAuto } from '../col-menu.js?v=23'
 
 const n2 = v => formatNumber(parseFloat(v) || 0, 2)
 const n4 = v => formatNumber(parseFloat(v) || 0, 4)
@@ -105,7 +105,7 @@ export async function renderResumenFinal() {
  *  Carpeta sin CI / sin gastos queda marcada (no se inventa costo). */
 const _cacheHoja = {}
 async function _costosDeLaHoja(filas) {
-  const { costoHojaCarpeta } = await import('./hoja-costeo.js')
+  const { costoHojaCarpeta } = await import('./hoja-costeo.js?v=23')
   const ids = [...new Set(filas.map(f => f.carpeta_id))]
   const cars = (await query('carpetas_importacion', {})) || []
   await Promise.all(ids.map(async id => {
@@ -522,7 +522,7 @@ window.exportarAnalisisXLSX = async function () {
 
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Analisis General')
-    await (await import('../shared/reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, `Analisis_general_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=23')).escribirLibroXLSX(XLSX, wb, `Analisis_general_${new Date().toISOString().slice(0, 10)}.xlsx`)
   } catch (e) {
     console.error('exportarAnalisisXLSX:', e)
     showToast('No se pudo generar el Excel: ' + (e.message || e), 'danger')

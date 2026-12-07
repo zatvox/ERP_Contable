@@ -5,8 +5,8 @@
 //  · Premium: URL + anon key del proyecto propio
 // Uso: renderTenants('contenedorId'); esSuperadmin() decide si se muestra el tab.
 // ============================================================================
-import { supabase } from './supabase-client.js'
-import { showToast } from './helpers.js'
+import { supabase } from './supabase-client.js?v=23'
+import { showToast } from './helpers.js?v=23'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -106,7 +106,7 @@ export async function renderTenants(id, nota) {
     b.disabled = true
     const { error } = await supabase.rpc('cambiar_tenant', { p_tenant: Number(b.dataset.ir) })
     if (error) { b.disabled = false; return showToast(error.message, 'danger', 6000) }
-    const ts = await import('./shared/tenant-switch.js'); ts.limpiarContextoLocal()
+    const ts = await import('./shared/tenant-switch.js?v=23'); ts.limpiarContextoLocal()
     location.href = 'dashboard.html'
   })
   root.querySelectorAll('[data-url]').forEach(b => b.onclick = async () => {

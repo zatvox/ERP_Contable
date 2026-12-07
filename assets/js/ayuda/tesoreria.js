@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('tes.inicio', T('inicio'), 'Inicio de Tesorería', 'Resumen de tus cajas y bancos: saldos, gastos recientes y alertas de reposición.', null, { q: true }),

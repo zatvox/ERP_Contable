@@ -20,17 +20,17 @@
 // y ese sello es el que está puesto en la cabecera, a la vista. Los lotes y
 // clientes se validan contra esa misma empresa.
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js'
-import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js'
-import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js'
-import { getTerminosConCuotas } from '../cronograma.js'
-import { showToast } from '../helpers.js'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js'
-import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js'
-import { empresaById, nombreEmpresa } from '../empresa.js'
-import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js'
-import { _esc } from './init.js'
-import { renderPacking } from './packing.js'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=23'
+import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=23'
+import { getTerminosConCuotas } from '../cronograma.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=23'
+import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=23'
+import { empresaById, nombreEmpresa } from '../empresa.js?v=23'
+import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=23'
+import { _esc } from './init.js?v=23'
+import { renderPacking } from './packing.js?v=23'
 
 const COLUMNAS = [
   'numero_documento', 'cliente_doc', 'fecha_emision', 'fecha_validez', 'moneda', 'tipo_cambio',

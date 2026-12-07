@@ -2,12 +2,12 @@
 // inventario/kardex.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getVentas, getCompras, getContacts } from '../supabase-data.js'
-import { showToast } from '../helpers.js'
-import { supabase } from '../supabase-client.js'
-import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js'
-import { convertirEnBuscador } from '../buscador-select.js'
-import { _escInv } from './ajuste-inventario.js'
+import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getVentas, getCompras, getContacts } from '../supabase-data.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { supabase } from '../supabase-client.js?v=23'
+import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=23'
+import { convertirEnBuscador } from '../buscador-select.js?v=23'
+import { _escInv } from './ajuste-inventario.js?v=23'
 
 // ============================================================================
 // KARDEX VALORIZADO (Método Promedio Ponderado)
@@ -407,7 +407,7 @@ window.exportarKardexExcel = async function () {
 
     const nombreProducto = document.getElementById('kardexItemSelect')?.selectedOptions?.[0]?.textContent?.trim() || 'Producto'
     const fechaHoy = new Date().toISOString().slice(0, 10)
-    await (await import('../shared/reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=23')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
 
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {

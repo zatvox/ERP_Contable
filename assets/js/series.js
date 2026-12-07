@@ -11,7 +11,7 @@
 // packing). Así, aunque alguien escriba un número a mano, nunca se repite, y
 // una serie nueva con correlativo inicial 18642 arranca exactamente ahí.
 // ============================================================================
-import { supabase, getAll, insert, update, deleteRecord, empresaTrabajoCtx } from './supabase-client.js'
+import { supabase, getAll, insert, update, deleteRecord, empresaTrabajoCtx } from './supabase-client.js?v=23'
 
 let _seriesPromise = null
 let _seriesCache = []   // última lista cargada (para reglas síncronas, ej. acepta_dni)

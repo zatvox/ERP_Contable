@@ -1,4 +1,4 @@
-import { fechaDMY } from './helpers.js'
+import { fechaDMY } from './helpers.js?v=23'
 // ============================================================================
 // ANULACION.JS — Anulación de comprobantes (ventas, compras y guías)
 // ============================================================================
@@ -16,7 +16,7 @@ import { fechaDMY } from './helpers.js'
 // asiento) los define cada módulo y se pasan como callback `onConfirmar`.
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js'
+import { getCurrentUser } from './auth-supabase.js?v=23'
 
 export const ESTADO_COMPROBANTE = {
   VALIDO:        '1',   // anotación que corresponde al periodo

@@ -9,9 +9,9 @@
 // Se omite para: contactos sin RUC (DNI, extranjeros/no domiciliados) y activo=true/false.
 // Uso:  if (!(await validarPerfilContacto(contactId, { rol: 'proveedor' }))) return
 // ============================================================================
-import { getContactById, updateContact } from '../supabase-data.js'
-import { consultarRUC } from '../sunat-api.js'
-import { showToast } from '../helpers.js'
+import { getContactById, updateContact } from '../supabase-data.js?v=23'
+import { consultarRUC } from '../sunat-api.js?v=23'
+import { showToast } from '../helpers.js?v=23'
 
 const _esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -44,7 +44,7 @@ export async function validarPerfilContacto(contactId, { rol = 'proveedor' } = {
     ov.querySelector('#pcCancel').onclick = () => cerrar(false)
     ov.querySelector('#pcAbrir').onclick = async () => {
       cerrar(false)
-      try { const m = await import('./contacto-modal.js'); m.abrirModalContacto({ id: c.id }); showToast('Actualiza el contacto y vuelve a guardar el documento', 'info') } catch (e) { console.warn(e) }
+      try { const m = await import('./contacto-modal.js?v=23'); m.abrirModalContacto({ id: c.id }); showToast('Actualiza el contacto y vuelve a guardar el documento', 'info') } catch (e) { console.warn(e) }
     }
     ov.querySelector('#pcConsultar').onclick = async (ev) => {
       const b = ev.currentTarget, msg = ov.querySelector('#pcMsg')

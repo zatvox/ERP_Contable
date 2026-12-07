@@ -20,7 +20,7 @@ import {
   getItems as getItemsAsync,
   formatDate as formatDateFn,
   formatCurrency as formatCurrencyFn
-} from './supabase-data.js'
+} from './supabase-data.js?v=23'
 
 // ============================================================================
 // TOAST NOTIFICATIONS
@@ -324,7 +324,7 @@ window.closeModal = closeModalGlobal
 // vuelve a su estado original. Evita registros duplicados por doble clic.
 // No usa el atributo `disabled` a propósito: varias funciones guardarX ya
 // revisan `if (btn.disabled) return` y se bloquearían a sí mismas.
-import { conCargaAuto } from './animaciones/auto-carga.js'
+import { conCargaAuto } from './animaciones/auto-carga.js?v=23'
 
 export async function conCarga(btn, fn, texto = 'Guardando…') {
   if (!btn || typeof fn !== 'function') return
@@ -540,4 +540,4 @@ export function validarRequeridos(ids) {
 if (typeof window !== 'undefined') window.validarRequeridos = validarRequeridos
 
 // Formato de reportes (2026-12-03): tarjeta en Configuración + Excel con tema. Import dinámico (evita ciclo con pdf-documento.js)
-import('./shared/reporte-estilo.js').catch(e => console.warn('reporte-estilo:', e))
+import('./shared/reporte-estilo.js?v=23').catch(e => console.warn('reporte-estilo:', e))

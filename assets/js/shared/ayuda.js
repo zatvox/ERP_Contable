@@ -8,7 +8,7 @@
 // · «Ver más» abre un panel a la DERECHA con la explicación completa y «¿Te sirvió?» (estadística en SQL 162).
 // · Silencioso si falta el SQL 162: la ayuda funciona igual, solo no cuenta votos.
 // ============================================================================
-import { supabase } from '../supabase-client.js'
+import { supabase } from '../supabase-client.js?v=23'
 
 const PAGINA = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '')
 const ESPERA_MS = 1500, VIDA_MS = 7000
@@ -29,7 +29,7 @@ export const E = (k, sel, t, tip, ver = null, o = {}) => ({ k, sel, t, tip, ver,
 async function _cargarCatalogos() {
   const base = new URL('../ayuda/', import.meta.url).href
   const lista = ['global', PAGINA]
-  const res = await Promise.all(lista.map(n => import(base + n + '.js?v=2').then(m => m.default || []).catch(() => [])))
+  const res = await Promise.all(lista.map(n => import(base + n + '.js?v=23').then(m => m.default || []).catch(() => [])))
   _entradas = res.flat()
 }
 

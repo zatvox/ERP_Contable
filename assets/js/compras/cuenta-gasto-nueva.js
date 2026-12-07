@@ -28,12 +28,12 @@
 // en csCuentaGasto.
 // ============================================================================
 
-import { getAccountsDeEmpresa } from '../supabase-data.js'
-import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js'
-import { nombreEmpresa } from '../empresa.js'
-import { showToast } from '../helpers.js'
-import { refrescarBuscador } from '../buscador-select.js'
-import { _escCompras as esc } from './buscadores.js'
+import { getAccountsDeEmpresa } from '../supabase-data.js?v=23'
+import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js?v=23'
+import { nombreEmpresa } from '../empresa.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { refrescarBuscador } from '../buscador-select.js?v=23'
+import { _escCompras as esc } from './buscadores.js?v=23'
 
 // Grupos oficiales (PCGE) ofrecidos. Los de 60/61/69 NO están (bloqueados).
 const GRUPOS = [
@@ -216,7 +216,7 @@ window._cgGuardar = async function () {
     window.closeModal('modal-cuenta-gasto')
     showToast(`Cuenta ${v.cod} creada`, 'success')
     // Refresca el selector del modal de servicio y deja la cuenta elegida
-    const { cargarCuentasGastoSelect } = await import('./formularios.js')
+    const { cargarCuentasGastoSelect } = await import('./formularios.js?v=23')
     await cargarCuentasGastoSelect()
     const sel = $('csCuentaGasto')
     if (sel) { sel.value = v.cod; refrescarBuscador(sel) }

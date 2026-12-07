@@ -19,7 +19,7 @@
 // separar IGV e IPM por comprobante, derivarlo del % de la línea con esta lista.
 // ============================================================================
 
-import { getModuloConfig, guardarModuloConfig } from '../config-modulo.js'
+import { getModuloConfig, guardarModuloConfig } from '../config-modulo.js?v=23'
 
 const r4 = n => Math.round((parseFloat(n) || 0) * 10000) / 10000
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

@@ -3,11 +3,11 @@
 // ÚNICOS de contactos: shared/contactos-tabla.js + shared/contacto-modal.js).
 // Versión anterior (tabla/modal propios): clientes.backup_2026-10-07_contactos.js
 // ============================================================================
-import { getCustomers, getContactsByType } from '../supabase-data.js'
-import { montarTablaContactos } from '../shared/contactos-tabla.js'
-import { abrirModalContacto } from '../shared/contacto-modal.js'
-import { _poblarSelectClientes, _poblarSelectVendedores } from './helpers.js'
-import { S } from './state.js'
+import { getCustomers, getContactsByType } from '../supabase-data.js?v=23'
+import { montarTablaContactos } from '../shared/contactos-tabla.js?v=23'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=23'
+import { _poblarSelectClientes, _poblarSelectVendedores } from './helpers.js?v=23'
+import { S } from './state.js?v=23'
 
 export async function renderClientes() {
   await montarTablaContactos('card-contactos-clientes', { tabla: 'contactos-clientes', rol: 'cliente', titulo: 'Clientes' })

@@ -2,12 +2,12 @@
 // compras/reportes.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCompras, getCompraDetalles, getItems, getSuppliers } from '../supabase-data.js'
-import { estaAnulado } from '../anulacion.js'
-import { signoDocumento } from '../notas.js'
-import { cacheado } from '../data-cache.js'
-import { crearReporte, nombreMes } from '../reportes.js'
-import { construirHistorialCarpeta } from './historial-carpeta.js'
+import { getCompras, getCompraDetalles, getItems, getSuppliers } from '../supabase-data.js?v=23'
+import { estaAnulado } from '../anulacion.js?v=23'
+import { signoDocumento } from '../notas.js?v=23'
+import { cacheado } from '../data-cache.js?v=23'
+import { crearReporte, nombreMes } from '../reportes.js?v=23'
+import { construirHistorialCarpeta } from './historial-carpeta.js?v=23'
 
 // ============================================================================
 // REPORTES GERENCIALES DE COMPRAS — Fase 2

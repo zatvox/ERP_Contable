@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('crm.cot', T('cot'), 'Cotizaciones', 'Seguimiento comercial de las ofertas enviadas.', null, { q: true }),

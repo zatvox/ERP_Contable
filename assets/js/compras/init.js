@@ -2,20 +2,20 @@
 // compras/init.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js'
-import { getTipoDocumentosMap } from '../supabase-data.js'
-import { getTCCompra, attachConsultaDocumento, textoAvisoTC } from '../sunat-api.js'
-import { showToast } from '../helpers.js'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js'
-import { _activarBuscadoresCompras } from './buscadores.js'
-import { renderCompras } from './compras-lista.js'
-import { cargarCuentasGastoSelect, cargarItemsSelect, cargarProveedoresSelect } from './formularios.js'
-import { renderGuias } from './guias-ingreso-lista.js'
-import { renderOrdenes } from './ordenes-compra.js'
-import { renderOS } from './ordenes-servicio.js'
-import { renderProveedores } from './proveedores.js'
-import { construirReporteCompras } from './reportes.js'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getTipoDocumentosMap } from '../supabase-data.js?v=23'
+import { getTCCompra, attachConsultaDocumento, textoAvisoTC } from '../sunat-api.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=23'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=23'
+import { _activarBuscadoresCompras } from './buscadores.js?v=23'
+import { renderCompras } from './compras-lista.js?v=23'
+import { cargarCuentasGastoSelect, cargarItemsSelect, cargarProveedoresSelect } from './formularios.js?v=23'
+import { renderGuias } from './guias-ingreso-lista.js?v=23'
+import { renderOrdenes } from './ordenes-compra.js?v=23'
+import { renderOS } from './ordenes-servicio.js?v=23'
+import { renderProveedores } from './proveedores.js?v=23'
+import { construirReporteCompras } from './reportes.js?v=23'
 
 // ─── Tipo de Cambio automático ────────────────────────────────────────────────
 
@@ -149,7 +149,7 @@ function initTabsCompras() {
 // Solo lee el formulario y muestra el asiento que se generaría. No escribe nada,
 // así que es seguro tenerlo activo mientras el módulo sigue en producción.
 document.addEventListener('DOMContentLoaded', () => {
-  import('../shared/apuntes-previo.js')
+  import('../shared/apuntes-previo.js?v=23')
     .then(m => m.montarApuntesPreviosDeLaPagina())
     .catch(e => console.warn('apuntes previos (compras):', e))
 })

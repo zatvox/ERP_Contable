@@ -2,20 +2,21 @@
 // compras/compra-servicio-anticipo.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { validarPerfilContacto } from '../shared/perfil-contacto.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js'
-import { showToast } from '../helpers.js'
-import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js'
-import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js'
-import { query as _qRH } from '../supabase-client.js'
-import { estaAnulado } from '../anulacion.js'
-import { _escCompras } from './buscadores.js'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js'
-import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js'
-import { renderCompras } from './compras-lista.js'
-import { _crearCuentaPagarSiFactura } from './ordenes-compra.js'
-import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.js'
+import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=23'
+import { esSoloServicio, nombreComprobante, avisoComprobante } from '../shared/tipos-comprobante.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js?v=23'
+import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js?v=23'
+import { query as _qRH } from '../supabase-client.js?v=23'
+import { estaAnulado } from '../anulacion.js?v=23'
+import { _escCompras } from './buscadores.js?v=23'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=23'
+import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js?v=23'
+import { renderCompras } from './compras-lista.js?v=23'
+import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=23'
+import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.js?v=23'
 
 // ============================================================================
 // COMPRA DE SERVICIO / GASTO (sin producto, sin stock — ej: transporte, luz)
@@ -111,11 +112,17 @@ async function _rhParametros(anio) {
 }
 
 window.onCambiarComprobanteCompra = function () {
-  const esRH = document.getElementById('nqTipoComprobante')?.value === '02'
-  if (esRH && _tipoCompraActual !== 'servicio') {
-    showToast('El Recibo por Honorarios solo aplica a Servicio/Gasto', 'warning')
-    document.getElementById('nqTipoComprobante').value = '01'; return
+  const cod   = document.getElementById('nqTipoComprobante')?.value || ''
+  const esRH  = cod === '02'
+  // Qué tipos son "solo servicio" ya no está quemado aquí: lo dice el
+  // catálogo (SQL 208), así que la contadora puede marcar otro sin tocar código.
+  if (esSoloServicio(cod) && _tipoCompraActual !== 'servicio') {
+    showToast(`${nombreComprobante(cod)} solo aplica a Servicio/Gasto`, 'warning')
+    document.getElementById('nqTipoComprobante').value = '01'
+    window.onCambiarComprobanteCompra(); return
   }
+  const av = document.getElementById('nqComprobanteAviso')
+  if (av) av.textContent = avisoComprobante(cod)
   const box = document.getElementById('csRHBox'); if (box) box.style.display = esRH ? '' : 'none'
   _rhEditada = false
   window.calcularCompraServicio()
@@ -636,7 +643,7 @@ window.abrirCompraServicioParaOS = async function (osId) {
   window.abrirModalNuevaCompra()
   window.cambiarTipoCompra('servicio')
   const prov = document.getElementById('nqProveedor')
-  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
+  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js?v=23'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
   await window._csOSCargar(); const sel = document.getElementById('csOS'); if (sel) sel.value = String(osId)
   window._csOSCambio()
 }

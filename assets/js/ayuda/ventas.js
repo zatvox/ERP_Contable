@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('ven.packing', T('packing'), 'Packing (PK)', 'La lista de empaque: qué lotes y cuántos kilos/conos se van a un cliente antes de facturar.', ['El PK reserva la mercadería. De un PK se emite la **factura** y luego la **guía de despacho**. Puedes importar PK en lote con la plantilla de ejemplo.'], { q: true }),

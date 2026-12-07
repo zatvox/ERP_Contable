@@ -16,9 +16,9 @@
 //   'pendiente'      → se ignora la NC para el despacho: sigue pendiente de guía
 // Estado nuevo de ventas.estado_despacho: 'anulada_nc' (sin saldo por despachar).
 // ============================================================================
-import { supabase } from '../supabase-client.js'
-import { estaAnulado } from '../anulacion.js'
-import { showToast } from '../helpers.js'
+import { supabase } from '../supabase-client.js?v=23'
+import { estaAnulado } from '../anulacion.js?v=23'
+import { showToast } from '../helpers.js?v=23'
 
 export const MOTIVOS_NC_TOTAL = ['01', '02', '06']
 export const LBL_ANULADA_NC = 'Sin despacho (NC)'
@@ -176,7 +176,7 @@ window._ncdGuardar = async function () {
     }
     const { error: eDec } = await supabase.from('ventas').update({ nc_despacho_decision: op }).eq('id', venta.id)
     if (eDec) showToast('Falta correr el SQL 186 (nc_despacho_decision): se aplicó la regla por defecto', 'warning', 8000)
-    const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js')
+    const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=23')
     await _recalcularEstadoDespachoVenta(venta.id)
     window.closeModal('modal-nc-despacho')
     showToast(op === 'pendiente' ? 'La factura sigue pendiente de guía' : op === 'guia_revertida' ? 'Guía registrada como revertida ✅' : 'Factura marcada: no requiere guía ✅', 'success')
@@ -188,5 +188,5 @@ window._ncdGuardar = async function () {
 
 window.resolverDespachoNC = (ventaId) => preguntarDespachoNC(ventaId, {
   forzar: true,
-  alTerminar: async () => { const m = await import('./ventas-lista.js'); await m.renderVentas?.(true) }
+  alTerminar: async () => { const m = await import('./ventas-lista.js?v=23'); await m.renderVentas?.(true) }
 })

@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 export default [
   E('tar.mias', '.tk-tab[data-v="mias"]', 'Mis tareas', 'Las tareas que te asignaron a ti, ordenadas por urgencia.',
     ['Las vencidas aparecen primero con una barra roja y los días de atraso. Las nuevas llevan la etiqueta **Nueva** hasta que las abres.', '## ¿Qué hago con una tarea?', '• **Empezar**: pasa a «En proceso».', '• **Marcar hecha**: la cierra.', '• **Estoy esperando a…**: úsalo cuando algo te frena (ver ayuda de «Bloqueada»).'], { q: true }),

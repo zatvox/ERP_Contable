@@ -19,16 +19,16 @@
 //   sin IGV, gastos financieros)  ÷  FOB.   IGV, IPM y percepción NO entran.
 // ============================================================================
 
-import { query, esperarContextoEmpresa } from '../supabase-client.js'
-import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js'
-import { ojoBtn } from '../shared/ver-editar.js'
-import { columnasAuto, colMenuHtml } from '../col-menu.js'
-import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js'
-import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js'
-import { sincronizarComprasCarpeta } from './ci-compra.js'
-import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js'
+import { query, esperarContextoEmpresa } from '../supabase-client.js?v=23'
+import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=23'
+import { ojoBtn } from '../shared/ver-editar.js?v=23'
+import { columnasAuto, colMenuHtml } from '../col-menu.js?v=23'
+import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=23'
+import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=23'
+import { sincronizarComprasCarpeta } from './ci-compra.js?v=23'
+import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=23'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)

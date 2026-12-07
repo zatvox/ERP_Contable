@@ -2,7 +2,7 @@
 // compras/buscadores.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { convertirVarios } from '../buscador-select.js'
+import { convertirVarios } from '../buscador-select.js?v=23'
 
 // ============================================================================
 // BUSCADORES EN VIVO — selects largos del módulo Compras
@@ -22,7 +22,7 @@ export function _activarBuscadoresCompras() {
     { id: 'newDetalleOCProducto',     placeholder: 'Escribe el producto o SKU...',             sinResultados: 'Sin productos' },
     { id: 'loteProducto',             placeholder: 'Escribe el producto o SKU...',             sinResultados: 'Sin productos' },
     { id: 'csCuentaGasto',            placeholder: 'Escribe la cuenta contable...',            sinResultados: 'Sin cuentas',
-      alCrearNuevo: { label: 'Nueva cuenta de gasto', onClick: () => import('./cuenta-gasto-nueva.js').then(() => window.abrirModalCuentaGasto?.()) } }
+      alCrearNuevo: { label: 'Nueva cuenta de gasto', onClick: () => import('./cuenta-gasto-nueva.js?v=23').then(() => window.abrirModalCuentaGasto?.()) } }
   ])
 }
 

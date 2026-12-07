@@ -7,11 +7,11 @@
 // se adjunta a la carpeta con concepto «estadia». Alerta en la línea de tiempo.
 // Uso: window.abrirEstadia() · window.estadiaResumen(fila)
 // ============================================================================
-import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js'
-import { declararEmpresaModal } from '../empresa.js'
-import { subirAdjuntos } from '../supabase-data.js'
+import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
+import { declararEmpresaModal } from '../empresa.js?v=23'
+import { subirAdjuntos } from '../supabase-data.js?v=23'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

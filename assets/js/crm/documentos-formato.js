@@ -6,11 +6,11 @@
 // Proveedor = empresa activa (Perfil → Multiempresa: logo, razón social, RUC, dirección). Cliente = contacto del ERP.
 // Cada emisión guarda N° correlativo simple (OP-0001 / SLC-0001) y una copia de los datos (SQL 155).
 // ============================================================================
-import { supabase } from '../supabase-client.js'
-import { showToast } from '../helpers.js'
-import { emisorPDF, textoSobre, tinte, _esc, descargarPDFDesdeHTML } from '../shared/pdf-documento.js'
-import { cargarCss } from '../shared/leaflet-carga.js'
-import { crearBuscador } from '../shared/buscador-vivo.js'
+import { supabase } from '../supabase-client.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { emisorPDF, textoSobre, tinte, _esc, descargarPDFDesdeHTML } from '../shared/pdf-documento.js?v=23'
+import { cargarCss } from '../shared/leaflet-carga.js?v=23'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=23'
 
 const TAGLINE = 'Importación y distribución de hilos textiles industriales'
 const TIPOS = {

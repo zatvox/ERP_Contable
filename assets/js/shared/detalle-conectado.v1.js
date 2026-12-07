@@ -11,8 +11,8 @@
 // El cajón funciona en CUALQUIER página (vista rápida con datos propios); «Abrir ficha completa»
 // usa el modal real si está en la página, o navega a su módulo con ?ver=tipo:id.
 // ============================================================================
-import { supabase } from '../supabase-client.js'
-import { formatNumber, fechaDMY } from '../helpers.js'
+import { supabase } from '../supabase-client.js?v=23'
+import { formatNumber, fechaDMY } from '../helpers.js?v=23'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const _n = v => parseFloat(v || 0) || 0

@@ -13,7 +13,7 @@
 // parámetros de negocio se leen al abrir cada modal/listado.
 // ============================================================================
 
-import { ESTILOS_CARGA, estiloActual, estiloPorId } from './animaciones/index.js'
+import { ESTILOS_CARGA, estiloActual, estiloPorId } from './animaciones/index.js?v=23'
 
 const DEFAULTS = {
   apariencia: {
@@ -267,6 +267,7 @@ const CAMPOS_POR_MODULO = {
     SEP('Documentos'),
     { key: 'igvDefault',         label: 'IGV % por defecto', tipo: 'number', hint: 'Precargado al agregar una línea nueva (sigue siendo editable). Debe existir en la lista de tipos de IGV.' },
     { key: 'tiposIGV',           label: 'Tipos de IGV', tipo: 'lista-igv' },
+    { key: '_tabla10',           label: 'Tipos de comprobante (Tabla 10 SUNAT)', tipo: 'tabla10' },
     SEP('Plan de cuentas'),
     { key: '_cuentasGasto',      label: 'Cuentas de gasto', tipo: 'cuentas-gasto' },
     { key: 'monedaDefault',      label: 'Moneda por defecto', tipo: 'select', opciones: ['PEN', 'USD'] },
@@ -448,6 +449,7 @@ function _campoHtml(modulo, campo, valorActual) {
   }
   const id = `cfg-${modulo}-${campo.key}`
   if (campo.tipo === 'lista-igv') return _listaIgvHtml(id, valorActual)
+  if (campo.tipo === 'tabla10') return `<div class="cfg-fila" style="display:block;"><div class="cfg-fila-texto" style="margin-bottom:8px;"><label>${campo.label}</label><div class="cfg-hint">Catálogo 10 de SUNAT. Alimenta el selector "Tipo de Comprobante" de Compras y los libros tributarios. <strong>Modal</strong> marca los que pueden elegirse al registrar: las notas de crédito y débito van sin marcar a propósito, porque nacen desde el documento que corrigen. Tiene su propio botón de guardar.</div></div><div id="${id}">Cargando…</div></div>`
   if (campo.tipo === 'cuentas-gasto') return `<div class="cfg-fila" style="display:block;"><div class="cfg-fila-texto" style="margin-bottom:8px;"><label>${campo.label}</label><div class="cfg-hint">Alimenta el selector "Cuenta de gasto" de Compras de servicio. Crea aquí cuentas nuevas respetando el plan contable.</div></div><div id="${id}">Cargando…</div></div>`
   let input = ''
   if (campo.tipo === 'select') {
@@ -571,7 +573,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
             <div id="decolecta-usage-${modulo}" style="min-width:180px; text-align:right; color:var(--text-secondary);">Cargando…</div>
-            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
+            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js?v=23').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
           </div>
         </div>
       </div>
@@ -599,19 +601,21 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
 
   _bindConfig(modulo, campos, opciones.onGuardar)
   campos.filter(c => c.tipo === 'cuentas-gasto').forEach(c =>
-    import('./compras/cuenta-gasto-nueva.js').then(m => m.montarCuentasGastoConfig(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('cuentas de gasto:', e)))
+    import('./compras/cuenta-gasto-nueva.js?v=23').then(m => m.montarCuentasGastoConfig(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('cuentas de gasto:', e)))
+  campos.filter(c => c.tipo === 'tabla10').forEach(c =>
+    import('./shared/tabla10-config.js?v=23').then(m => m.montarTabla10Config(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('tabla 10:', e)))
   if (incluirApariencia) _bindConfig('apariencia', CAMPOS_APARIENCIA, () => aplicarApariencia())
 
   const btnCache = document.getElementById(`btnLimpiarCache-${modulo}`)
   if (btnCache) {
     btnCache.addEventListener('click', async () => {
-      const { invalidarTodo } = await import('./data-cache.js')
+      const { invalidarTodo } = await import('./data-cache.js?v=23')
       invalidarTodo()
       btnCache.textContent = '✓ Caché limpio'
       setTimeout(() => { btnCache.textContent = 'Limpiar ahora' }, 2000)
     })
   }
-  import('./data-cache.js').then(({ estadisticasCache }) => {
+  import('./data-cache.js?v=23').then(({ estadisticasCache }) => {
     const el = document.getElementById(`cache-stats-${modulo}`)
     if (el) {
       const s = estadisticasCache()
@@ -619,7 +623,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
     }
   }).catch(() => {})
 
-  import('./supabase-data.js').then(({ getDecolectaUsoMesActual }) => getDecolectaUsoMesActual()).then(u => {
+  import('./supabase-data.js?v=23').then(({ getDecolectaUsoMesActual }) => getDecolectaUsoMesActual()).then(u => {
     const el = document.getElementById(`decolecta-usage-${modulo}`)
     if (!el) return
     const color = u.porcentaje >= 90 ? 'var(--color-danger)' : (u.porcentaje >= 70 ? 'var(--color-warning)' : 'var(--color-success)')
@@ -647,7 +651,7 @@ function _bindConfig(modulo, campos, onGuardar) {
       let errorLista = null
       campos.forEach(c => {
         if (c.tipo === 'separador') return
-        if (c.tipo === 'cuentas-gasto') return
+        if (c.tipo === 'cuentas-gasto' || c.tipo === 'tabla10') return
         if (c.tipo === 'lista-igv') {
           const r = _leerListaIGV(`cfg-${modulo}-${c.key}`)
           if (r.error) errorLista = r.error; else data[c.key] = r.lista

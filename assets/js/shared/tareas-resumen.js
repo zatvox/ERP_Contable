@@ -1,5 +1,5 @@
 // shared/tareas-resumen.js — línea «Tienes N tareas pendientes (M vencidas)» en el Dashboard. Silencioso si falta el SQL 161.
-import { supabase } from '../supabase-client.js'
+import { supabase } from '../supabase-client.js?v=23'
 
 export async function montarResumenTareas(destino = '.content') {
   try {

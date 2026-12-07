@@ -16,12 +16,12 @@
 // las filas y el saldo corrido nunca cuadraría.
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js'
-import { getCurrentUser } from '../auth-supabase.js'
-import { getContacts } from '../supabase-data.js'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js'
-import { menuAccionesFila } from '../main.js'
-import { empresasDisponibles, empresaTrabajo } from '../empresa.js'
+import { supabase, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { getContacts } from '../supabase-data.js?v=23'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
+import { menuAccionesFila } from '../main.js?v=23'
+import { empresasDisponibles, empresaTrabajo } from '../empresa.js?v=23'
 
 // ── Estado ──────────────────────────────────────────────────────────────────
 let _cajaSel = ''          // '' = todas las cajas

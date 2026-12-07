@@ -13,7 +13,7 @@
 // REGLA: ningún módulo vuelve a escribir un código de cuenta "a pelo".
 //        Siempre cuentaDe('modulo','clave').
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=23'
 
 const _cache = new Map()   // empresaId → { modulo: { clave: fila } }
 let _series  = new Map()   // empresaId → { serie: cuenta_contable }

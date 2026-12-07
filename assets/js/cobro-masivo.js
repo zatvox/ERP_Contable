@@ -24,13 +24,13 @@
 // que sobra se guarda en un termo (saldo a favor) para la próxima vez.
 // ============================================================================
 
-import { supabase, empresaTrabajoCtx } from './supabase-client.js'
-import { showToast, formatNumber, fechaDMY } from './helpers.js'
-import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js'
-import { getTipoCambioDia } from './sunat-api.js'
-import { getCurrentUser } from './auth-supabase.js'
-import { marcarTC } from './shared/tc-fecha.js'
-import { getModuloConfig } from './config-modulo.js'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=23'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=23'
+import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=23'
+import { getTipoCambioDia } from './sunat-api.js?v=23'
+import { getCurrentUser } from './auth-supabase.js?v=23'
+import { marcarTC } from './shared/tc-fecha.js?v=23'
+import { getModuloConfig } from './config-modulo.js?v=23'
 
 let C = null          // contexto que entrega cobranzas.js (funciones internas)
 let _st = null        // estado del modal

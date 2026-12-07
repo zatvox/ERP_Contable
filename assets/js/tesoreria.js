@@ -16,18 +16,18 @@
 // ⚠ CONTABILIDAD FUERA DE ALCANCE — ver los bloques marcados "PENDIENTE contable".
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from './supabase-client.js'
-import { getCurrentUser } from './auth-supabase.js'
-import { getContacts } from './supabase-data.js'
-import { subirAdjuntos, getAdjuntos, validarArchivoAdjunto } from './supabase-data.js'
-import { showToast, formatNumber, fechaDMY } from './helpers.js'
-import { initModuleNavDropdowns, menuAccionesFila } from './main.js'
-import { renderConfiguracionTab } from './config-modulo.js'
-import { crearReporte, descargarCSV } from './reportes.js'
-import { empresasDisponibles, empresasActivas, empresaTrabajo, ambitoFamiliarActivo } from './empresa.js'
-import { abrirVisor } from './shared/adj-preview.js'
-import { montarLibroCaja } from './tesoreria/libro-caja.js?v=20'
-import { bancosAlEntrar } from './bancos.js'
+import { supabase, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from './supabase-client.js?v=23'
+import { getCurrentUser } from './auth-supabase.js?v=23'
+import { getContacts } from './supabase-data.js?v=23'
+import { subirAdjuntos, getAdjuntos, validarArchivoAdjunto } from './supabase-data.js?v=23'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=23'
+import { initModuleNavDropdowns, menuAccionesFila } from './main.js?v=23'
+import { renderConfiguracionTab } from './config-modulo.js?v=23'
+import { crearReporte, descargarCSV } from './reportes.js?v=23'
+import { empresasDisponibles, empresasActivas, empresaTrabajo, ambitoFamiliarActivo } from './empresa.js?v=23'
+import { abrirVisor } from './shared/adj-preview.js?v=23'
+import { montarLibroCaja } from './tesoreria/libro-caja.js?v=23'
+import { bancosAlEntrar } from './bancos.js?v=23'
 
 const MODULO = 'tesoreria'
 

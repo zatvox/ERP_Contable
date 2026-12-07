@@ -14,7 +14,7 @@
 // catálogo no se llena de "37/64/83 días" negociados una única vez.
 // ============================================================================
 
-import { getTerminosPago, getTerminosPagoCuotas, addTerminoPago, addTerminoPagoCuota } from './supabase-data.js'
+import { getTerminosPago, getTerminosPagoCuotas, addTerminoPago, addTerminoPagoCuota } from './supabase-data.js?v=23'
 
 let _terminosCache = null
 let _cuotasTerminoCache = null

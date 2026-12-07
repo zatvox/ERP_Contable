@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('con.cuentas', T('cuentas'), 'Plan de cuentas', 'El catálogo de cuentas contables que usa el sistema.', null, { q: true }),

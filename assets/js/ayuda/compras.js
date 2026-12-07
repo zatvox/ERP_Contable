@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js'
+import { E } from '../shared/ayuda.js?v=23'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('com.oc', T('ordenes'), 'Órdenes de compra (OC)', 'Lo que pides al proveedor antes de recibir: productos, cantidades y precio acordado.', ['La OC no mueve stock ni deuda; es el compromiso. Al recibir la mercadería registras la **compra** y la **guía**.'], { q: true }),

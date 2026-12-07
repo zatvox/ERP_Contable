@@ -5,9 +5,9 @@
 //   ✅ llegó / despachado (≤ 7 días)       · 🏭 por retirar (el cliente recoge)
 // Tiempo estimado = distancia recta × factor_ruta ÷ velocidad media de la hora de salida (data/lima_velocidades.json).
 // Jhiro y Benji se distinguen por el ANILLO + la letra de cada camión (color de empresa_config.color).
-import { cargarLeaflet, cargarCss } from '../shared/leaflet-carga.js'
-import { despacharGuia, entregarGuia } from '../shared/despacho-viaje.js'
-import { abrirUbicacionAlmacen } from '../shared/almacen-ubicacion.js'
+import { cargarLeaflet, cargarCss } from '../shared/leaflet-carga.js?v=23'
+import { despacharGuia, entregarGuia } from '../shared/despacho-viaje.js?v=23'
+import { abrirUbicacionAlmacen } from '../shared/almacen-ubicacion.js?v=23'
 
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const PALETA = ['#3b82f6', '#f59e0b', '#a855f7', '#ec4899']

@@ -14,9 +14,9 @@
 // lo que mover un filtro NO golpea la base de datos.
 // ============================================================================
 
-import { formatNumber, formatQty, showToast } from './helpers.js'
-import { renderTablaReporte, enlazarTabla, construirArbol, filasVisibles, matrizCruzada } from './shared/arbol-reporte.js'
-import { analizar } from './shared/observaciones-reporte.js'
+import { formatNumber, formatQty, showToast } from './helpers.js?v=23'
+import { renderTablaReporte, enlazarTabla, construirArbol, filasVisibles, matrizCruzada } from './shared/arbol-reporte.js?v=23'
+import { analizar } from './shared/observaciones-reporte.js?v=23'
 
 // ============================================================================
 // VISTA GUARDADA POR USUARIO (2026-10-06, SQL 69_preferencias_reporte.sql)
@@ -34,7 +34,7 @@ function _cargarVistas() {
   if (!_vistasPromesa) {
     _vistasPromesa = (async () => {
       try {
-        const [{ supabase }, { getCurrentUser }] = await Promise.all([import('./supabase-client.js'), import('./auth-supabase.js')])
+        const [{ supabase }, { getCurrentUser }] = await Promise.all([import('./supabase-client.js?v=23'), import('./auth-supabase.js?v=23')])
         const uid = getCurrentUser()?.db_id
         if (!uid) { _vistasPromesa = null; return }
         const { data, error } = await supabase.from('preferencias_reporte').select('reporte_id, estado').eq('user_id', uid)
@@ -80,7 +80,7 @@ async function _guardarVista(id) {
   const reg = _registro.get(id)
   if (!reg) return
   try {
-    const [{ supabase }, { getCurrentUser }] = await Promise.all([import('./supabase-client.js'), import('./auth-supabase.js')])
+    const [{ supabase }, { getCurrentUser }] = await Promise.all([import('./supabase-client.js?v=23'), import('./auth-supabase.js?v=23')])
     const uid = getCurrentUser()?.db_id
     if (!uid) { showToast('No hay usuario en sesión', 'warning'); return }
     const estado = JSON.parse(JSON.stringify(reg.estado))
@@ -101,7 +101,7 @@ async function _quitarVista(id) {
   if (!reg) return
   if (!confirm('¿Quitar la vista guardada de este reporte?\nVolverá a abrir con el diseño original.')) return
   try {
-    const [{ supabase }, { getCurrentUser }] = await Promise.all([import('./supabase-client.js'), import('./auth-supabase.js')])
+    const [{ supabase }, { getCurrentUser }] = await Promise.all([import('./supabase-client.js?v=23'), import('./auth-supabase.js?v=23')])
     const uid = getCurrentUser()?.db_id
     const { error } = await supabase.from('preferencias_reporte').delete().eq('user_id', uid).eq('reporte_id', id)
     if (error) throw new Error(error.message)
@@ -917,7 +917,7 @@ export async function exportarExcel(id) {
   ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 2, c: mx.cab.length - 1 } }) }
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, (mx.config.titulo || 'Reporte').replace(/[\\/?*\[\]:]/g, '').slice(0, 31))
-  await (await import('./shared/reporte-estilo.js')).escribirLibroXLSX(XLSX, wb, _nombreArchivo(mx.config, 'xlsx'), { titulo: mx.config.titulo })
+  await (await import('./shared/reporte-estilo.js?v=23')).escribirLibroXLSX(XLSX, wb, _nombreArchivo(mx.config, 'xlsx'), { titulo: mx.config.titulo })
 }
 
 export function descargarCSV(nombre, filas) {
@@ -1054,7 +1054,7 @@ function _imagenBarras(items) {
 
 async function imprimirReporte(id) {
   const reg = _registro.get(id); if (!reg) return
-  const { abrirImprimirReporte } = await import('./shared/imprimir-reporte.js')
+  const { abrirImprimirReporte } = await import('./shared/imprimir-reporte.js?v=23')
   const { config, estado } = reg
   const filtrados = aplicarFiltros(config.datos || [], config.filtros || [], estado.filtros)
   const ms = _medsOrden(config, estado).filter(m => estado.medidas.includes(m.key)), medidas = ms.length ? ms : config.medidas

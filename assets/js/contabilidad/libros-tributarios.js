@@ -17,10 +17,11 @@
 //   de Compras no la lleva porque el packing es un documento del lado venta.
 // · Export a Excel con una hoja por empresa.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js'
-import { empresaById, empresasDisponibles } from '../empresa.js'
-import { showToast } from '../helpers.js'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=23'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=23'
+import { showToast } from '../helpers.js?v=23'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=23'
+import { cargarTiposComprobante, tipoComprobante } from '../shared/tipos-comprobante.js?v=23'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -37,7 +38,9 @@ export const TIPO_CP = {
   '50': 'DAM importación', '91': 'Comprobante no domiciliado', '97': 'Nota de crédito no domiciliado',
   '98': 'Nota de débito no domiciliado'
 }
-const nomCP = t => TIPO_CP[String(t || '').padStart(2, '0')] || `Tipo ${t || '—'}`
+// El nombre sale del catálogo editable (SQL 208) y, si todavía no está
+// cargado, del mapa de respaldo de arriba. Nunca deja la celda sin texto.
+const nomCP = t => tipoComprobante(t)?.nombre || TIPO_CP[String(t || '').padStart(2, '0')] || `Tipo ${t || '—'}`
 const esNota = t => ['07', '97'].includes(String(t || '').padStart(2, '0'))
 
 let _ultimo = null
@@ -254,6 +257,7 @@ export async function renderLibrosTributarios(hostId = 'content-libros-trib') {
     <div class="lt-tabs">
       <button class="lt-tab on" data-libro="ventas">🧾 Registro de Ventas</button>
       <button class="lt-tab" data-libro="compras">📦 Registro de Compras</button>
+      <button class="lt-tab" data-libro="daot">🧮 Operaciones con terceros (DAOT)</button>
     </div>
     <div class="lt-filtros">
       <div><label>Desde</label><br><input type="date" id="lt-desde" value="${ini}"></div>
@@ -287,14 +291,30 @@ export async function renderLibrosTributarios(hostId = 'content-libros-trib') {
     } finally { salida.classList.remove('fv-vista-cargando') }
   }
 
-  host.querySelectorAll('.lt-tab').forEach(b => b.addEventListener('click', () => {
+  const filtrosLibro = host.querySelector('.lt-filtros')
+  const btnExcel = host.querySelector('#lt-excel')
+
+  host.querySelectorAll('.lt-tab').forEach(b => b.addEventListener('click', async () => {
     host.querySelectorAll('.lt-tab').forEach(x => x.classList.toggle('on', x === b))
     libro = b.dataset.libro
-    invalidarCacheLibros()
-    ver('datos')
+    const esDaot = libro === 'daot'
+    // El DAOT trae sus propios filtros (ejercicio y UIT, no un rango de fechas)
+    // y su propio Excel, así que se ocultan los del libro en vez de dejar dos
+    // juegos de controles que no se corresponden.
+    filtrosLibro.style.display = esDaot ? 'none' : ''
+    if (btnExcel) btnExcel.style.display = esDaot ? 'none' : ''
+    if (esDaot) {
+      salida.innerHTML = '<p class="reporte-vacio">Cargando…</p>'
+      const { renderDAOT } = await import('./daot.js?v=23')
+      await renderDAOT(salida)
+    } else {
+      invalidarCacheLibros()
+      ver('datos')
+    }
   }))
 
   cssFiltrosVivos()
+  cargarTiposComprobante().catch(() => {})   // nombres del Catálogo 10
   filtrosVivos(host.querySelector('.lt-filtros'), ver)
   host.querySelector('#lt-pdf')?.addEventListener('click', () => window.print())
   host.querySelector('#lt-excel')?.addEventListener('click', exportarLibroExcel)
@@ -306,7 +326,7 @@ export async function exportarLibroExcel() {
   const { libro, desde, hasta, secciones } = _ultimo
   const esC = libro === 'compras'
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=23')
     const columnas = [
       { h: 'Fecha', w: 11 },
       ...(esC ? [{ h: 'F. recepción', w: 12 }] : []),
