@@ -203,7 +203,7 @@ function initTabsCosteo() {
       
       if (tab === 'cabecera') await cargarCabecera()
       if (tab === 'detalle-ci') await renderDetalleCI()
-      const _sel = document.querySelector('.costeo-header-controls'); if (_sel) _sel.style.display = tab === 'consolidado' ? 'none' : ''   // el consolidado es de todas las carpetas: no usa el selector
+      const _sel = document.querySelector('.costeo-header-controls'); if (_sel) _sel.style.display = (tab === 'consolidado' || (tab === 'resumen' && document.getElementById('sub-stock')?.style.display === 'none')) ? 'none' : ''   // el consolidado es de todas las carpetas: no usa el selector
       if (tab === 'consolidado') await renderConsolidado()
       if (tab === 'billoflading') { await renderBillOfLadings(); await renderDAM() }
       if (tab === 'dam') await renderDAM()
@@ -220,6 +220,7 @@ function initTabsCosteo() {
             const st = b.dataset.sub === 'stock'
             document.getElementById('sub-auditoria').style.display = st ? 'none' : ''
             document.getElementById('sub-stock').style.display = st ? '' : 'none'
+            const top = document.querySelector('.costeo-header-controls'); if (top) top.style.display = st ? '' : 'none'
             if (st) await renderResumenFinal(); else await renderAuditoria()
           }))
         }

@@ -25,7 +25,8 @@ const pct = (m, i) => i ? formatNumber(m / i * 100, 1) + '%' : '—'
 const LS_FAM = 'audAgrFam'
 
 let _carpetas = [], _sel = null, _M = null, _agrFam = false
-try { _agrFam = localStorage.getItem(LS_FAM) === '1' } catch (_) {}
+_agrFam = true   // por defecto agrupado por familia
+try { if (localStorage.getItem(LS_FAM) === '0') _agrFam = false } catch (_) {}
 
 // ─── Columnas ocultables (⋮) ─────────────────────────────────────────────
 
@@ -136,17 +137,24 @@ function _css() {
   .aud-kpi small{display:block;color:var(--text-secondary);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
   .aud-kpi b{font-size:1.15rem}.aud-kpi i{display:block;font-style:normal;font-size:.75rem;color:var(--text-secondary)}
   .aud-h{display:flex;align-items:center;gap:10px;margin:18px 0 6px;font-size:1rem}.aud-h .col-menu{margin-left:auto}
-  .aud-wrap{overflow-x:auto}.aud-tbl{width:100%;border-collapse:collapse;font-size:.82rem}
-  .aud-tbl th{text-align:left;padding:6px 8px;border-bottom:2px solid var(--border-color);white-space:nowrap;color:var(--text-secondary);font-size:.72rem;text-transform:uppercase}
-  .aud-tbl td{padding:5px 8px;border-bottom:1px solid var(--border-color)}.aud-tbl .n{text-align:right;white-space:nowrap}
-  .aud-tbl tr.sub td{font-weight:700;background:var(--bg-tertiary,rgba(127,127,127,.12))}
-  .aud-tbl tr.subci td{font-weight:700;background:rgba(59,130,246,.14)}
+  .aud-wrap{overflow-x:auto}.aud-tbl{width:100%;border-collapse:collapse;font-size:.78rem;line-height:1.2}
+  .aud-tbl th{text-align:left;padding:4px 8px;border-bottom:2px solid var(--border-color);white-space:nowrap;color:var(--text-secondary);font-size:.68rem;text-transform:uppercase}
+  .aud-tbl td{padding:4px 8px !important;border-bottom:1px solid var(--border-color);white-space:nowrap;height:auto !important;line-height:1.2}.aud-tbl .n{text-align:right}
+  .aud-tbl tr.grp td{background:var(--bg-tertiary,rgba(127,127,127,.12));font-weight:600}
+  .aud-tbl tr.det td{font-size:.75rem}
+  .aud-tbl tfoot td{font-weight:700;border-top:2px solid var(--border-color);background:rgba(59,130,246,.12);padding:6px 8px !important}.aud-tbl tr.det td:first-child{padding-left:26px}
+  .aud-t{display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap}
+  .aud-arr{display:inline-block;width:16px;height:16px;line-height:14px;padding:0;margin:0 6px 0 0;border:0;background:none;color:var(--text-secondary);cursor:pointer;font-size:.8rem;vertical-align:middle;transition:transform .15s}
+  .aud-arr.open{transform:rotate(90deg);color:var(--color-primary,#3b82f6)}
+  .aud-todo{margin-left:auto;font-size:.72rem;padding:2px 8px}.aud-h .aud-todo+.col-menu{margin-left:0}
   .aud-pos{color:#10b981}.aud-neg{color:#ef4444}.aud-warn{color:#f59e0b}
   .aud-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}`
   document.head.appendChild(s)
 }
 const menu = (n, id) => colMenuHtml(n, id, id + 'Dd').replace('col-menu card-corner-menu', 'col-menu card-corner-menu hc-inline-menu')
 const th = (...h) => `<thead><tr>${h.map(x => `<th${/^\+/.test(x) ? ' class="n"' : ''}>${x.replace(/^\+/, '')}</th>`).join('')}</tr></thead>`
+// Mismo texto del selector grande de la página («Carpeta 13 - CI … - producto - DAM …»)
+const _etiq = c => { const o = [...document.querySelectorAll('#costeoSelector option')].find(x => +x.value === c.id); return (o && o.textContent.trim()) || `Carpeta ${c.numero_carpeta ?? c.id}` }
 const mg = v => `<span class="${v >= 0 ? 'aud-pos' : 'aud-neg'}">${usd(v)}</span>`
 
 export async function renderAuditoria() {
@@ -163,24 +171,42 @@ export async function renderAuditoria() {
   } catch (e) { console.error('auditoría', e); host.innerHTML = '<p style="padding:20px;text-align:center;color:var(--color-danger,#ef4444);">No se pudo calcular la auditoría. Revisa la consola.</p>' }
 }
 
+const pl = (n, u, p) => `${n} ${n === 1 ? u : p}`
+const tx = (s, w = 220) => `<span class="aud-t" style="max-width:${w}px" title="${esc(s)}">${esc(s)}</span>`
+const arr = id => `<button type="button" class="aud-arr" data-g="${id}" title="Ver / ocultar el detalle">▸</button>`
+let _gid = 0
+// Agrupa para pantalla: cada grupo = fila resumen (con flecha) + filas de detalle ocultas
+function _gruposPantalla(M) {
+  const ing = agrupar(M.lotes, l => l.ci).map(([ci, xs]) => ({ id: 'i' + (++_gid), ci, xs, kg: sumar(xs, 'kgIni'), u: sumar(xs, 'uIni'), costo: sumar(xs, 'costo'), conts: [...new Set(xs.map(l => l.cont))] }))
+  const ven = agrupar(M.vts, v => v.pk).map(([pk, xs]) => ({ id: 'v' + (++_gid), pk, xs, kg: sumar(xs, 'kg'), u: sumar(xs, 'u'), imp: sumar(xs, 'imp'), costo: sumar(xs, 'costo'), margen: sumar(xs, 'margen'),
+    docs: [...new Set(xs.map(v => v.doc))], clientes: [...new Set(xs.map(v => v.cliente))], prods: new Set(xs.map(v => v.prod)).size, lotes: new Set(xs.map(v => v.lote)).size, fecha: xs[0].fecha }))
+  const sal = agrupar(M.lotes, l => l.fam).sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([fam, xs]) => ({ id: 's' + (++_gid), fam, xs, kg: sumar(xs, 'kgIni'), kv: sumar(xs, 'kgV'), ks: sumar(xs, 'kgSaldo'), ui: sumar(xs, 'uIni'), uv: sumar(xs, 'uV'), us: sumar(xs, 'uSaldo'), val: xs.reduce((a, l) => a + l.kgSaldo * l.cu, 0) }))
+  return { ing, ven, sal }
+}
+
 async function _pintar(host) {
   const carpeta = _carpetas.find(c => c.id === _sel)
   const M = _M = await modeloAuditoria(carpeta)
-  const { ing, ven, sal } = estructuras(M), T = M.T
+  const G = _gruposPantalla(M), T = M.T
   const kpi = (t, v, s) => `<div class="aud-kpi"><small>${t}</small><b>${v}</b>${s ? `<i>${s}</i>` : ''}</div>`
-  const filaIng = x => x.t === 'lote'
-    ? `<tr><td>${esc(x.ci)}</td><td>${esc(x.cont)}</td><td>${esc(x.l.prod)}</td><td>${esc(x.l.lote)}</td><td>${fechaDMY(x.l.fecha)}</td><td class="n">${n2(x.l.kgIni)}</td><td class="n">${n0(x.l.uIni)}</td><td class="n">${n4(x.l.cu)}</td><td class="n">${n2(x.l.costo)}</td></tr>`
-    : `<tr class="${x.t === 'subci' ? 'subci' : 'sub'}"><td>${esc(x.txt)}</td><td></td><td></td><td></td><td></td><td class="n">${n2(x.kg)}</td><td class="n">${n0(x.u)}</td><td class="n">${n4(x.kg ? x.costo / x.kg : 0)}</td><td class="n">${n2(x.costo)}</td></tr>`
-  const filaVen = x => x.t === 'v'
-    ? `<tr><td>${fechaDMY(x.v.fecha)}</td><td>${esc(x.v.doc)}${x.v.dev ? ' <small class="aud-neg">(NC)</small>' : ''}</td><td>${esc(x.v.pk)}</td><td>${esc(x.v.cliente)}</td><td>${esc(x.v.prod)}</td><td>${esc(x.v.lote)}</td><td class="n">${n2(x.v.kg)}</td><td class="n">${n0(x.v.u)}</td><td class="n">${n4(x.v.pu)}</td><td class="n">${n2(x.v.imp)}</td><td class="n">${n2(x.v.costo)}</td><td class="n ${x.v.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(x.v.margen)}</td><td class="n">${pct(x.v.margen, x.v.imp)}</td></tr>`
-    : `<tr class="sub"><td>${esc(x.txt)}</td><td></td><td></td><td></td><td></td><td></td><td class="n">${n2(x.kg)}</td><td class="n">${n0(x.u)}</td><td class="n">${n4(x.kg ? x.imp / x.kg : 0)}</td><td class="n">${n2(x.imp)}</td><td class="n">${n2(x.costo)}</td><td class="n">${n2(x.margen)}</td><td class="n">${pct(x.margen, x.imp)}</td></tr>`
-  const filaSal = x => x.t === 'l'
-    ? `<tr><td>${esc(x.l.prod)}</td><td>${esc(x.l.lote)}</td><td class="n">${n2(x.l.kgIni)}</td><td class="n">${n2(x.l.kgV)}</td><td class="n"><b>${n2(x.l.kgSaldo)}</b></td><td class="n">${n0(x.l.uIni)}</td><td class="n">${n0(x.l.uV)}</td><td class="n"><b>${n0(x.l.uSaldo)}</b></td><td class="n">${n2(x.l.kgSaldo * x.l.cu)}</td><td class="n ${Math.abs(x.l.kgSaldo - x.l.stockSis) > 0.01 ? 'aud-warn' : ''}" title="Stock que marca el sistema (kardex)">${n2(x.l.stockSis)}${Math.abs(x.l.kgSaldo - x.l.stockSis) > 0.01 ? ' ⚠' : ''}</td></tr>`
-    : `<tr class="sub"><td>${esc(x.txt)}</td><td></td><td class="n">${n2(x.kg)}</td><td class="n">${n2(x.kv)}</td><td class="n">${n2(x.ks)}</td><td class="n">${n0(x.ui)}</td><td class="n">${n0(x.uv)}</td><td class="n">${n0(x.us)}</td><td class="n">${n2(x.val)}</td><td></td></tr>`
+  const N = (v, d = 2) => `<td class="n">${formatNumber(num(v), d)}</td>`
+  // 1 · Ingreso (por CI)
+  const filasIng = G.ing.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}<b>${esc(g.ci)}</b></td><td>${g.conts.length === 1 ? tx(g.conts[0], 150) : g.conts.length + ' contenedores'}</td><td>${pl(new Set(g.xs.map(l => l.prod)).size, 'producto', 'productos')}</td><td>${pl(g.xs.length, 'lote', 'lotes')}</td><td></td>${N(g.kg)}${N(g.u, 0)}${N(g.kg ? g.costo / g.kg : 0, 4)}${N(g.costo)}</tr>`
+    + g.xs.map(l => `<tr class="det" data-p="${g.id}" hidden><td></td><td>${tx(l.cont, 150)}</td><td>${tx(l.prod)}</td><td>${tx(l.lote, 200)}</td><td>${fechaDMY(l.fecha)}</td>${N(l.kgIni)}${N(l.uIni, 0)}${N(l.cu, 4)}${N(l.costo)}</tr>`).join('')).join('')
+  // 2 · Ventas (por Packing)
+  const filasVen = G.ven.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}${fechaDMY(g.fecha)}</td><td>${tx(g.docs[0] + (g.docs.length > 1 ? ` +${g.docs.length - 1}` : ''), 170)}</td><td><b>${esc(g.pk)}</b></td><td>${g.clientes.length === 1 ? tx(g.clientes[0], 170) : g.clientes.length + ' clientes'}</td><td>${pl(g.prods, 'producto', 'productos')}</td><td>${pl(g.lotes, 'lote', 'lotes')}</td>${N(g.kg)}${N(g.u, 0)}${N(g.kg ? g.imp / g.kg : 0, 4)}${N(g.imp)}${N(g.costo)}<td class="n ${g.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(g.margen)}</td><td class="n">${pct(g.margen, g.imp)}</td></tr>`
+    + g.xs.map(v => `<tr class="det" data-p="${g.id}" hidden><td>${fechaDMY(v.fecha)}</td><td>${esc(v.doc)}${v.dev ? ' <small class="aud-neg">(NC)</small>' : ''}</td><td>${esc(v.pk)}</td><td>${tx(v.cliente, 170)}</td><td>${tx(v.prod)}</td><td>${tx(v.lote, 200)}</td>${N(v.kg)}${N(v.u, 0)}${N(v.pu, 4)}${N(v.imp)}${N(v.costo)}<td class="n ${v.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(v.margen)}</td><td class="n">${pct(v.margen, v.imp)}</td></tr>`).join('')).join('')
+  // 3 · Saldos (por familia, o plano)
+  const filaLote = (l, p) => { const dif = Math.abs(l.kgSaldo - l.stockSis) > 0.01
+    return `<tr class="${p ? 'det' : ''}" ${p ? `data-p="${p}" hidden` : ''}><td>${tx(l.prod)}</td><td>${tx(l.lote, 200)}</td>${N(l.kgIni)}${N(l.kgV)}<td class="n"><b>${n2(l.kgSaldo)}</b></td>${N(l.uIni, 0)}${N(l.uV, 0)}<td class="n"><b>${n0(l.uSaldo)}</b></td>${N(l.kgSaldo * l.cu)}<td class="n ${dif ? 'aud-warn' : ''}" title="Stock que marca el sistema (kardex)">${n2(l.stockSis)}${dif ? ' ⚠' : ''}</td></tr>` }
+  const filasSal = _agrFam
+    ? G.sal.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}<b>${esc(g.fam)}</b></td><td>${pl(g.xs.length, 'lote', 'lotes')}</td>${N(g.kg)}${N(g.kv)}<td class="n"><b>${n2(g.ks)}</b></td>${N(g.ui, 0)}${N(g.uv, 0)}<td class="n"><b>${n0(g.us)}</b></td>${N(g.val)}<td></td></tr>` + g.xs.map(l => filaLote(l, g.id)).join('')).join('')
+    : M.lotes.map(l => filaLote(l, null)).join('')
   const empty = '<p style="padding:14px;color:var(--text-secondary);">Sin registros.</p>'
+  const todo = id => `<button type="button" class="btn btn-secondary btn-small aud-todo" data-t="${id}">Expandir todo</button>`
   host.innerHTML = `
     <div class="aud-bar">
-      <select id="audCarpeta" class="form-control" style="max-width:360px;">${_carpetas.map(c => `<option value="${c.id}" ${c.id === _sel ? 'selected' : ''}>Carpeta ${esc(c.numero_carpeta ?? c.id)}</option>`).join('')}</select>
+      <select id="audCarpeta" class="form-control" style="max-width:min(100%,760px);">${_carpetas.map(c => `<option value="${c.id}" ${c.id === _sel ? 'selected' : ''}>${esc(_etiq(c))}</option>`).join('')}</select>
       <button class="btn btn-secondary btn-small" id="audPdf">⬇ PDF</button><button class="btn btn-secondary btn-small" id="audXls">⬇ Excel</button>
       <button class="btn btn-primary btn-small" id="audRec">↻ Recalcular</button>
     </div>
@@ -192,22 +218,31 @@ async function _pintar(host) {
       ${kpi('Saldo', `${n2(T.kgSaldo)} kg`, `${n0(T.uSaldo)} unid. · valorizado ${usd(T.valSaldo)}`)}
     </div>
     ${M.ambiguo ? '<div class="dm-nota">Hay productos repetidos en más de un CI/contenedor: se asignaron al primero (el lote no guarda su contenedor).</div>' : ''}
-    <h4 class="aud-h">⬇ 1. Ingreso de mercadería (CI → contenedor → lote)${menu('aud_ing', 'audMI')}</h4>
-    <div class="aud-wrap">${ing.length ? `<table class="aud-tbl" id="aud-tbl-ing">${th('CI', 'Contenedor', 'Producto', 'Lote', 'Fecha ingreso', '+Kg', '+Unid.', '+Costo US$/kg', '+Costo total US$')}<tbody>${ing.map(filaIng).join('')}</tbody></table>` : empty}</div>
-    <h4 class="aud-h">⬆ 2. Ventas por Packing (desglose por lote)${menu('aud_ven', 'audMV')}</h4>
-    <div class="aud-wrap">${ven.length ? `<table class="aud-tbl" id="aud-tbl-ven">${th('Fecha', 'Nro doc.', 'Packing', 'Cliente', 'Producto', 'Lote', '+Kg', '+Unid.', '+P.U. US$/kg', '+Importe US$', '+Costo US$', '+Margen US$', '+Margen %')}<tbody>${ven.map(filaVen).join('')}</tbody></table>` : empty}</div>
-    <h4 class="aud-h">▣ 3. Saldos por lote
-      <label style="font-weight:400;font-size:.8rem;display:inline-flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="audFam" ${_agrFam ? 'checked' : ''}> Agrupar por familia</label>${menu('aud_sal', 'audMS')}</h4>
-    <div class="aud-wrap">${sal.length ? `<table class="aud-tbl" id="aud-tbl-sal">${th('Producto', 'Lote', '+Ingresado kg', '+Vendido kg', '+Saldo kg', '+Ingresado unid.', '+Vendido unid.', '+Saldo unid.', '+Valor saldo US$', '+Stock sistema kg')}<tbody>${sal.map(filaSal).join('')}</tbody></table>` : empty}</div>
+    <h4 class="aud-h">⬇ 1. Ingreso de mercadería · por CI ${todo('aud-tbl-ing')}${menu('aud_ing', 'audMI')}</h4>
+    <div class="aud-wrap">${G.ing.length ? `<table class="aud-tbl" id="aud-tbl-ing">${th('CI', 'Contenedor', 'Producto', 'Lote', 'Fecha ingreso', '+Kg', '+Unid.', '+Costo US$/kg', '+Costo total US$')}<tbody>${filasIng}</tbody><tfoot><tr><td>TOTAL INGRESADO</td><td>${G.ing.reduce((a, g) => a + g.conts.length, 0)} cont.</td><td></td><td>${M.lotes.length} lotes</td><td></td>${N(T.kgIni)}${N(T.uIni, 0)}${N(T.kgIni ? T.costoIni / T.kgIni : 0, 4)}${N(T.costoIni)}</tr></tfoot></table>` : empty}</div>
+    <h4 class="aud-h">⬆ 2. Ventas · por Packing ${todo('aud-tbl-ven')}${menu('aud_ven', 'audMV')}</h4>
+    <div class="aud-wrap">${G.ven.length ? `<table class="aud-tbl" id="aud-tbl-ven">${th('Fecha', 'Nro doc.', 'Packing', 'Cliente', 'Producto', 'Lote', '+Kg', '+Unid.', '+P.U. US$/kg', '+Importe US$', '+Costo US$', '+Margen US$', '+Margen %')}<tbody>${filasVen}</tbody><tfoot><tr><td>TOTAL VENTAS</td><td></td><td>${G.ven.length} packing</td><td></td><td></td><td></td>${N(T.kgV)}${N(T.uV, 0)}${N(T.kgV ? T.imp / T.kgV : 0, 4)}${N(T.imp)}${N(T.costoV)}<td class="n ${T.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(T.margen)}</td><td class="n">${pct(T.margen, T.imp)}</td></tr></tfoot></table>` : empty}</div>
+    <h4 class="aud-h">▣ 3. Saldos · por familia
+      <label style="font-weight:400;font-size:.8rem;display:inline-flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap;"><input type="checkbox" id="audFam" ${_agrFam ? 'checked' : ''}> Agrupar por familia</label>${_agrFam ? todo('aud-tbl-sal') : ''}${menu('aud_sal', 'audMS')}</h4>
+    <div class="aud-wrap">${M.lotes.length ? `<table class="aud-tbl" id="aud-tbl-sal">${th('Producto', 'Lote', '+Ingresado kg', '+Vendido kg', '+Saldo kg', '+Ingresado unid.', '+Vendido unid.', '+Saldo unid.', '+Valor saldo US$', '+Stock sistema kg')}<tbody>${filasSal}</tbody><tfoot><tr><td>SALDO FINAL</td><td>${M.lotes.length} lotes</td>${N(T.kgIni)}${N(T.kgV)}${N(T.kgSaldo)}${N(T.uIni, 0)}${N(T.uV, 0)}${N(T.uSaldo, 0)}${N(T.valSaldo)}<td></td></tr></tfoot></table>` : empty}</div>
     <div class="aud-kpis" style="margin-top:16px">
       ${kpi('Saldo final', `${n2(T.kgSaldo)} kg · ${n0(T.uSaldo)} unid.`, `Valorizado ${usd(T.valSaldo)}`)}
       ${kpi('Margen de la carpeta', mg(T.margen), `Ingresos ${usd(T.imp)} − costo ${usd(T.costoV)}`)}
       ${kpi('Margen %', pct(T.margen, T.imp), `Rentabilidad s/costo ${pct(T.margen, T.costoV)}`)}
     </div>`
   for (const [id, n] of [['aud-tbl-ing', 'aud_ing'], ['aud-tbl-ven', 'aud_ven'], ['aud-tbl-sal', 'aud_sal']]) {
-    try { columnasAuto(document.getElementById(id), n, { card: document.createElement('div') }) } catch (_) {}
+    try { columnasAuto(document.getElementById(id), n, { card: document.createElement('div'), pieAlineado: true }) } catch (_) {}
   }
+  // Flechas: abren/cierran el detalle del grupo (la flecha vive dentro de la 1ra celda: no agrega altura)
+  const abrir = (tbl, id, on) => { tbl.querySelectorAll(`tr[data-p="${id}"]`).forEach(r => { r.hidden = !on }); tbl.querySelector(`tr[data-g="${id}"] .aud-arr`)?.classList.toggle('open', on) }
+  host.querySelectorAll('.aud-arr').forEach(b => b.onclick = () => abrir(b.closest('table'), b.dataset.g, b.classList.contains('open') ? false : true))
+  host.querySelectorAll('.aud-todo').forEach(b => b.onclick = () => {
+    const tbl = document.getElementById(b.dataset.t), abrirTodo = b.dataset.on !== '1'
+    tbl.querySelectorAll('tr.grp').forEach(r => abrir(tbl, r.dataset.g, abrirTodo))
+    b.dataset.on = abrirTodo ? '1' : '0'; b.textContent = abrirTodo ? 'Contraer todo' : 'Expandir todo'
+  })
   document.getElementById('audCarpeta').onchange = async e => { _sel = +e.target.value; await _pintar(host) }
+  const top = document.querySelector('.costeo-header-controls'); if (top) top.style.display = 'none'   // el selector de esta pantalla reemplaza al grande de arriba
   document.getElementById('audRec').onclick = async () => { limpiarCacheHistorial(); await _pintar(host) }
   document.getElementById('audFam').onchange = async e => { _agrFam = e.target.checked; try { localStorage.setItem(LS_FAM, _agrFam ? '1' : '0') } catch (_) {}; await _pintar(host) }
   document.getElementById('audPdf').onclick = () => imprimir('pdf').catch(er => { console.error(er); showToast('No se pudo generar el PDF', 'danger') })
