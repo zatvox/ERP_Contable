@@ -47,7 +47,7 @@ const svgCamion = rot => `<svg viewBox="0 0 24 40" style="transform:rotate(${rot
 const svgCaja = `<svg viewBox="0 0 24 24"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11z" fill="#cbd5e1" stroke="#0a0f24" stroke-width="1"/><path d="M3 6.5 12 11l9-4.5M12 11v11" fill="none" stroke="#0a0f24" stroke-width="1"/><path d="M7.5 4.3 16.5 9" stroke="#f59e0b" stroke-width="1.6"/></svg>`
 
 export async function renderMapaEntregas(cont, ctx) {
-  const [L, v] = await Promise.all([cargarLeaflet(), cargarVel(), cargarCss(new URL('../../css/mapa-entregas.css', import.meta.url).href)])
+  const [L, v] = await Promise.all([cargarLeaflet(), cargarVel(), cargarCss(new URL('../../css/mapa-entregas.css?v=23', import.meta.url).href)])
   clearInterval(_timer); clearInterval(_tvTimer); if (_map) { _map.remove(); _map = null }
   const rows = ctx.rows || [], refrescar = () => ctx.alRefrescar && ctx.alRefrescar()
   const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches

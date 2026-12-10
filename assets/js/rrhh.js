@@ -22,7 +22,7 @@ import { montarTabla, confirmarPequeno, esc as _esc } from './rrhh/tabla.js?v=23
 import { montarSelectorCargos } from './rrhh/cargos.js?v=23'
 import { abrirModalMarcar } from './shared/asistencia-boton.js?v=23'
 import { convertirEnBuscador, refrescarBuscador } from './buscador-select.js?v=23'
-import './usuarios.js'
+import './usuarios.js?v=23'
 
 const $ = id => document.getElementById(id)
 const _money = n => 'S/ ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

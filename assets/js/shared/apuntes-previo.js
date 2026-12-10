@@ -28,24 +28,47 @@ const txt = id => document.getElementById(id)?.textContent ?? ''
 export const ADAPTADORES = {
   'modal-nueva-venta': {
     origenTipo: 'venta',
-    leer: () => ({
-      fecha:            val('ventaFechaEmision'),
-      serie:            val('ventaSerie'),
-      numero_comprobante: val('ventaCorrelativo'),
-      tipo_documento:   val('ventaTipoComp'),
-      contact_id:       val('ventaContactId') || null,
-      moneda:           val('ventaMoneda') || 'PEN',
-      tipo_cambio:      num(val('ventaTipoCambio')) || 1,
-      base_imponible:   num(txt('ventaTotalBase')),
-      igv:              num(txt('ventaTotalIGV')),
-      total:            num(txt('ventaTotalFinal'))
-    }),
+    // OJO: este modal sirve para DOS tipos de venta, Mercadería y Anticipo de
+    // Cliente, y cada uno tiene su propio juego de campos de importes. Antes
+    // se leían siempre los de Mercadería (ventaTotalBase/IGV/Final), que en
+    // modo Anticipo están vacíos: por eso la vista previa decía "completa los
+    // datos" con el formulario entero lleno.
+    leer: () => {
+      const esAnticipo = document.getElementById('tvBodyAnticipo')?.style.display !== 'none'
+      const comun = {
+        fecha:            val('ventaFechaEmision'),
+        serie:            val('ventaSerie'),
+        numero_comprobante: val('ventaCorrelativo'),
+        tipo_documento:   val('ventaTipoComp'),
+        contact_id:       val('ventaContactId') || null,
+        moneda:           val('ventaMoneda') || 'PEN',
+        tipo_cambio:      num(val('ventaTipoCambio')) || 1
+      }
+      if (esAnticipo) {
+        const sub = num(val('atvSubtotal'))
+        return { ...comun,
+          tipo_venta:     'anticipo',
+          base_imponible: sub,
+          igv:            num(val('atvIGVMonto')),
+          total:          num(val('atvTotal')) || sub,
+          concepto:       val('atvDescripcion') || 'Anticipo de cliente' }
+      }
+      return { ...comun,
+        tipo_venta:     'mercaderia',
+        base_imponible: num(txt('ventaTotalBase')),
+        igv:            num(txt('ventaTotalIGV')),
+        total:          num(txt('ventaTotalFinal')) }
+    },
     // Campos que, al cambiar, obligan a recalcular la vista previa.
     observar: ['ventaFechaEmision', 'ventaSerie', 'ventaTipoComp', 'ventaContactId',
-               'ventaMoneda', 'ventaTipoCambio'],
+               'ventaMoneda', 'ventaTipoCambio',
+               'atvSubtotal', 'atvIGV', 'atvIGVMonto', 'atvTotal', 'atvDescripcion'],
     // Los totales los pinta el JS de la venta, no el usuario: se vigilan con
     // un observador del DOM en vez de con eventos de teclado.
-    vigilar: ['ventaTotalBase', 'ventaTotalIGV', 'ventaTotalFinal']
+    vigilar: ['ventaTotalBase', 'ventaTotalIGV', 'ventaTotalFinal'],
+    // El cambio de chip Mercadería/Anticipo y los importes del anticipo se
+    // avisan por evento, porque los escribe el propio JS.
+    eventos: ['zv-anticipo-venta-montos', 'zv-tipo-venta-cambiado']
   },
 
   'modal-nueva-compra-mercaderia': {

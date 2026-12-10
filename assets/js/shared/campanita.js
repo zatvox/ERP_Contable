@@ -24,7 +24,7 @@ function _cargarCss() {
   if (document.getElementById('css-campanita')) return
   const l = document.createElement('link')
   l.id = 'css-campanita'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/campanita.css', import.meta.url).href
+  l.href = new URL('../../css/campanita.css?v=23', import.meta.url).href
   document.head.appendChild(l)
 }
 

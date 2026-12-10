@@ -31,6 +31,8 @@ import { getTipoCambioDia } from './sunat-api.js?v=23'
 import { getCurrentUser } from './auth-supabase.js?v=23'
 import { marcarTC } from './shared/tc-fecha.js?v=23'
 import { getModuloConfig } from './config-modulo.js?v=23'
+// Vouchers subidos desde la app (SQL 193/210): se ven aquí y se usan como depósito
+import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=23'
 
 let C = null          // contexto que entrega cobranzas.js (funciones internas)
 let _st = null        // estado del modal
@@ -74,6 +76,7 @@ function _inyectarModal() {
             </div>
           </div>
           <div id="cmSaldosFavor" style="display:none; margin-top:10px;"></div>
+          <div id="cmAppVouchers" style="display:none; margin-top:10px;"></div>
         </div>
         <div style="padding-top:12px; border-top:1px solid var(--border-color);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -182,12 +185,55 @@ window.abrirCobroMasivo = async function (contactId = null, opc = {}) {
   C.refrescarBuscador?.('cmCliente')
   for (const k of ['cmRecibo', 'cmObs']) $(k).value = ''
   C.limpiarAdjuntos('cmas')
-  _st = { contactId: null, filas: [], multi: false, modo: 'uno', vouchers: [_nuevoV()], recibos: [], saldos: [], usarSobrante: true, sobranteRedondeo: true, faltanteRedondeo: true }
+  _st = { contactId: null, filas: [], multi: false, modo: 'uno', vouchers: [_nuevoV()], recibos: [], saldos: [], apps: [], usarSobrante: true, sobranteRedondeo: true, faltanteRedondeo: true }
   window._cmModoMulti(!!opc.multi, true)
   if (opc.modo === 'recibos') window._cmModoRecibos(true, true)
   await window._cmCambioCliente()
   window.openModal('modal-cobro-masivo')
+  if (opc.voucherApp) window._cmUsarApp(opc.voucherApp, true)
   window._cmTC(0, false)
+}
+
+// ── Vouchers de la app (por confirmar) del cliente ───────────────────────────
+function _pintarApps() {
+  const box = $('cmAppVouchers'); if (!box) return
+  if (!_st.apps.length) { box.style.display = 'none'; box.innerHTML = ''; return }
+  box.style.display = ''
+  box.innerHTML = `<div style="padding:10px 14px; border-radius:var(--radius-md); background:rgba(59,130,246,.08); border:1px solid rgba(59,130,246,.35); display:flex; flex-direction:column; gap:8px;">
+    <div style="font-weight:700;">📱 Vouchers subidos desde la app — por confirmar <small style="font-weight:400; color:var(--text-secondary);">· “Usar” llena el depósito (fecha, cuenta, N° op., T.C., importe) y las facturas que sugirió quien lo subió. Al registrar queda confirmado.</small></div>
+    ${_st.apps.map(v => htmlTarjetaVoucher(v, { usar: 'window._cmUsarApp', usado: _st.vouchers.some(x => x.appId === v.id) })).join('')}
+  </div>`
+}
+
+window._cmUsarApp = function (id, on) {
+  const v = voucherApp(id); if (!v || !_st) return
+  if (on) {
+    if (_st.vouchers.some(x => x.appId === v.id)) return
+    let i = 0
+    const v0 = _st.vouchers[0]
+    if (_st.vouchers.length > 1 || _r2(v0.importe) > 0 || v0.appId) {
+      if (!_st.multi) window._cmModoMulti(true, true)
+      _st.vouchers.push(_nuevoV()); i = _st.vouchers.length - 1
+    }
+    Object.assign(_st.vouchers[i], { fecha: v.fecha, bancoId: v.banco_id ? String(v.banco_id) : '', medio: v.medio || 'transferencia',
+      numOp: v.numero_operacion || '', tc: parseFloat(v.tc) || '', importe: v.libre, appId: v.id })
+    // Facturas que indicó quien subió el voucher (en la moneda del documento)
+    let puso = false
+    for (const d of v.docs) {
+      const f = _st.filas.find(x => x.tipo === 'factura' && x.id === d.cxc_id)
+      if (f) { f.aplicar = Math.min(_maxAplicable(f), _r2(f.aplicar + Number(d.monto))); puso = true }
+    }
+    if (!$('cmObs').value.trim()) $('cmObs').value = `Voucher app #${v.id}${v.observaciones ? ' — ' + v.observaciones : ''}`
+    _pintarVouchers(); _pintarApps()
+    if (!puso && !_st.filas.some(f => f.aplicar > 0)) window._cmDistribuir()
+    else { window._cmPintar(); window._cmRecalc() }
+    if (!v.banco_id) showToast('Este voucher no indica la cuenta (efectivo): elige la caja o cuenta.', 'warning', 6000)
+  } else {
+    const i = _st.vouchers.findIndex(x => x.appId === v.id); if (i < 0) return
+    if (_st.vouchers.length === 1) _st.vouchers[0] = _nuevoV()
+    else _st.vouchers.splice(i, 1)
+    _pintarVouchers(); _pintarApps(); window._cmRecalc()
+  }
 }
 
 window._cmCambioCliente = async function () {
@@ -221,6 +267,8 @@ window._cmCambioCliente = async function () {
   _pintarVouchers()
   _pintarRecibos()
   window._cmPintar()
+  _st.apps = id ? await cargarVouchersApp({ contactId: id }) : []
+  if (_st.contactId === id) _pintarApps()
 }
 
 function _pintarSaldos() {
@@ -387,7 +435,7 @@ function _pintarVouchers() {
   $('cmMonCta').textContent = `(${_monV(v0)})`
   const inp = 'style="width:100%; padding:5px 7px;"'
   $('cmVouchers').innerHTML = _st.vouchers.map((v, i) => `<tr style="border-top:1px solid var(--border-color);">
-    <td style="padding:6px; text-align:center; font-weight:700;">V${i + 1}</td>
+    <td style="padding:6px; text-align:center; font-weight:700;" title="${v.appId ? 'Voucher #' + v.appId + ' subido desde la app' : ''}">V${i + 1}${v.appId ? ' 📱' : ''}</td>
     <td style="padding:6px;"><input type="date" ${inp} value="${v.fecha || ''}" onchange="window._cmVSet(${i}, 'fecha', this.value); window._cmTC(${i}, 'fecha')"></td>
     <td style="padding:6px; min-width:190px;"><select ${inp} onchange="window._cmVSet(${i}, 'bancoId', this.value)">${_optsBanco(v.bancoId)}</select></td>
     <td style="padding:6px;"><select ${inp} onchange="window._cmVSet(${i}, 'medio', this.value)">${_optsMedio(v.medio)}</select></td>
@@ -821,6 +869,7 @@ window.confirmarCobroMasivo = async function () {
           })
           if (!cobro?.id) throw new Error('no se pudo crear el cobro (revisa la consola)')
           primerCobroId ||= cobro.id
+          lote._primerCobro ||= cobro.id
           await C.aplicarEfectosCobro(cobro, f.obj, { sinMov: true })
         } else {
           await C.registrarAbonoLetra(f.obj, {
@@ -850,6 +899,14 @@ window.confirmarCobroMasivo = async function () {
         }))
         hechos.push(`saldo a favor ${s.mon} ${formatNumber(s.resto)}`)
       } catch (e) { errores.push(`Saldo a favor: ${e.message}`) }
+    }
+    // Voucher de la app → sus archivos pasan al cobro y queda CONFIRMADO (enlazado a este lote)
+    if (v.appId) {
+      try {
+        if (lote._primerCobro) await copiarArchivosACobro(v.appId, lote._primerCobro)
+        await confirmarVoucherApp(v.appId, lote.id)
+        hechos.push(`voucher app #${v.appId} confirmado`)
+      } catch (e) { errores.push(`Voucher app #${v.appId}: ${e.message}`) }
     }
   }
 

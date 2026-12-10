@@ -14,7 +14,7 @@ import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } fro
 import { renderHistorialMovimientos } from './historial-movimientos.js?v=23'
 import { renderKardex } from './kardex.js?v=23'
 import { renderLotes } from './lotes.js?v=23'
-import './partidas.js'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
+import './partidas.js?v=23'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
 import { renderFamilias } from './familias.js?v=23'
 import { renderProductos } from './productos.js?v=23'
 import { construirReporteInv, renderReportePartidas } from './reportes.js?v=23'

@@ -40,6 +40,7 @@ import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } fro
 import { cacheado, invalidarVarios } from './data-cache.js?v=23'
 import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=23'
 import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=23'
+import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=23'
 import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=23'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
 import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=23'
@@ -451,6 +452,7 @@ window.cargarCxC = async function() {
       const { data: pc, error: ePc } = await supabase.from('v_cxc_por_confirmar').select('cxc_id,monto,vouchers,ultima_fecha,subido_por')
       if (!ePc) for (const x of (pc || [])) _porConfirmarCxC[x.cxc_id] = x
     } catch (_) { /* sin SQL 193 */ }
+    pintarBotonVouchers().catch(e => console.warn('vouchers app:', e.message))   // 📱 bandeja (con o sin facturas indicadas)
     const lista = _filtrarCxC().sort((a, b) => (a.fecha_vencimiento || 'zzzz').localeCompare(b.fecha_vencimiento || 'zzzz'))
     const hoy = new Date().toISOString().split('T')[0]
 
@@ -713,6 +715,7 @@ window.onSelectCxC = function() {
 
   if (info) { info.innerHTML = _cardDocCP(cxc, true, saldoTotal); info.style.display = 'block' }
   _avisoSaldoFavor(cxc.contact_id, info)
+  avisoVouchersEnCobro(cxc.contact_id, info, () => parseInt(document.getElementById('cobroSelectCxC')?.value || 0) === cxcId)
 
   _cobroRetencionPendiente = contacto?.sujeto_retencion ? _calcularRetencionPendiente(cxc) : 0
 

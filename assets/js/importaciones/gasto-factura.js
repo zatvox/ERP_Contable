@@ -14,7 +14,7 @@
 // ============================================================================
 import { opcionesIGVHtml, valorIGVDefault, poblarSelectIGV } from '../shared/igv-tipos.js?v=23'
 import { montarDetraccion, detraccionAutomatica, espejoCxP, guardarDetraccionCompra } from '../shared/detraccion.js?v=23'
-import '../shared/perfil-contacto.js'
+import '../shared/perfil-contacto.js?v=23'
 import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=23'
 import { getCurrentUser } from '../auth-supabase.js?v=23'
 import { showToast, formatNumber } from '../helpers.js?v=23'

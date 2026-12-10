@@ -17,7 +17,7 @@ import { refrescarBuscador } from '../buscador-select.js?v=23'
 import { _escCompras } from './buscadores.js?v=23'
 import { renderCompras } from './compras-lista.js?v=23'
 import { _autoFetchTCCompra } from './init.js?v=23'
-import './oc-pdf.js'
+import './oc-pdf.js?v=23'
 import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=23'   // facturas parciales (2026-12-04)
 
 // ============================================================================

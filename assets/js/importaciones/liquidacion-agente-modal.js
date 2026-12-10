@@ -20,7 +20,7 @@ import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../sup
 import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=23'
 import { abrirModalContacto } from '../shared/contacto-modal.js?v=23'
 import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=23'
-import './gasto-factura.js'
+import './gasto-factura.js?v=23'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

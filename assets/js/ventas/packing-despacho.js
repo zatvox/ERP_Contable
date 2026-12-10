@@ -35,7 +35,7 @@ function _cargarCss() {
   if (document.getElementById('css-pk-despacho')) return
   const l = document.createElement('link')
   l.id = 'css-pk-despacho'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/packing-despacho.css', import.meta.url).href
+  l.href = new URL('../../css/packing-despacho.css?v=23', import.meta.url).href
   document.head.appendChild(l)
 }
 const _emp = () => _empresaDoc ?? empresaTrabajoCtx()

@@ -43,7 +43,7 @@ function _css() {
   if (document.getElementById('dc-css')) return
   const l = document.createElement('link')
   l.id = 'dc-css'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/detalle-conectado.css', import.meta.url).href
+  l.href = new URL('../../css/detalle-conectado.css?v=23', import.meta.url).href
   document.head.appendChild(l)
 }
 

@@ -12,7 +12,7 @@ import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=23'
 import { revertirVinculosNota } from '../shared/notas-letras.js?v=23'
 import { _nombreCliente, _nombreVendedor } from './helpers.js?v=23'
 import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=23'
-import './despacho-nc.js'   // window.resolverDespachoNC (2026-11-28)
+import './despacho-nc.js?v=23'   // window.resolverDespachoNC (2026-11-28)
 import { getSeries } from '../series.js?v=23'
 import { supabase } from '../supabase-client.js?v=23'
 import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=23'

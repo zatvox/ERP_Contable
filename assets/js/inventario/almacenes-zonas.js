@@ -4,7 +4,7 @@
 // ============================================================================
 import { getAlmacenes, getAlmacenById, addAlmacen, updateAlmacen, deleteAlmacen, getUbicaciones, getUbicacionesByAlmacen, getUbicacionById, addUbicacion, updateUbicacion, deleteUbicacion, getStockUbicacionesByUbicacion } from '../supabase-data.js?v=23'
 import { showToast } from '../helpers.js?v=23'
-import '../shared/almacen-ubicacion.js'
+import '../shared/almacen-ubicacion.js?v=23'
 
 // ============================================================================
 // ALMACENES Y ZONAS

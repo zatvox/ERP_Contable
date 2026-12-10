@@ -46,7 +46,7 @@ function _css() {
   if (document.getElementById('dc-css')) return
   const l = document.createElement('link')
   l.id = 'dc-css'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/detalle-conectado.css', import.meta.url).href + '?v=20261124e'
+  l.href = new URL('../../css/detalle-conectado.css?v=23', import.meta.url).href
   document.head.appendChild(l)
 }
 

@@ -18,7 +18,7 @@ function _cargarCss() {
   if (document.querySelector('link[data-tc-cab]')) return
   const l = document.createElement('link')
   l.rel = 'stylesheet'; l.dataset.tcCab = '1'
-  l.href = new URL('../../css/tc-cabecera.css', import.meta.url).href
+  l.href = new URL('../../css/tc-cabecera.css?v=23', import.meta.url).href
   document.head.appendChild(l)
 }
 

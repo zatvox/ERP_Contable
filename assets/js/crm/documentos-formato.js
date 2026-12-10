@@ -207,7 +207,7 @@ async function abrirEditor({ tipo, emp, contacto, registro, alGuardar }) {
 
 /* ───────────────────────── Pestaña CRM → Documentos ───────────────────────── */
 export async function renderDocumentos(cont, { emp }) {
-  await cargarCss(new URL('../../css/documentos-formato.css', import.meta.url).href)
+  await cargarCss(new URL('../../css/documentos-formato.css?v=23', import.meta.url).href)
   cont.innerHTML = '<div class="dfm-skel">Cargando…</div>'
   const [rc, rh] = await Promise.all([
     supabase.from('contacts').select('id,nombre,tipo_documento,nro_documento,direccion,distrito,email,numero,tipo_contacto').overlaps('tipo_contacto', ['cliente']).order('nombre').limit(4000),

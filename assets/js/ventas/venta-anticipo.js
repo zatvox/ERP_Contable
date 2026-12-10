@@ -55,17 +55,63 @@ window.guardarVentaUnificada = function () {
   return window.guardarNuevaVenta()
 }
 
-window.calcularVentaAnticipo = function () {
-  const subtotal = parseFloat(document.getElementById('atvSubtotal')?.value || 0)
-  const igvPct   = parseFloat(document.getElementById('atvIGV')?.value || 0)
-  const igvMonto = parseFloat((subtotal * igvPct / 100).toFixed(2))
-  const total    = parseFloat((subtotal + igvMonto).toFixed(2))
+// ── Importes del anticipo, con IGV y Total editables ────────────────────────
+// Mismo patrón que Compra de Servicio (_csManual): el sistema calcula, pero si
+// el usuario escribe en IGV o en Total manda lo que escribió y el otro campo
+// se deduce. Hace falta porque el comprobante que emite el facturador puede
+// diferir en céntimos por redondeo, y el registro tiene que cuadrar con el
+// papel, no con la aritmética.
+let _atvManual = null   // null | 'igv' | 'total'
+const _r2 = x => Math.round(((parseFloat(x) || 0) + Number.EPSILON) * 100) / 100
 
-  const igvEl   = document.getElementById('atvIGVMonto')
-  const totalEl = document.getElementById('atvTotal')
-  if (igvEl)   igvEl.value   = igvMonto.toFixed(2)
-  if (totalEl) totalEl.value = total.toFixed(2)
+export function montosAnticipoVenta() {
+  const subtotal = _r2(document.getElementById('atvSubtotal')?.value)
+  const igvPct   = parseFloat(document.getElementById('atvIGV')?.value || 0)
+  const igvAuto  = _r2(subtotal * igvPct / 100)
+  let igv = igvAuto, total
+  if (_atvManual === 'igv') {
+    igv = _r2(document.getElementById('atvIGVMonto')?.value); total = _r2(subtotal + igv)
+  } else if (_atvManual === 'total') {
+    total = _r2(document.getElementById('atvTotal')?.value);  igv = _r2(total - subtotal)
+  } else {
+    total = _r2(subtotal + igv)
+  }
+  return { subtotal, igvPct, igv, total, igvAuto, ajustado: !!_atvManual }
 }
+
+/** fuente = campo que el usuario está escribiendo; no se reescribe para no mover el cursor. */
+window.calcularVentaAnticipo = function (fuente) {
+  const M = montosAnticipoVenta()
+  const igvEl = document.getElementById('atvIGVMonto'), totalEl = document.getElementById('atvTotal')
+  if (igvEl   && fuente !== 'igv')   igvEl.value   = M.igv.toFixed(2)
+  if (totalEl && fuente !== 'total') totalEl.value = M.total.toFixed(2)
+
+  const res = document.getElementById('atvResumen')
+  if (res) {
+    res.textContent = M.subtotal
+      ? `Base ${M.subtotal.toFixed(2)} · IGV ${M.igv.toFixed(2)}${
+          M.ajustado ? ` (ajustado; calculado ${M.igvAuto.toFixed(2)})` : ''} · Total ${M.total.toFixed(2)}`
+      : 'Ingresa el subtotal para ver el desglose.'
+    res.style.color = M.ajustado ? 'var(--color-warning, #e8a33d)' : 'var(--text-secondary)'
+  }
+  const bt = document.getElementById('atvBtnRecalc')
+  if (bt) bt.style.display = M.ajustado ? '' : 'none'
+  if (M.igv < 0 && res) {
+    res.textContent += ' — el total no puede ser menor que el subtotal'
+    res.style.color = 'var(--color-danger, #c0392b)'
+  }
+
+  // Avisa a la vista previa de apuntes contables, que no ve estos campos por
+  // teclado porque los pinta este mismo código.
+  window.dispatchEvent(new CustomEvent('zv-anticipo-venta-montos'))
+}
+
+/** El usuario cambió el subtotal o el % de IGV: se vuelve al cálculo automático. */
+window._atvCambio = function () { _atvManual = null; window.calcularVentaAnticipo() }
+/** El usuario escribió a mano en IGV o en Total: ese campo manda. */
+window._atvEditar = function (campo) { _atvManual = campo; window.calcularVentaAnticipo(campo) }
+/** Al abrir el modal se arranca siempre en automático. */
+export function reiniciarMontosAnticipoVenta() { _atvManual = null }
 
 // ============================================================================
 // VENTA — ANTICIPO DE CLIENTE (Art. 5° Reglamento de Comprobantes de Pago: el
@@ -108,9 +154,14 @@ window.guardarVentaAnticipo = async function () {
     if (!descripcion)  { showToast('Ingresa la descripción del anticipo', 'warning'); return }
     if (!subtotal || subtotal <= 0) { showToast('Ingresa un subtotal válido', 'warning'); return }
 
-    window.calcularVentaAnticipo()
-    const igvMonto = parseFloat(document.getElementById('atvIGVMonto')?.value || 0)
-    const total    = parseFloat(document.getElementById('atvTotal')?.value || 0)
+    // Se toman los montos tal como quedaron en pantalla: si el usuario ajustó
+    // el IGV o el Total para cuadrar el redondeo, se guarda SU número, no el
+    // recalculado. Volver a calcular aquí borraría el ajuste en silencio.
+    const _M = montosAnticipoVenta()
+    const igvMonto = _M.igv
+    const total    = _M.total
+    if (total <= 0)   { showToast('El total del anticipo debe ser mayor que 0', 'warning'); return }
+    if (igvMonto < 0) { showToast('El IGV no puede ser negativo: revisa el total', 'warning'); return }
 
     const correlativoInput = document.getElementById('ventaCorrelativo')?.value?.trim()
     const correlativo = correlativoInput

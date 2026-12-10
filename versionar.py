@@ -40,10 +40,17 @@ PATRONES = [
     (re.compile(r'(?P<a>\b(?:src|href)=")(?P<url>(?!https?://|//|data:)[^"]+?\.(?:js|css))(?:\?v=\d+)?(?P<b>")'), '{a}{url}?v={v}{b}'),
     # JS: import … from '…js'   y   export … from '…js'
     (re.compile(r"(?P<a>\bfrom\s+')(?P<url>(?!https?://)[^']+?\.js)(?:\?v=\d+)?(?P<b>')"), "{a}{url}?v={v}{b}"),
+    # JS: import './x.js'  — import de solo efecto, sin `from`. Es el que más
+    # fácil se escapa: no tiene `from` y no se ve en una búsqueda normal.
+    (re.compile(r"(?P<a>^\s*import\s+')(?P<url>(?!https?://)[^']+?\.js)(?:\?v=\d+)?(?P<b>')", re.M), "{a}{url}?v={v}{b}"),
     # JS: import('…js')
     (re.compile(r"(?P<a>\bimport\(\s*')(?P<url>(?!https?://)[^']+?\.js)(?:\?v=\d+)?(?P<b>'\s*\))"), "{a}{url}?v={v}{b}"),
     # JS: import dinámico armado por concatenación (ayuda.js)
     (re.compile(r"(?P<a>')(?P<url>\.js)\?v=\d+(?P<b>')"), "{a}{url}?v={v}{b}"),
+    # JS: new URL('../../css/x.css', import.meta.url) — hojas de estilo que
+    # algunos módulos inyectan solos. No crean doble instancia como los .js,
+    # pero se cachean igual, así que entran al mismo versionado.
+    (re.compile(r"(?P<a>new URL\(\s*')(?P<url>(?!https?://)[^']+?\.(?:css|js))(?:\?v=[\w\-]+)?(?P<b>')"), "{a}{url}?v={v}{b}"),
 ]
 
 def archivos():
@@ -78,6 +85,8 @@ SIN_VERSION = [
     re.compile(r'\b(?:src|href)="(?!https?://|//|data:)[^"]+?\.(?:js|css)"'),
     re.compile(r"\bfrom\s+'(?!https?://)[^']+?\.js'"),
     re.compile(r"\bimport\(\s*'(?!https?://)[^']+?\.js'\s*\)"),
+    re.compile(r"new URL\(\s*'(?!https?://)[^']+?\.(?:css|js)'"),
+    re.compile(r"^\s*import\s+'(?!https?://)[^']+?\.js'", re.M),
 ]
 
 def verificar():

@@ -3,10 +3,10 @@
 // ============================================================================
 import { getItems } from './supabase-data.js?v=23'
 import { getCurrentUser } from './auth-supabase.js?v=23'
-import './modal-guardia.js'   // confirmar cierre de modales con cambios (2026-10-06)
-import './shared/adj-preview.js'   // miniaturas de adjuntos en todos los inputs de archivo (2026-10-22)
-import './shared/tenant-switch.js'   // cambiar de tenant sin cerrar sesión (contador/superadmin, SQL 167)
-import './shared/ver-editar.js'   // estándar Ver (ojito) → Editar (2026-10-23)
+import './modal-guardia.js?v=23'   // confirmar cierre de modales con cambios (2026-10-06)
+import './shared/adj-preview.js?v=23'   // miniaturas de adjuntos en todos los inputs de archivo (2026-10-22)
+import './shared/tenant-switch.js?v=23'   // cambiar de tenant sin cerrar sesión (contador/superadmin, SQL 167)
+import './shared/ver-editar.js?v=23'   // estándar Ver (ojito) → Editar (2026-10-23)
 
 const THEME_KEY = 'erp_theme';
 
