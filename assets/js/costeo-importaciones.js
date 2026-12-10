@@ -1,6 +1,7 @@
 import { ultimoErrorInsert, query, update } from './supabase-client.js?v=23'
 import { llenarSelectorLote, leerSelectorLote, validarLoteCI, esAviso } from './shared/lote-selector.js?v=23'
 import { renderResumenFinal } from './importaciones/resumen-analisis.js?v=23'
+import { renderAuditoria } from './importaciones/auditoria-ventas.js?v=23'
 import { renderConsolidado } from './importaciones/consolidado.js?v=23'
 import { renderCostosLedger } from './importaciones/costos-ledger.js?v=23'
 import { fechaDMY } from './helpers.js?v=23'
@@ -210,7 +211,21 @@ function initTabsCosteo() {
       if (tab === 'guia-remision') await renderGuiaRemision()
       if (tab === 'costos') await renderCostosLedger()
       if (tab === 'pagos') await renderPagos()
-      if (tab === 'resumen') await renderResumenFinal()
+      if (tab === 'resumen') {
+        const bar = document.getElementById('resumen-subtabs')
+        if (bar && !bar.dataset.ok) {
+          bar.dataset.ok = '1'
+          bar.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', async () => {
+            bar.querySelectorAll('.subtab').forEach(x => x.classList.toggle('active', x === b))
+            const st = b.dataset.sub === 'stock'
+            document.getElementById('sub-auditoria').style.display = st ? 'none' : ''
+            document.getElementById('sub-stock').style.display = st ? '' : 'none'
+            if (st) await renderResumenFinal(); else await renderAuditoria()
+          }))
+        }
+        const stockVisible = document.getElementById('sub-stock')?.style.display !== 'none'
+        if (stockVisible) await renderResumenFinal(); else await renderAuditoria()
+      }
     })
   })
 }

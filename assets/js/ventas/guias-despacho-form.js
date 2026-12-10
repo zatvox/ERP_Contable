@@ -17,7 +17,7 @@ import { _refrescarStockLoteEnVivo } from './helpers.js?v=23'
 import { _almacenes, _zonas } from './init.js?v=23'
 import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=23'
 import { renderVentas } from './ventas-lista.js?v=23'
-import { prefillLlegada, leerLlegada, validarLlegada } from './guia-llegada.js?v=23'   // dirección de entrega (SQL 136)
+import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=23'   // dirección de entrega (SQL 136)
 import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=23'
 export { _numGuiaDespacho }
 
@@ -188,16 +188,55 @@ function _zonasConStockItem(itemId) {
 }
 
 /** Lotes con stock > 0 del ítem en la zona elegida, más antiguos primero (FIFO sugerido). */
+// ── Reserva propia de la guía en edición (2026-12-10) ───────────────────────
+// Una guía YA EMITIDA descontó su stock al emitirse. Al reeditarla, ese stock
+// sigue "afuera" pero le pertenece a ella: hay que sumárselo al disponible o
+// cualquier reedición con las mismas cantidades choca contra "stock
+// insuficiente" (era el caso de T001-00000159: lote con 1,917.4 → la guía se
+// llevó 959.4 → quedan 958 → validaba 959.4 > 958 y bloqueaba).
+// Es como revisar tu propio retiro del banco: esa plata ya salió, pero a la
+// hora de recalcular TU movimiento vuelve a contar como tuya.
+export const _claveReserva = (loteId, ubicacionId) => `${loteId}|${ubicacionId}`
+/** { cantidad, unidades } que la guía en edición ya tiene afuera en ese lote+zona. */
+function _reservaPropia(loteId, ubicacionId) {
+  const m = S._guiaDespachoReservaPropia
+  if (!m || !loteId || !ubicacionId) return { cantidad: 0, unidades: 0 }
+  return m.get(_claveReserva(loteId, ubicacionId)) || { cantidad: 0, unidades: 0 }
+}
+
 function _lotesConStockZona(itemId, zonaId) {
-  return (S._stockUbic || [])
-    .filter(su => su.ubicacion_id === zonaId && S._lotesMap[su.lote_id]?.item_id === itemId && (parseFloat(su.cantidad) || 0) > 0)
-    .map(su => ({
+  // Stock real de la zona + lo que la guía en edición tiene reservado ahí
+  // (si el lote quedó en 0 su fila de stock_ubicaciones ni siquiera existe,
+  // así que la reserva propia también lo hace reaparecer en la lista).
+  const filas = (S._stockUbic || []).filter(su => su.ubicacion_id === zonaId && S._lotesMap[su.lote_id]?.item_id === itemId)
+  const porLote = new Map()
+  for (const su of filas) {
+    const r = _reservaPropia(su.lote_id, zonaId)
+    porLote.set(su.lote_id, {
       stock_ubicacion_id: su.id,
       lote_id: su.lote_id,
       numero_lote: S._lotesMap[su.lote_id]?.numero_lote || '?',
-      disponible: parseFloat(su.cantidad) || 0,
-      disponibleUnid: parseFloat(su.cantidad_unidades) || 0
-    }))
+      disponible: (parseFloat(su.cantidad) || 0) + r.cantidad,
+      disponibleUnid: (parseFloat(su.cantidad_unidades) || 0) + r.unidades,
+      reservadoAqui: r.cantidad
+    })
+  }
+  for (const [clave, r] of (S._guiaDespachoReservaPropia || new Map())) {
+    const [loteIdTxt, ubicIdTxt] = clave.split('|')
+    const loteId = parseInt(loteIdTxt), ubicId = parseInt(ubicIdTxt)
+    if (ubicId !== zonaId || porLote.has(loteId)) continue
+    if (S._lotesMap[loteId]?.item_id !== itemId) continue
+    porLote.set(loteId, {
+      stock_ubicacion_id: null,
+      lote_id: loteId,
+      numero_lote: S._lotesMap[loteId]?.numero_lote || '?',
+      disponible: r.cantidad,
+      disponibleUnid: r.unidades,
+      reservadoAqui: r.cantidad
+    })
+  }
+  return [...porLote.values()]
+    .filter(l => l.disponible > 0)
     .sort((a, b) => new Date(S._lotesMap[a.lote_id]?.fecha_ingreso || 0) - new Date(S._lotesMap[b.lote_id]?.fecha_ingreso || 0))
 }
 
@@ -205,6 +244,11 @@ window.abrirModalNuevaGuiaDespacho = async function (ventaIdPre = null) {
   try {
     S._guiaDespachoLineas = []
     S._guiaDespachoEditId = null
+    S._guiaDespachoModo = 'crear'
+    S._guiaDespachoReservaPropia = null
+    const btnLineasNueva = document.getElementById('btnEditarLineasGuia')
+    if (btnLineasNueva) btnLineasNueva.style.display = 'none'
+    abrirLlegada(false)
     const form = document.getElementById('formNuevaGuiaDespacho')
     if (form) form.reset()
     await _numGuiaDespacho()?.preparar()   // T001 por defecto hasta elegir la venta
@@ -246,6 +290,11 @@ window.abrirModalNuevaGuiaDespacho = async function (ventaIdPre = null) {
 
 window.cerrarModalNuevaGuiaDespacho = function () {
   S._guiaDespachoEditId = null
+  S._guiaDespachoModo = 'crear'
+  S._guiaDespachoReservaPropia = null
+  const btnLineas = document.getElementById('btnEditarLineasGuia')
+  if (btnLineas) btnLineas.style.display = 'none'
+  abrirLlegada(false)
   const selVenta = document.getElementById('gdVenta')
   if (selVenta) selVenta.disabled = false
   const aviso = document.getElementById('gd-edicion-aviso')
@@ -565,11 +614,13 @@ export function _renderTablaDetalleGuiaDespacho() {
           numero_lote: loteAsignado?.numero_lote || `#${desp.lote_id}`,
           disponible: parseFloat(desp.cantidad) || 0,
           disponibleUnid: 0,
-          _reservadoAqui: true
+          reservadoAqui: parseFloat(desp.cantidad) || 0
         })
       }
+      // El disponible ya incluye la reserva de esta misma guía; se dice en la
+      // etiqueta para que el número no parezca sacado de la manga.
       const loteOptions = lotesDeZona.map(lo =>
-        `<option value="${lo.lote_id}">${lo.numero_lote} — ${lo._reservadoAqui ? 'reservado en esta guía' : `disp: ${formatQty(lo.disponible)}${lo.disponibleUnid > 0 ? ' / ' + formatQty(lo.disponibleUnid) + ' und' : ''}`}</option>`
+        `<option value="${lo.lote_id}">${lo.numero_lote} — disp: ${formatQty(lo.disponible)}${lo.disponibleUnid > 0 ? ' / ' + formatQty(lo.disponibleUnid) + ' und' : ''}${lo.reservadoAqui > 0 ? ` (incluye ${formatQty(lo.reservadoAqui)} de esta guía)` : ''}</option>`
       ).join('')
       const pesoPorUnidad = desp.lote_id ? S._lotesMap[desp.lote_id]?.peso_por_unidad : null
       const soloLectura = desp.esPesoVariable
@@ -671,7 +722,7 @@ window.guardarGuiaDespachoVenta = async function () {
     const observaciones  = document.getElementById('gdObservaciones')?.value?.trim() || null
 
     if (!ventaId)     { showToast('Selecciona la venta que estás despachando', 'warning'); return }
-    { const eLl = validarLlegada(); if (eLl) { showToast(eLl, 'warning', 6000); document.getElementById('gdLlegadaDir')?.focus(); return } }
+    { const eLl = validarLlegada(); if (eLl) { abrirLlegada(true); showToast(eLl, 'warning', 6000); document.getElementById('gdLlegadaDir')?.focus(); return } }
     if (!numeroGuia)  { showToast('Ingresa el N° de Guía', 'warning'); return }
     if (!fechaGuia)   { showToast('Ingresa la fecha de la guía', 'warning'); return }
     if (!S._guiaDespachoLineas || S._guiaDespachoLineas.length === 0) { showToast('Esta venta no tiene productos pendientes', 'warning'); return }
@@ -954,6 +1005,175 @@ window.guardarGuiaDespachoVenta = async function () {
   }
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+// EDITAR GUÍA EN 2 MODOS (2026-12-10)
+// ────────────────────────────────────────────────────────────────────────────
+// La gran mayoría de las correcciones a una guía emitida son de CABECERA
+// (dirección de entrega, fecha, N°, observaciones) y no tocan un gramo de
+// mercadería. Antes, cualquier edición revertía y reaplicaba TODO el
+// stock/kardex — como demoler la casa para cambiar el número de la puerta.
+// Ahora "Editar guía" abre en modo 'cabecera' con las líneas en SOLO LECTURA,
+// y el botón "Editar líneas" es el único que activa el flujo pesado.
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Tabla de líneas en solo lectura (modo 'cabecera'). */
+export function _renderLineasGuiaSoloLectura() {
+  const container = document.getElementById('tabla-detalle-guia-despacho')
+  if (!container) return
+  const zonaNombre = (id) => {
+    const z = (S._guiaDespachoZonasCache || []).find(zz => zz.id === id)
+    return z ? `${z.almacenNombre} — ${z.nombre}` : (id ? `Zona #${id}` : '—')
+  }
+  const lineas = (S._guiaDespachoLineas || []).filter(l => (l.despachos || []).some(d => (parseFloat(d.cantidad) || 0) > 0))
+  if (lineas.length === 0) {
+    container.innerHTML = '<p style="text-align:center; color:var(--text-secondary); padding:20px;">Esta guía no tiene líneas con cantidad.</p>'
+    return
+  }
+  let filas = ''
+  for (const l of lineas) {
+    for (const d of l.despachos) {
+      if (!(parseFloat(d.cantidad) > 0)) continue
+      filas += `
+        <tr>
+          <td>${_escGD(l.sku ? '(' + l.sku + ') ' : '')}${_escGD(l.nombre)}</td>
+          <td style="text-align:right;">${formatQty(d.cantidad)} ${_escGD(l.unidad_medida || '')}</td>
+          <td style="text-align:right;">${d.cantidad_unidades ? formatQty(d.cantidad_unidades) : '—'}</td>
+          <td>${_escGD(zonaNombre(d.ubicacion_id))}</td>
+          <td>${_escGD(S._lotesMap[d.lote_id]?.numero_lote || (d.lote_id ? '#' + d.lote_id : '—'))}</td>
+        </tr>`
+    }
+  }
+  container.innerHTML = `
+    <div style="padding:8px 10px; margin-bottom:10px; border-radius:var(--radius-md); background:var(--bg-secondary); color:var(--text-secondary); font-size:0.85rem;">
+      🔒 Líneas en solo lectura: guardando así <strong>no se mueve stock ni kardex</strong>, solo se actualiza la cabecera.
+      Para cambiar productos, cantidades, lotes o zonas usa <strong>✏️ Editar líneas</strong>.
+    </div>
+    <div style="overflow-x:auto;">
+      <table style="min-width:640px;">
+        <thead><tr><th>Producto</th><th style="text-align:right;">Cantidad</th><th style="text-align:right;">N° Unid.</th><th>Almacén / Zona</th><th>N° de Lote</th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>`
+}
+
+/** Pasa el modal de 'cabecera' a 'lineas' (flujo que revierte y reaplica stock). */
+window.activarEdicionLineasGuia = async function () {
+  if (S._guiaDespachoModo !== 'cabecera' || !S._guiaDespachoEditId) return
+  const conPesoVariable = (S._guiaDespachoLineas || []).some(l => (l.despachos || []).some(d => S._lotesMap[d.lote_id]?.es_peso_variable))
+  if (conPesoVariable) {
+    showToast('Esta guía tiene lotes de peso variable (bultos): las líneas no se pueden editar aquí. La cabecera sí — para cambiar líneas, elimínala y créala de nuevo.', 'warning', 8000)
+    return
+  }
+  if (!confirm(
+    'Vas a editar las LÍNEAS de la guía.\n\n' +
+    'Al guardar se revertirá el stock/kardex que esta guía movió y se volverá a aplicar con los valores nuevos.\n\n' +
+    '¿Continuar?'
+  )) return
+
+  S._guiaDespachoModo = 'lineas'
+  const btnLineas = document.getElementById('btnEditarLineasGuia')
+  if (btnLineas) btnLineas.style.display = 'none'
+  const aviso = document.getElementById('gd-edicion-aviso')
+  if (aviso) {
+    aviso.style.display = 'block'
+    aviso.textContent = 'Editando LÍNEAS: al guardar se revierte el stock/kardex anterior y se vuelve a aplicar con estos valores — no hace falta eliminar y recrear.'
+  }
+  const btn = document.getElementById('btnGuardarGuiaDespachoVenta')
+  if (btn) { btn.textContent = 'Guardar cambios (recalcula stock)'; btn.onclick = () => window.guardarEdicionGuiaDespachoVenta() }
+  await _refrescarStockLoteEnVivo()
+  _renderTablaDetalleGuiaDespacho()
+}
+
+/**
+ * Guarda SOLO la cabecera de una guía emitida: dirección de entrega, fecha,
+ * N° de guía, destino y observaciones. No toca lotes, stock_ubicaciones ni
+ * cantidades. Lo único que sincroniza en el kardex son los datos que viven
+ * también ahí (documento_referencia = N° de guía, fecha, destino), porque si
+ * no se desincronizan y después la guía ya no se puede revertir ni eliminar.
+ * Cambiar el destino hacia/desde una ZONA REAL sí mueve stock → se exige
+ * pasar por "Editar líneas".
+ */
+window.guardarCabeceraGuiaDespacho = async function () {
+  const btn = document.getElementById('btnGuardarGuiaDespachoVenta')
+  if (btn?.disabled) return
+  const guiaId = S._guiaDespachoEditId
+  if (!guiaId) { showToast('No hay guía en edición', 'danger'); return }
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando...' }
+  try {
+    const numeroGuia    = document.getElementById('gdNumeroGuia')?.value?.trim()
+    const fechaGuia     = document.getElementById('gdFechaGuia')?.value
+    const observaciones = document.getElementById('gdObservaciones')?.value?.trim() || null
+
+    { const eLl = validarLlegada(); if (eLl) { abrirLlegada(true); showToast(eLl, 'warning', 6000); document.getElementById('gdLlegadaDir')?.focus(); return } }
+    if (!numeroGuia) { showToast('Ingresa el N° de Guía', 'warning'); return }
+    if (!fechaGuia)  { showToast('Ingresa la fecha de la guía', 'warning'); return }
+
+    const guiaOriginal = await getGuiaDespachoVentaById(guiaId)
+    if (!guiaOriginal) { showToast('La guía ya no existe', 'danger'); return }
+    if (estaAnulado(guiaOriginal)) { showToast('Esta guía está anulada: no se puede editar', 'warning'); return }
+
+    const cambiaNumero = numeroGuia !== guiaOriginal.numero_guia
+    if (cambiaNumero) {
+      const existe = (await getGuiasDespachoVenta(true) || []).some(g => g.id !== guiaId && g.numero_guia === numeroGuia && _guiaEstaVigente(g))
+      if (existe) { showToast(`Ya existe la guía ${numeroGuia}`, 'danger'); return }
+    }
+    const cambiaFecha = String(fechaGuia) !== String(guiaOriginal.fecha_guia || '')
+
+    // ── Destino: solo se admite aquí si NO mueve stock ────────────────────
+    const ventaId = guiaOriginal.venta_id
+    const kardexGuia = ((await getKardexByVenta(ventaId).catch(() => [])) || [])
+      .filter(k => k.documento_referencia === guiaOriginal.numero_guia)
+    const destinoViejo = kardexGuia.find(k => k.tipo_movimiento === 'salida' && k.ubicacion_destino_id)?.ubicacion_destino_id || null
+    const destinoNuevo = parseInt(document.getElementById('gdDestino')?.value || 0) || null
+    const cambiaDestino = !!(destinoNuevo && destinoViejo && destinoNuevo !== destinoViejo)
+    if (cambiaDestino && (_gdDestinosReales.has(String(destinoNuevo)) || _gdDestinosReales.has(String(destinoViejo)))) {
+      showToast('Ese cambio de destino involucra una ZONA REAL: mueve stock, así que no se puede hacer desde la cabecera. Usa "✏️ Editar líneas (recalcula stock)".', 'warning', 9000)
+      return
+    }
+
+    // ── Kardex primero: si falla, la guía queda intacta ───────────────────
+    const camposKardex = {}
+    if (cambiaNumero)  camposKardex.documento_referencia = numeroGuia
+    if (cambiaFecha)   camposKardex.fecha = fechaGuia
+    if (cambiaDestino) camposKardex.ubicacion_destino_id = destinoNuevo
+    const tocaKardex = Object.keys(camposKardex).length > 0 && kardexGuia.length > 0
+    if (tocaKardex) {
+      const { error } = await supabase.from('kardex').update(camposKardex).in('id', kardexGuia.map(k => k.id))
+      if (error) throw new Error(`no se pudo actualizar el Kardex de ${guiaOriginal.numero_guia}: ${error.message}. No se cambió nada.`)
+    }
+
+    try {
+      await updateGuiaDespachoVenta(guiaId, { numero_guia: numeroGuia, fecha_guia: fechaGuia, observaciones, ...leerLlegada() })
+    } catch (errCab) {
+      // Deshacer el kardex para no dejarlo apuntando a un N° que la guía no tiene.
+      if (tocaKardex) {
+        const revertir = {}
+        if (cambiaNumero)  revertir.documento_referencia = guiaOriginal.numero_guia
+        if (cambiaFecha)   revertir.fecha = guiaOriginal.fecha_guia
+        if (cambiaDestino) revertir.ubicacion_destino_id = destinoViejo
+        await supabase.from('kardex').update(revertir).in('id', kardexGuia.map(k => k.id))
+      }
+      throw errCab
+    }
+
+    if (cambiaNumero) await registrarUsoGuia(numeroGuia)
+
+    showToast(`Guía ${numeroGuia} actualizada (cabecera): no se movió stock ✅`, 'success')
+    window.cerrarModalNuevaGuiaDespacho()
+    S._guiaDespachoLineas = []
+    _invalidarCacheVentas()
+    await renderGuiasDespachoVenta(true)
+    await renderVentas(true)
+  } catch (error) {
+    console.error('Error en guardarCabeceraGuiaDespacho:', error)
+    showToast('Error al guardar la cabecera de la guía: ' + error.message, 'danger')
+  } finally {
+    // Solo se repone el texto si el modal sigue en edición: al guardar bien,
+    // cerrarModalNuevaGuiaDespacho ya lo dejó en "Guardar Guía".
+    if (btn) { btn.disabled = false; if (S._guiaDespachoEditId) btn.textContent = 'Guardar cambios de cabecera' }
+  }
+}
+
 /**
  * Guarda la edición de una guía YA emitida (abierta con editarGuiaDespachoVenta):
  * valida los despachos nuevos igual que al crear, y solo si todo cuadra
@@ -977,7 +1197,7 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
     const observaciones  = document.getElementById('gdObservaciones')?.value?.trim() || null
 
     if (!ventaId)    { showToast('Venta inválida', 'danger'); return }
-    { const eLl = validarLlegada(); if (eLl) { showToast(eLl, 'warning', 6000); document.getElementById('gdLlegadaDir')?.focus(); return } }
+    { const eLl = validarLlegada(); if (eLl) { abrirLlegada(true); showToast(eLl, 'warning', 6000); document.getElementById('gdLlegadaDir')?.focus(); return } }
     if (!numeroGuia) { showToast('Ingresa el N° de Guía', 'warning'); return }
     if (!fechaGuia)  { showToast('Ingresa la fecha de la guía', 'warning'); return }
     if (!S._guiaDespachoLineas || S._guiaDespachoLineas.length === 0) { showToast('No hay productos en esta guía', 'warning'); return }
@@ -1006,16 +1226,23 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
         if (!d.ubicacion_id) { showToast(`Falta el Almacén/Zona en ${etiquetaLinea}`, 'warning'); return }
         if (!d.lote_id)      { showToast(`Falta el Lote en ${etiquetaLinea}`, 'warning'); return }
 
+        // Disponible = stock actual de esa zona + lo que ESTA guía ya tiene
+        // afuera ahí (se le devuelve al revertir) − lo ya comprometido por
+        // otras filas de este mismo guardado. Si la fila de stock desapareció
+        // (el lote quedó en 0), la reserva propia alcanza para revalidarla:
+        // _revertirStockGuiaDespacho la vuelve a crear.
         const filaStock = (S._stockUbic || []).find(su => su.lote_id === d.lote_id && su.ubicacion_id === d.ubicacion_id)
-        if (!filaStock) {
+        const propia = _reservaPropia(d.lote_id, d.ubicacion_id)
+        if (!filaStock && propia.cantidad <= 0) {
           showToast(`Stock insuficiente para ${etiquetaLinea} en el lote/zona elegidos (disponible 0).`, 'danger')
           return
         }
-        const yaReservado = reservaZona.get(filaStock.id) || { cantidad: 0, unidades: 0 }
-        const disponible = parseFloat(filaStock.cantidad || 0) - yaReservado.cantidad
-        const disponibleUnid = parseFloat(filaStock.cantidad_unidades || 0) - yaReservado.unidades
+        const claveZona = _claveReserva(d.lote_id, d.ubicacion_id)
+        const yaReservado = reservaZona.get(claveZona) || { cantidad: 0, unidades: 0 }
+        const disponible = parseFloat(filaStock?.cantidad || 0) + propia.cantidad - yaReservado.cantidad
+        const disponibleUnid = parseFloat(filaStock?.cantidad_unidades || 0) + propia.unidades - yaReservado.unidades
         if (d.cantidad > disponible) {
-          showToast(`Stock insuficiente para ${etiquetaLinea} en el lote/zona elegidos (disponible ${formatQty(disponible)}).`, 'danger')
+          showToast(`Stock insuficiente para ${etiquetaLinea} en el lote/zona elegidos (disponible ${formatQty(disponible)}${propia.cantidad > 0 ? `, incluye ${formatQty(propia.cantidad)} de esta guía` : ''}).`, 'danger')
           return
         }
         if ((d.cantidad_unidades || 0) > 0 && d.cantidad_unidades > disponibleUnid) {
@@ -1027,12 +1254,15 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
           return
         }
 
-        reservaZona.set(filaStock.id, { cantidad: yaReservado.cantidad + d.cantidad, unidades: yaReservado.unidades + (d.cantidad_unidades || 0) })
+        reservaZona.set(claveZona, { cantidad: yaReservado.cantidad + d.cantidad, unidades: yaReservado.unidades + (d.cantidad_unidades || 0) })
         totalLinea += d.cantidad
+        // Sin filaStockId: al revertir, una fila que estaba en 0 se recrea con
+        // id NUEVO (addStockUbicacion), así que el id de ahora puede quedar
+        // obsoleto. Se re-resuelve por (lote, zona) después de revertir.
         despachosValidados.push({
           detalle_venta_id: l.detalle_venta_id, item_id: l.item_id,
           cantidad: d.cantidad, cantidad_unidades: d.cantidad_unidades || 0,
-          ubicacion_id: d.ubicacion_id, lote_id: d.lote_id, filaStockId: filaStock.id
+          ubicacion_id: d.ubicacion_id, lote_id: d.lote_id
         })
       }
       if (totalLinea - l.cantidad_pendiente > 0.0001) {
@@ -1064,8 +1294,19 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
     const destinoKardexId = await _destinoElegidoGuia(numeroGuia, customersZona)
     const destinoReal = _gdDestinosReales.has(String(destinoKardexId))
     await registrarUsoGuia(numeroGuia)
-    const stockLocalPorFila = new Map()
-    for (const su of (S._stockUbic || [])) stockLocalPorFila.set(su.id, { ...su })
+    // Mapa por (lote|zona), NO por id de fila: la reversión de arriba pudo
+    // recrear filas que estaban en 0, con ids nuevos.
+    const stockLocalPorZona = new Map()
+    for (const su of (S._stockUbic || [])) stockLocalPorZona.set(_claveReserva(su.lote_id, su.ubicacion_id), { ...su })
+
+    // Chequeo previo: si alguna zona no reapareció tras revertir, se corta
+    // ANTES de escribir nada (si no, la guía quedaría a medio reaplicar).
+    {
+      const faltan = despachosValidados
+        .filter(d => !stockLocalPorZona.has(_claveReserva(d.lote_id, d.ubicacion_id)))
+        .map(d => S._lotesMap[d.lote_id]?.numero_lote || `lote #${d.lote_id}`)
+      if (faltan.length) throw new Error(`tras revertir la guía no se encontró el stock de ${[...new Set(faltan)].join(', ')} en la zona elegida. No se reaplicó nada: revisa Inventario.`)
+    }
 
     for (const d of despachosValidados) {
       const lote = await getLoteById(d.lote_id)
@@ -1073,15 +1314,17 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
       const nuevaUnidadesLote = Math.max(0, parseFloat(((parseFloat(lote?.cantidad_unidades) || 0) - (d.cantidad_unidades || 0)).toFixed(4)))
       await updateLote(d.lote_id, { cantidad: nuevaCantidadLote, cantidad_unidades: nuevaUnidadesLote })
 
-      const filaStock = stockLocalPorFila.get(d.filaStockId)
-      const nuevaCantidadZona = parseFloat(((parseFloat(filaStock?.cantidad) || 0) - d.cantidad).toFixed(4))
-      const nuevaUnidadesZona = Math.max(0, parseFloat(((parseFloat(filaStock?.cantidad_unidades) || 0) - (d.cantidad_unidades || 0)).toFixed(4)))
-      if (filaStock) { filaStock.cantidad = nuevaCantidadZona; filaStock.cantidad_unidades = nuevaUnidadesZona }
+      const claveZona = _claveReserva(d.lote_id, d.ubicacion_id)
+      const filaStock = stockLocalPorZona.get(claveZona)
+      if (!filaStock) throw new Error(`no se encontró la fila de stock del lote ${lote?.numero_lote || d.lote_id} en la zona elegida después de revertir la guía. No se aplicó este despacho: revisa Inventario antes de reintentar.`)
+      const nuevaCantidadZona = parseFloat(((parseFloat(filaStock.cantidad) || 0) - d.cantidad).toFixed(4))
+      const nuevaUnidadesZona = Math.max(0, parseFloat(((parseFloat(filaStock.cantidad_unidades) || 0) - (d.cantidad_unidades || 0)).toFixed(4)))
+      filaStock.cantidad = nuevaCantidadZona; filaStock.cantidad_unidades = nuevaUnidadesZona
       if (nuevaCantidadZona <= 0) {
-        await deleteStockUbicacion(d.filaStockId)
-        stockLocalPorFila.delete(d.filaStockId)
+        await deleteStockUbicacion(filaStock.id)
+        stockLocalPorZona.delete(claveZona)
       } else {
-        await updateStockUbicacion(d.filaStockId, { cantidad: nuevaCantidadZona, cantidad_unidades: nuevaUnidadesZona })
+        await updateStockUbicacion(filaStock.id, { cantidad: nuevaCantidadZona, cantidad_unidades: nuevaUnidadesZona })
       }
 
       await addDetalleGuiaDespachoVenta({
@@ -1150,6 +1393,6 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
     console.error('Error en guardarEdicionGuiaDespachoVenta:', error)
     showToast('Error al guardar la edición de la guía: ' + error.message, 'danger')
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Guardar cambios (recalcula stock)' }
+    if (btn) { btn.disabled = false; if (S._guiaDespachoEditId) btn.textContent = 'Guardar cambios (recalcula stock)' }
   }
 }

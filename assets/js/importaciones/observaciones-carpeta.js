@@ -261,6 +261,21 @@ export function observacionesHtml(d) {
     ${sec('Alertas e incongruencias', prior, nCrit === 0) || '<div class="dm-nota">Sin alertas: los datos registrados no muestran incongruencias.</div>'}${sec('Avisos informativos 🔵', infos, true)}${sec('Lo que se registró (conclusiones)', oks, true)}</div>`
 }
 
+
+/** Para IMPRIMIR (PDF/Excel): las observaciones de la hoja en TEXTO PLANO, agrupadas igual que en pantalla. */
+export function observacionesDatos(d) {
+  const plano = h => String(h ?? '').replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
+  const g = new Map(), out = []
+  for (const f of _todas(d)) {
+    const k = !f.nota && f.key && /^r:(.+)_\d+$/.exec(f.key)
+    if (!k) { out.push({ sev: f.sev, cat: f.cat || '', tit: plano(f.tit), det: plano(f.det), resuelta: !!f.resuelta, nota: !!f.nota }); continue }
+    const kk = k[1] + '|' + f.sev + '|' + f.resuelta
+    if (!g.has(kk)) { const c = { sev: f.sev, cat: f.cat || '', tit: plano(f.tit), resuelta: !!f.resuelta, nota: false, n: 0, dets: [] }; g.set(kk, c); out.push(c) }
+    const c = g.get(kk); c.n++; c.dets.push(plano(f.det))
+  }
+  return out.map(f => f.n > 1 ? { sev: f.sev, cat: f.cat, tit: `${f.tit} (${f.n})`, det: f.dets.filter(Boolean).slice(0, 4).join(' · ') + (f.n > 4 ? ` · … y ${f.n - 4} más` : ''), resuelta: f.resuelta, nota: false } : (f.dets ? { sev: f.sev, cat: f.cat, tit: f.tit, det: f.dets[0] || '', resuelta: f.resuelta, nota: false } : f))
+}
+
 const _repintar = async () => { await cargarObservaciones(_carpetaId); window.renderHojaCosteo?.() }
 window.obResolverRegla = async (codigo, resuelta) => {
   const ex = _filas.find(f => f.codigo === codigo)

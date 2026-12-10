@@ -985,6 +985,7 @@ function _html(d, r) {
   return `<div class="card" style="margin-bottom:16px;">
     <div class="card-header"><h3 class="card-title">Hoja de costeo — Carpeta ${esc(carpeta.numero_carpeta)}</h3>
       <div class="card-header-actions">
+        <button class="btn btn-secondary btn-small" onclick="window.hcImprimir()" title="Imprimir la hoja de costeo completa (PDF y/o Excel) para gerencia">🖨️ Imprimir costeo</button>
         <button class="btn btn-primary btn-small" onclick="window.prepararModalNuevaImportacion()">+ Nueva</button>
         ${ci ? '<button class="btn btn-danger btn-small" onclick="eliminarImportacion()" title="Elimina el Commercial Invoice y sus detalles">🗑️ Eliminar CI</button>' : ''}
       </div></div>
@@ -1054,7 +1055,49 @@ window.hcPills = function (btn) {
   mas.hidden = !abierto
   btn.textContent = abierto ? 'Ver menos' : `Ver más… (+${btn.dataset.n})`
 }
+window.hcImprimir = () => import('./costeo-imprimir.js').then(m => m.abrirImprimirCosteo()).catch(e => { console.error(e); showToast('No se pudo abrir la impresión: ' + e.message, 'danger') })
 export default { renderHojaCosteo }
+
+// ─── Datos para IMPRIMIR la hoja de costeo (PDF / Excel): costeo-imprimir.js ─────────────────
+/** Un bloque por CI (o uno «estimado» si aún no hay CI). Cada bloque trae TODO lo que la hoja muestra, ya calculado. */
+export async function datosImpresionCosteo(carpeta) {
+  if (!carpeta) return []
+  await cargarObservaciones(carpeta.id)
+  const cis = ((await query('comercial_invoices', { carpeta_importacion_id: carpeta.id })) || []).slice().sort((a, b) => a.id - b.id)
+  const out = []
+  for (const ci of (cis.length ? cis : [null])) {
+    const d = await _cargar(carpeta, ci); if (!d) continue
+    const r = _calcular(d), tc = r.tc
+    const vivosAj = (d.ajustes || []).filter(a => a.estado !== 'desestimada')
+    const tribFis = r.trib.filter(t => t.cod !== 'percepcion'), percep = r.trib.find(t => t.cod === 'percepcion') || null
+    const intUsd = vivosAj.reduce((t, a) => t + num(a.intereses_usd), 0)
+    const intPen = vivosAj.reduce((t, a) => t + num(a.intereses_usd) * (num(a.tipo_cambio) || tc || 0), 0)
+    const pagosProv = [['Adelanto', 'anticipo'], ['Balance', 'saldo']].flatMap(([lbl, t]) => pagosPorTipos(d, [t]).map(p => {
+      const usdP = p.moneda === 'USD' ? num(p.monto_transferido) : (num(p.tipo_cambio) > 0 ? num(p.monto_transferido) / num(p.tipo_cambio) : 0)
+      const penP = p.moneda === 'PEN' ? num(p.monto_transferido) : num(p.monto_transferido) * num(p.tipo_cambio)
+      return { lbl, fecha: p.fecha, tc: num(p.tipo_cambio), usd: usdP, pen: penP, operacion: p.codigo_operacion || '' }
+    }))
+    const docNum = c => { const x = d.docs[c.documento_id]; return x ? [x.serie, x.numero].filter(Boolean).join('-') : '' }
+    const docFecha = c => d.docs[c.documento_id]?.fecha_emision || null
+    const igvUsd = c => c.moneda === 'PEN' ? num(c.igv_monto) / (num(c.tipo_cambio) || 1) : num(c.igv_monto)
+    const igvPen = c => c.moneda === 'PEN' ? num(c.igv_monto) : num(c.igv_monto) * (num(c.tipo_cambio) || 1)
+    const gasto = c => ({ concepto: c.concepto, doc: docNum(c), fecha: docFecha(c), tc: num(c.tipo_cambio), usd: num(c.monto_usd), pen: num(c.monto_pen), igvUsd: igvUsd(c), igvPen: igvPen(c), enSoles: c.moneda === 'PEN', porRevisar: d.docs[c.documento_id]?.sustentado === false })
+    const hayDam = !!d.dam, hayGastos = !!(r.locales.length || r.financ.length || r.trib.length)
+    const estado = r.estimado ? { cod: 'estimado', txt: 'Estimado según la Proforma (aún no hay CI)' }
+      : !hayGastos ? { cod: 'provisional', txt: 'Provisional: aún no hay DAM ni gastos (solo valor de la factura)' }
+      : !hayDam ? { cod: 'provisional', txt: 'Provisional: falta la DAM (el costo no incluye tributos reales)' }
+      : { cod: 'completo', txt: 'Costeo con DAM y gastos registrados' }
+    const FAM = _artPorFamilia(d, r.art, tc)
+    out.push({
+      fam: _agrFam && FAM.hayFam ? FAM.filas : null,   // misma agrupación por familia que tiene la hoja en pantalla
+      ci, d, r, tc, estado, cr: calcularCronograma(d), slots: _slotsDocs(d).map(sl => ({ ico: sl.ico, tit: sl.tit, opcional: !!sl.opcional, hecho: !!(sl.ok || (d.adjuntos || []).some(a => sl.match && sl.match(a))), sub: sl.sub || '', pago: sl.pago?.txt || '' })),
+      trib: { filas: tribFis.map(t => ({ nombre: t.nombre, original: t.u - t.adicional, ajuste: t.adicional, total: t.u, pen: t.p })), intUsd, intPen, percep: percep ? { usd: percep.u, pen: percep.p } : null },
+      pagosProv, locales: r.locales.map(gasto), financ: r.financ.map(gasto), emb: resumenEmbarcado(d.pi, d.cis || [])
+    })
+  }
+  return out
+}
+
 
 
 // ── Subir el voucher de un pago de Aduanas (adjunto del propio pago) ──────────

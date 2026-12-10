@@ -7,7 +7,7 @@ import { S } from './state.js?v=23'
 import { getLoteById, getItemById, getVentaById, getDetalleVentas, getAlmacenes, getUbicaciones, getGuiasDespachoVenta, getGuiaDespachoVentaById, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta } from '../supabase-data.js?v=23'
 import { showToast, formatQty } from '../helpers.js?v=23'
 import { estaAnulado } from '../anulacion.js?v=23'
-import { _renderTablaDetalleGuiaDespacho, _numGuiaDespacho, _prepararDestinoGuia } from './guias-despacho-form.js?v=23'
+import { _renderLineasGuiaSoloLectura, _numGuiaDespacho, _prepararDestinoGuia, _claveReserva } from './guias-despacho-form.js?v=23'
 import { _refrescarStockLoteEnVivo } from './helpers.js?v=23'
 import { _esc, _zonas } from './init.js?v=23'
 import { _guiaEstaVigente, _setEv, _valEv } from './ventas-editar.js?v=23'
@@ -139,13 +139,25 @@ window.editarGuiaDespachoVenta = async function (id) {
     const detallesEstaGuia = await getDetalleGuiasDespachoVenta(id)
 
     await _refrescarStockLoteEnVivo()
+    // Peso variable (bultos): ya NO bloquea abrir la guía — la CABECERA
+    // (dirección, fecha, N°, observaciones) se puede corregir igual. Lo que
+    // se bloquea es pasar a editar líneas (window.activarEdicionLineasGuia).
     const tienePesoVariable = (detallesEstaGuia || []).some(dg => S._lotesMap[dg.lote_id]?.es_peso_variable)
-    if (tienePesoVariable) {
-      showToast('Esta guía tiene lotes de peso variable (bultos): por ahora, para corregirla, elimínala y créala de nuevo.', 'warning', 7000)
-      return
-    }
 
     S._guiaDespachoEditId = id
+    S._guiaDespachoModo = 'cabecera'
+    // Lo que ESTA guía tiene afuera por lote+zona: se acredita al validar
+    // stock si luego se pasa a editar líneas (ver _reservaPropia en el form).
+    S._guiaDespachoReservaPropia = new Map()
+    for (const dg of (detallesEstaGuia || [])) {
+      if (!dg.lote_id || !dg.ubicacion_id) continue
+      const k = _claveReserva(dg.lote_id, dg.ubicacion_id)
+      const prev = S._guiaDespachoReservaPropia.get(k) || { cantidad: 0, unidades: 0 }
+      S._guiaDespachoReservaPropia.set(k, {
+        cantidad: parseFloat((prev.cantidad + (parseFloat(dg.cantidad) || 0)).toFixed(4)),
+        unidades: parseFloat((prev.unidades + (parseFloat(dg.cantidad_unidades) || 0)).toFixed(4))
+      })
+    }
     const ventaId = guia.venta_id
 
     const [venta, detallesVenta, despachosVenta, almacenes] = await Promise.all([
@@ -234,12 +246,21 @@ window.editarGuiaDespachoVenta = async function (id) {
     const aviso = document.getElementById('gd-edicion-aviso')
     if (aviso) {
       aviso.style.display = 'block'
-      aviso.textContent = 'Editando una guía ya emitida: al guardar se revierte el stock/kardex anterior y se vuelve a aplicar con estos valores — no hace falta eliminar y recrear.'
+      aviso.textContent = 'Editando la CABECERA de una guía emitida (dirección, fecha, N°, destino, observaciones): no se mueve stock. Para cambiar productos, cantidades, lotes o zonas usa "Editar líneas".'
+    }
+    // Modo cabecera: líneas en solo lectura + botón para activar el flujo pesado.
+    const btnLineas = document.getElementById('btnEditarLineasGuia')
+    if (btnLineas) {
+      btnLineas.style.display = ''
+      btnLineas.disabled = false
+      btnLineas.title = tienePesoVariable
+        ? 'Esta guía tiene lotes de peso variable (bultos): las líneas no se pueden editar aquí'
+        : 'Cambiar productos, cantidades, lotes o zonas: revierte el stock/kardex de esta guía y lo vuelve a aplicar'
     }
     const btn = document.getElementById('btnGuardarGuiaDespachoVenta')
-    if (btn) { btn.textContent = 'Guardar cambios (recalcula stock)'; btn.onclick = () => window.guardarEdicionGuiaDespachoVenta() }
+    if (btn) { btn.textContent = 'Guardar cambios de cabecera'; btn.onclick = () => window.guardarCabeceraGuiaDespacho() }
 
-    _renderTablaDetalleGuiaDespacho()
+    _renderLineasGuiaSoloLectura()
     window.openModal('modal-nueva-guia-despacho')
   } catch (error) {
     console.error('Error en editarGuiaDespachoVenta:', error)

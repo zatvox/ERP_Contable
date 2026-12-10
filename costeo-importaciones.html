@@ -296,6 +296,12 @@
 
         <!-- TAB 7: RESUMEN FINAL — formato del Excel "Jhiro & Benji / Analisis general" -->
         <div id="tab-resumen" class="tab-content">
+          <div class="subtab-bar" id="resumen-subtabs">
+            <button type="button" class="subtab active" data-sub="auditoria">Auditoría de ventas</button>
+            <button type="button" class="subtab" data-sub="stock">Stock y utilidad potencial</button>
+          </div>
+          <div id="sub-auditoria"><div class="card"><div id="contenido-auditoria"></div></div></div>
+          <div id="sub-stock" style="display:none;">
           <div class="card">
             <div class="card-header" style="flex-direction:column; align-items:stretch; gap:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-right:34px;">
@@ -316,6 +322,7 @@
             <div id="contenido-resumen">
               <p style="text-align:center; color:var(--text-secondary); padding:20px;">Abriendo el analisis&hellip;</p>
             </div>
+          </div>
           </div>
         </div>
       </main>

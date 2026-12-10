@@ -14,6 +14,12 @@
 import { supabase } from '../supabase-client.js?v=23'
 import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=23'
 import { fechaDMY, formatNumber } from '../helpers.js?v=23'
+import { S } from './state.js?v=23'
+
+// Dirección de la ficha del cliente, por prefijo de modal (2026-12-10): es la
+// que se usa cuando el campo Dirección va vacío, así que hay que poder verla
+// sin abrir nada.
+const _dirFicha = {}
 
 const $ = id => document.getElementById(id)
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -48,11 +54,19 @@ export function montarSeccionPkDespacho(pfx) {
         </select>
         <small id="${pfx}DespInfo" style="color:var(--text-secondary); font-size:0.72rem;"></small>
       </div>
-      <div id="${pfx}DespDatos" style="display:none; gap:8px; flex-direction:column;">
-        <input type="text" id="${pfx}DespDir" placeholder="Dirección de entrega (vacío = la del cliente)">
-        <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:8px;">
-          <input type="text" id="${pfx}DespDist" placeholder="Distrito">
-          <input type="url" id="${pfx}DespMaps" placeholder="Link Google Maps">
+      <div id="${pfx}DespDatos" style="display:none; gap:6px; flex-direction:column;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="${pfx}DespResumen" style="flex:1; min-width:140px; font-size:0.82rem;"></span>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; cursor:pointer; white-space:nowrap;">
+            <input type="checkbox" id="${pfx}DespChk" onchange="window._vpdLlegadaVer('${pfx}')"><span>Cambiar dirección</span>
+          </label>
+        </div>
+        <div id="${pfx}DespCampos" style="display:none; flex-direction:column; gap:8px;">
+          <input type="text" id="${pfx}DespDir" placeholder="Dirección de entrega (vacío = la del cliente)" oninput="window._vpdLlegadaPintar('${pfx}')">
+          <div style="display:grid; grid-template-columns:1fr 1.4fr; gap:8px;">
+            <input type="text" id="${pfx}DespDist" placeholder="Distrito" oninput="window._vpdLlegadaPintar('${pfx}')">
+            <input type="url" id="${pfx}DespMaps" placeholder="Link Google Maps">
+          </div>
         </div>
       </div>
     </div>
@@ -60,10 +74,50 @@ export function montarSeccionPkDespacho(pfx) {
   convertirEnBuscador(`${pfx}PkSel`, { placeholder: 'Escribe el N° de PK…', sinResultados: 'Ningún PK coincide' })
 }
 
+// ── Dirección de entrega encogida (2026-12-10) ──────────────────────────────
+// Por defecto se usa la dirección de la ficha del cliente y el bloque va
+// encogido mostrando solo un resumen; el checkbox abre los campos. Se abre
+// sola si no hay dirección que proponer (ni escrita ni en la ficha).
+window._vpdLlegadaPintar = function (pfx) {
+  const r = $(`${pfx}DespResumen`)
+  if (!r) return
+  const dir = $(`${pfx}DespDir`)?.value.trim() || ''
+  const dist = $(`${pfx}DespDist`)?.value.trim() || ''
+  const ficha = _dirFicha[pfx] || { dir: '', dist: '' }
+  if (dir) {
+    r.innerHTML = `📍 ${_esc(dir)}${dist ? ' — ' + _esc(dist) : ''}`
+    r.style.color = ''
+  } else if (ficha.dir) {
+    r.innerHTML = `📍 ${_esc(ficha.dir)}${(dist || ficha.dist) ? ' — ' + _esc(dist || ficha.dist) : ''} <span style="color:var(--text-secondary);">(ficha del cliente)</span>`
+    r.style.color = ''
+  } else {
+    r.innerHTML = '⚠ Sin dirección: el cliente no tiene una registrada'
+    r.style.color = 'var(--color-warning, #b45309)'
+  }
+}
+window._vpdLlegadaVer = function (pfx) {
+  // style.display y no `hidden`: el atributo hidden lo pisa cualquier
+  // display inline (y este contenedor es flex cuando se muestra).
+  const c = $(`${pfx}DespCampos`)
+  if (c) c.style.display = $(`${pfx}DespChk`)?.checked ? 'flex' : 'none'
+  window._vpdLlegadaPintar(pfx)
+}
+/** Abre o encoge el bloque de dirección de la factura. */
+function _vpdLlegadaAbrir(pfx, abrir) {
+  const chk = $(`${pfx}DespChk`), campos = $(`${pfx}DespCampos`)
+  if (chk) chk.checked = !!abrir
+  if (campos) campos.style.display = abrir ? 'flex' : 'none'
+  window._vpdLlegadaPintar(pfx)
+}
+
 window._vpdTermino = function (pfx) {
   const t = $(`${pfx}DespTermino`)?.value
   const d = $(`${pfx}DespDatos`)
   if (d) d.style.display = t === 'despacho' ? 'flex' : 'none'
+  if (t === 'despacho') {
+    const dir = $(`${pfx}DespDir`)?.value.trim() || ''
+    _vpdLlegadaAbrir(pfx, !dir && !(_dirFicha[pfx]?.dir))
+  }
   const av = $(`${pfx}DespAviso`)
   if (av) {
     av.hidden = !!t
@@ -99,6 +153,9 @@ export function setDespacho(pfx, { termino = '', dir = '', dist = '', maps = '' 
   s(`${pfx}DespTermino`, termino); s(`${pfx}DespDir`, dir); s(`${pfx}DespDist`, dist); s(`${pfx}DespMaps`, maps)
   const info = $(`${pfx}DespInfo`); if (info) info.textContent = nota
   window._vpdTermino(pfx)
+  // Dirección propia escrita (distinta de la ficha) → el bloque se abre para
+  // que se vea de dónde sale, sin tener que adivinar.
+  if (termino === 'despacho' && dir) _vpdLlegadaAbrir(pfx, true)
 }
 
 /**
@@ -108,6 +165,10 @@ export function setDespacho(pfx, { termino = '', dir = '', dist = '', maps = '' 
 export async function cargarPKsCliente(pfx, contactId, { actual = null, ref = '' } = {}) {
   const sel = $(`${pfx}PkSel`)
   if (!sel) return
+  // Dirección de la ficha: es la que se usa si el campo Dirección va vacío.
+  const cli = (S._clientes || []).find(c => c.id === contactId)
+  _dirFicha[pfx] = { dir: cli?.direccion || '', dist: cli?.distrito || '' }
+  window._vpdLlegadaPintar(pfx)
   let pks = []
   if (contactId) {
     const { data } = await supabase.from('packing')

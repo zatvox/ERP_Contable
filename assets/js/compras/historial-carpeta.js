@@ -70,13 +70,16 @@ async function _enIds(tabla, col, ids) {
   return out
 }
 const _cache = {}
-async function _cargarDatos(carpetaId) {
+export const limpiarCacheHistorial = () => { for (const k of Object.keys(_cache)) delete _cache[k] }
+export async function cargarDatosCarpeta(carpetaId) {
   if (_cache[carpetaId]) return _cache[carpetaId]
   const [items, provs, compras] = await Promise.all([cacheado('items', getItems), cacheado('proveedores', getSuppliers), cacheado('compras', getCompras)])
   const lotes = (await query('lotes', { carpeta_importacion_id: carpetaId })) || []
   const loteIds = lotes.map(l => l.id)
-  const [kardex, detalles] = await Promise.all([_enIds('kardex', 'lote_id', loteIds), _enIds('detalle_ventas', 'lote_id', loteIds)])
-  const ventaIds = [...new Set([...kardex.map(k => k.venta_id), ...detalles.map(d => d.venta_id)].filter(Boolean))]
+  const [kardex, detLote] = await Promise.all([_enIds('kardex', 'lote_id', loteIds), _enIds('detalle_ventas', 'lote_id', loteIds)])
+  const ventaIds = [...new Set([...kardex.map(k => k.venta_id), ...detLote.map(d => d.venta_id)].filter(Boolean))]
+  // TODAS las líneas de esas ventas: en peso variable una línea agrupa varios lotes y su detalle apunta a uno solo (2026-12-10)
+  const detalles = await _enIds('detalle_ventas', 'venta_id', ventaIds)
   const ventas = await _enIds('ventas', 'id', ventaIds)
   const cliIds = [...new Set(ventas.map(v => v.contact_id).filter(Boolean))]
   const cli = await _enIds('contacts', 'id', cliIds)
@@ -88,7 +91,13 @@ async function _cargarDatos(carpetaId) {
   return (_cache[carpetaId] = { kardex, lotes, itemMap, ventaMap, provMap, compraMap, cliMap, detalles })
 }
 
-function _calcular(D, carpeta) {
+// Línea de venta que corresponde a un movimiento de kardex: la del mismo lote; si no, la del mismo producto en esa venta
+// (una línea de peso variable cubre varios lotes pero lleva el precio de todos).
+export function detalleDeLinea(D, ventaId, lote) {
+  const ds = D.detalles.filter(d => d.venta_id === ventaId)
+  return ds.find(d => d.lote_id === lote.id) || ds.find(d => d.item_id === lote.item_id) || null
+}
+export function calcularCarpeta(D, carpeta) {
   const lotes = D.lotes
   const loteIds = new Set(lotes.map(l => l.id))
   // Salidas = movimientos de KARDEX del lote (fuente de verdad del stock):
@@ -104,7 +113,7 @@ function _calcular(D, carpeta) {
     // NOTA DE VENTA (NV): sale de Zona A → Zona B; la «entrada» es solo el cambio de zona → se cuenta la columna SALIDA completa.
     const esNV = /^NV/i.test(v.numero || v.serie || '')
     const cant = esNV ? num(k.cantidad_salida) : num(k.cantidad_salida) - num(k.cantidad_entrada)
-    const det = D.detalles.find(d => d.venta_id === k.venta_id && d.lote_id === k.lote_id)
+    const det = detalleDeLinea(D, k.venta_id, l)
     const puOrig = det ? (num(det.cantidad) ? (num(det.subtotal) || num(det.cantidad) * num(det.precio_unitario)) / num(det.cantidad) : num(det.precio_unitario)) : 0
     const tc = num(v.tipo_cambio) || 1
     const puUsd = v.moneda === 'USD' ? puOrig : (tc > 0 ? puOrig / tc : 0)
@@ -132,7 +141,7 @@ function _calcular(D, carpeta) {
   return { lotes, salidas, prods, ents }
 }
 // costo unitario FINAL en US$/kg: costo real aplicado; si no, costo del lote ÷ T.C.
-function _cuUsd(l, D) {
+export function _cuUsd(l, D) {
   if (num(l.costo_real) > 0) return num(l.costo_real)
   if (l.moneda === 'USD' && num(l.costo_unit_original)) return num(l.costo_unit_original)
   const tc = num(D.compraMap[l.compra_id]?.tipo_cambio) || num(l.tipo_cambio) || 1
@@ -153,8 +162,8 @@ function _barras(titulo, serie, fmt, color, zoom = false) {
 async function _pintar(panelId) {
   const cont = document.getElementById(panelId)
   const carpeta = _carpetas.find(c => c.id === _sel)
-  _datos = await _cargarDatos(_sel)
-  const { lotes, salidas: salAll, prods, ents } = _calcular(_datos, carpeta)
+  _datos = await cargarDatosCarpeta(_sel)
+  const { lotes, salidas: salAll, prods, ents } = calcularCarpeta(_datos, carpeta)
   const salidas = _incNV ? salAll : salAll.filter(s => !s.nv)
   const fact = salAll.filter(s => !s.nv), nvs = salAll.filter(s => s.nv)
   const tot = arr => ({ kg: arr.reduce((a, x) => a + x.kg, 0), ing: arr.reduce((a, x) => a + x.ingUsd, 0), cs: arr.reduce((a, x) => a + x.costoUsd, 0) })
@@ -247,8 +256,8 @@ async function _configEstadistica() {
   const carpetas = ((await query('carpetas_importacion', {})) || []).sort((a, b) => b.id - a.id)
   const filas = []
   for (const c of carpetas) {
-    const D = await _cargarDatos(c.id)
-    const { salidas } = _calcular(D, c)
+    const D = await cargarDatosCarpeta(c.id)
+    const { salidas } = calcularCarpeta(D, c)
     const nomC = `Carpeta ${c.numero_carpeta ?? c.id}`
     for (const s of salidas) {
       filas.push({

@@ -20,4 +20,14 @@ export const S = {
   _guiaDespachoZonasCache: [],
   _guiasDespachoLista: null,
   _guiaDespachoEditId: null,
+  // Modo del modal de guía (2026-12-10): 'crear' | 'cabecera' | 'lineas'.
+  // Al editar una guía ya emitida se abre en 'cabecera' (líneas en solo
+  // lectura, no se mueve stock); el botón "Editar líneas" pasa a 'lineas',
+  // que es el flujo pesado de revertir + reaplicar stock/kardex.
+  _guiaDespachoModo: 'crear',
+  // Map 'loteId|ubicacionId' -> { cantidad, unidades } que la guía EN EDICIÓN
+  // ya tiene fuera del almacén. Se acredita al validar stock: esa cantidad ya
+  // se descontó cuando se emitió la guía, así que vuelve a estar disponible
+  // para ella misma (sin esto, reeditar una guía siempre daba "stock insuficiente").
+  _guiaDespachoReservaPropia: null,
 }

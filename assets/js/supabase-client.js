@@ -68,6 +68,7 @@ export const TABLAS_EMPRESA = new Set([
   // Cobranzas y tesorería
   'cuentas_cobrar', 'cuentas_pagar', 'cobros', 'cobros_lote', 'saldos_favor_cliente', 'comprobantes_retencion', 'pagos', 'pagos_proveedores',
   'letras_cambio', 'letras_refinanciacion', 'bancos', 'movimientos_banco',
+  'cobro_vouchers',   // vouchers subidos desde la app (SQL 193/210)
   'gastos', 'entregas_a_rendir', 'reposiciones_caja',
   // Campanita de avisos (SQL 136)
   'notificaciones',

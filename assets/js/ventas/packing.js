@@ -76,7 +76,9 @@ function _tinte(hex, p) {
 }
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-const _hoy = () => new Date().toISOString().split('T')[0]
+// Fecha de HOY en Lima, no en UTC (2026-12-10): toISOString() devuelve UTC, así
+// que a partir de las 19:00 de Lima fechaba los documentos al día siguiente.
+const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
 const _sumarDias = (f, d) => { const x = new Date(f + 'T12:00:00'); x.setDate(x.getDate() + (parseInt(d) || 0)); return x.toISOString().split('T')[0] }
 const ESTADOS = { cotizacion: ['Cotización', 'badge-cotizacion'], borrador: ['Borrador', 'badge-secondary'], enviado: ['Enviado', 'badge-info'], parcial: ['Parcial', 'badge-warning'], facturado: ['Facturado', 'badge-success'], anulado: ['Anulado', 'badge-danger'] }
 
@@ -1310,6 +1312,21 @@ window.anularPacking = async function (id) {
 // ─── Confirmar cotización → PK (sql/115) ────────────────────────────────────
 // Toma el SIGUIENTE correlativo PK libre en este momento (el primero que se
 // confirma recibe el primer número) y pasa a 'borrador'. No abre el modal.
+//
+// 2026-12-10 — La cotización se FECHA DE NUEVO al confirmarla. Una COT del
+// 03/12 que el cliente aprueba el 10/12 nace como PK del 10/12: la venta
+// ocurre cuando se confirma, no cuando se cotizó. Al mover la emisión se
+// arrastran dos cosas que si no se tocan quedan incoherentes:
+//   · fecha_validez → se recalcula desde hoy (hoy + días de validez de la
+//     serie PK). Si se dejara la vieja, el PK nacería ya vencido y saldría
+//     en rojo en la tabla desde el primer día.
+//   · tipo_cambio (solo USD) → se refresca al T.C. VENTA de hoy. El precio
+//     pactado en dólares NO cambia (subtotal/igv/total son de la moneda del
+//     PK); lo que se corrige es el factor con el que se convierte a soles en
+//     reportes y margen. Si la consulta falla, se deja el TC anterior y se
+//     avisa, en vez de inventar un número.
+// La fecha original de la cotización NO se guarda (decisión de negocio): el
+// N° de la cotización sí se conserva en cot_numero / cot_correlativo.
 window.confirmarCotizacionPK = async function (id) {
   if (!await exigirEmpresaDeTrabajo('packing', id, 'La cotización')) return
   try {
@@ -1318,12 +1335,47 @@ window.confirmarCotizacionPK = async function (id) {
     const serie = await serieDefault('PK')
     if (!serie) { showToast('Falta la serie PK', 'danger'); return }
     const base = siguienteCorrelativo(serie, await _maxCorrelativoPK(serie.serie))
-    if (!confirm(`¿Confirmar ${cot.numero}?\n\nSe le asigna el N° ${formatearNumero(serie, base)} (el siguiente libre) y pasa a PK en borrador.`)) return
+
+    // ── Refechado: emisión = hoy, validez = hoy + días de la serie ────────
+    const hoy = _hoy()
+    const validezNueva = _sumarDias(hoy, serie.dias_validez || 15)
+    const cambiaFecha = String(cot.fecha_emision || '') !== hoy
+
+    // ── T.C. de hoy (solo PK en dólares) ──────────────────────────────────
+    const tcViejo = parseFloat(cot.tipo_cambio) || 0
+    let tcNuevo = null, tcFallo = ''
+    if ((cot.moneda || '') === 'USD') {
+      try {
+        const r = await getTCVenta(hoy, { permitirApi: true })
+        if (r?.error || !r?.tc) tcFallo = r?.error || 'sin T.C. para hoy'
+        else tcNuevo = +Number(r.tc).toFixed(3)
+      } catch (e) { tcFallo = e.message }
+      if (tcNuevo && Math.abs(tcNuevo - tcViejo) < 0.0005) tcNuevo = null   // mismo TC: no se toca
+    }
+
+    const lineasConfirm = [
+      `¿Confirmar ${cot.numero}?`,
+      '',
+      `• Se le asigna el N° ${formatearNumero(serie, base)} (el siguiente libre) y pasa a PK en borrador.`,
+      cambiaFecha
+        ? `• Fecha de emisión: ${fechaDMY(cot.fecha_emision, '—')} → ${fechaDMY(hoy)} (la venta se confirma hoy).`
+        : `• Fecha de emisión: ${fechaDMY(hoy)} (sin cambio).`,
+      `• Validez: ${fechaDMY(cot.fecha_validez, '—')} → ${fechaDMY(validezNueva)} (${serie.dias_validez || 15} días desde hoy).`
+    ]
+    if (tcNuevo)      lineasConfirm.push(`• T.C. venta: ${tcViejo ? tcViejo.toFixed(3) : '—'} → ${tcNuevo.toFixed(3)} (el precio en US$ no cambia).`)
+    else if (tcFallo) lineasConfirm.push(`• T.C.: no se pudo consultar (${tcFallo}). Se mantiene ${tcViejo ? tcViejo.toFixed(3) : 'el actual'} — revísalo en el PK.`)
+    if (!confirm(lineasConfirm.join('\n'))) return
+
     let ok = null, ultimoError = null
     for (let intento = 0; intento < 5 && !ok; intento++) {
       const n = base + intento
       const { data, error } = await supabase.from('packing')
-        .update({ serie: serie.serie, correlativo: n, numero: formatearNumero(serie, n), estado: 'borrador', updated_at: new Date().toISOString() })
+        .update({
+          serie: serie.serie, correlativo: n, numero: formatearNumero(serie, n), estado: 'borrador',
+          fecha_emision: hoy, fecha_validez: validezNueva,
+          ...(tcNuevo ? { tipo_cambio: tcNuevo } : {}),
+          updated_at: new Date().toISOString()
+        })
         .eq('id', id).eq('estado', 'cotizacion').select().maybeSingle()
       if (error) { ultimoError = error; if (error.code === '23505') continue; break }   // 23505 = N° tomado por otro usuario
       ok = data
@@ -1331,7 +1383,12 @@ window.confirmarCotizacionPK = async function (id) {
     }
     if (!ok) throw new Error(ultimoError?.message || 'No se pudo asignar el correlativo')
     await registrarUsoSerie('PK', ok.serie, ok.correlativo)
-    showToast(`${cot.numero} confirmada → ${ok.numero} ✅`, 'success', 6000)
+    showToast(
+      `${cot.numero} confirmada → ${ok.numero} ✅ · emisión ${fechaDMY(hoy)}` +
+      (tcNuevo ? ` · T.C. ${tcNuevo.toFixed(3)}` : '') +
+      (tcFallo ? ' · ⚠ revisa el T.C.' : ''),
+      tcFallo ? 'warning' : 'success', tcFallo ? 9000 : 6000
+    )
     await renderPacking(true)
   } catch (e) { showToast('Error al confirmar: ' + e.message, 'danger', 8000) }
 }

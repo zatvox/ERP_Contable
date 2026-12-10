@@ -289,8 +289,16 @@
           </div>
 
           <!-- Punto de llegada (SUNAT RCP art. 19.2: dirección donde llega la mercadería; puede ser distinta del domicilio fiscal) -->
-          <div style="margin-top:12px; padding:12px 14px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-secondary);">
-            <strong style="display:block; margin-bottom:8px; color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em;">📍 Dirección de entrega (punto de llegada) *</strong>
+          <!-- 2026-12-10: encogido por defecto — se llena solo (PK → ficha del cliente) y el checkbox abre los campos. -->
+          <div style="margin-top:12px; padding:10px 14px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-secondary);">
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <strong style="color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.03em; white-space:nowrap;">📍 Dirección de entrega *</strong>
+              <span id="gdLlegadaResumen" style="flex:1; min-width:160px; font-size:0.9rem;"></span>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; cursor:pointer; white-space:nowrap;">
+                <input type="checkbox" id="gdLlegadaChk" onchange="window._gdLlegadaVer()"><span>Cambiar dirección</span>
+              </label>
+            </div>
+            <div id="gdLlegadaCampos" hidden style="margin-top:10px;">
             <div style="display:grid; grid-template-columns:2fr 1fr 1.4fr; gap:12px;">
               <div class="form-group" style="margin:0;"><label>Dirección *</label><input type="text" id="gdLlegadaDir" placeholder="Calle, número, referencia"></div>
               <div class="form-group" style="margin:0;"><label>Distrito</label><input type="text" id="gdLlegadaDistrito" placeholder="Ej.: Ate"></div>
@@ -301,11 +309,17 @@
               <div class="form-group" style="margin:0;"><label>Hora de salida del camión</label><input type="datetime-local" id="gdHoraSalida" title="Opcional: con ella el mapa anima el viaje del camión"></div>
             </div>
             <small id="gdLlegadaNota" style="display:block; margin-top:6px; color:var(--text-secondary);"></small>
+            </div>
           </div>
         </div>
 
         <div style="padding: 20px;">
-          <h4 style="margin-bottom: 15px;">Detalle de Productos a Despachar</h4>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:15px;">
+            <h4 style="margin:0;">Detalle de Productos a Despachar</h4>
+            <button type="button" class="btn btn-small btn-secondary" id="btnEditarLineasGuia" style="display:none;"
+                    onclick="window.activarEdicionLineasGuia()"
+                    title="Cambiar productos, cantidades, lotes o zonas: revierte el stock/kardex de esta guía y lo vuelve a aplicar">✏️ Editar líneas (recalcula stock)</button>
+          </div>
           <div id="tabla-detalle-guia-despacho">
             <p style="text-align:center; color:var(--text-secondary); padding:20px;">Selecciona una venta para ver sus productos pendientes.</p>
           </div>
