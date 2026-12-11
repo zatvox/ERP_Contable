@@ -2,7 +2,7 @@
 // compras/moneda-tc.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getTCCompra, textoAvisoTC } from '../sunat-api.js?v=23'
+import { getTCCompra, textoAvisoTC } from '../sunat-api.js?v=25'
 
 // ============================================================================
 // MONEDA Y TIPO DE CAMBIO EN LOS MODALES DE COMPRA

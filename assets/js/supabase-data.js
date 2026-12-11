@@ -2,7 +2,7 @@
 // SUPABASE-DATA.JS - Gestión de datos con Supabase
 // ============================================================================
 
-import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=23'
+import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=25'
 
 // Se re-exporta para que los módulos puedan explicar en pantalla por qué
 // falló un borrado (qué tabla sigue referenciando el registro).
@@ -724,13 +724,30 @@ export async function updateAccount(id, data) {
 }
 
 // Cuentas de gasto disponibles para selección manual (marcador __CUENTA_GASTO__)
+/**
+ * Cuentas que se pueden elegir al registrar un servicio o gasto.
+ *
+ * 2026-12-11: antes devolvía SOLO la clase 6 (tipo Gastos + naturaleza
+ * deudora). Un comprobante de servicio no siempre va a gasto — puede ir a un
+ * activo (un intangible, un adelanto), a una cuenta de orden o a un tributo —
+ * y con el filtro viejo esas cuentas no aparecían y había que crearlas
+ * duplicadas dentro de la clase 6.
+ *
+ * Ahora devuelve TODA cuenta imputable, de cualquier elemento:
+ *   · activa,
+ *   · de 5 dígitos o más (las de 2 a 4 son títulos del plan, no reciben
+ *     movimiento),
+ *   · y que sea HOJA: si otra cuenta cuelga de ella es de agrupación, y
+ *     cargarle un movimiento dispara la validación V36.
+ */
 export async function getCuentasGasto() {
   const accounts = await getAccounts()
-  return accounts.filter(a =>
-    a.activo !== false &&
-    (a.tipo === 'Gastos' || a.tipo === 'Gasto' || a.subgrupo === 'Gastos') &&
-    a.naturaleza_saldo === 'deudor'
-  )
+  const activas = accounts.filter(a => a.activo !== false && String(a.codigo || '').trim().length >= 5)
+  const codigos = activas.map(a => String(a.codigo).trim())
+  const esPadre = cod => codigos.some(c => c !== cod && c.startsWith(cod))
+  return activas
+    .filter(a => !esPadre(String(a.codigo).trim()))
+    .sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)))
 }
 
 // ============================================================================
@@ -2910,7 +2927,7 @@ export async function generarAsientoVenta(ventaId, userId) {
 //   pago : debe CxP   (USD × T.C. compra) vs  haber banco (USD × T.C. pago)
 // La diferencia va a 776111 (ganancia) o 6761111 (pérdida). Mismo T.C. → nada.
 // Cuentas del módulo Cobranzas, editables en ⚙️ Configuración (2026-10-07).
-import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=23'
+import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=25'
 export function ctaCob(key, porDefecto) {
   try { return String(_cfgModulo('cobranzas')?.[key] || porDefecto || '').trim() || porDefecto } catch (_) { return porDefecto }
 }

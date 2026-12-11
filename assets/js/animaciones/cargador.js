@@ -20,7 +20,7 @@
 //      del riel de los modales: saber en qué empresa estás sin leer nada.
 //
 // USO
-//   import { conCarga, actualizarCarga } from '../animaciones/index.js?v=23'
+//   import { conCarga, actualizarCarga } from '../animaciones/index.js?v=25'
 //
 //   await conCarga({ titulo: 'Importando compras', total: grupos.size }, async () => {
 //     for (const g of grupos) { ...; actualizarCarga() }
@@ -29,7 +29,7 @@
 // También sirve suelto: mostrarCarga() ... ocultarCarga(). Siempre en un
 // `finally`, para que un error no deje la pantalla tapada.
 
-import { ESTILOS_CARGA, estiloActual, guardarEstilo, estiloPorId } from './catalogo-animaciones.js?v=23'
+import { ESTILOS_CARGA, estiloActual, guardarEstilo, estiloPorId } from './catalogo-animaciones.js?v=25'
 
 const RUTA_CSS = 'assets/css/animaciones.css'
 
@@ -59,7 +59,7 @@ function _esc(s) {
 // contexto, o la página no lo carga, el cargador igual funciona en gris.
 async function _empresaActual() {
   try {
-    const mod = await import('../empresa.js?v=23')
+    const mod = await import('../empresa.js?v=25')
     const id = mod.empresaTrabajo?.()
     const e = id != null ? mod.empresaById?.(id) : null
     if (e) {

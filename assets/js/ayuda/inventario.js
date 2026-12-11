@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js?v=23'
+import { E } from '../shared/ayuda.js?v=25'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('inv.prod', T('productos'), 'Productos', 'Tu catálogo: cada producto con su familia, unidad, partida y estado.', ['Un producto se organiza en **familia → categoría → marca**. La **partida** arancelaria se usa en importaciones.'], { q: true }),

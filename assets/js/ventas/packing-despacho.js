@@ -11,10 +11,10 @@
 //   3. Panel de ganancia con efecto HUD según el margen (objetivo/mínimo del CRM).
 // packing.js solo llama a las funciones exportadas; aquí vive toda la lógica nueva.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { formatNumber } from '../helpers.js?v=23'
-import { S } from './state.js?v=23'
-import { coordsDeMaps, coordsDeTexto } from '../shared/maps-coords.js?v=23'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { formatNumber } from '../helpers.js?v=25'
+import { S } from './state.js?v=25'
+import { coordsDeMaps, coordsDeTexto } from '../shared/maps-coords.js?v=25'
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const _$ = id => document.getElementById(id)
@@ -35,7 +35,7 @@ function _cargarCss() {
   if (document.getElementById('css-pk-despacho')) return
   const l = document.createElement('link')
   l.id = 'css-pk-despacho'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/packing-despacho.css?v=23', import.meta.url).href
+  l.href = new URL('../../css/packing-despacho.css?v=25', import.meta.url).href
   document.head.appendChild(l)
 }
 const _emp = () => _empresaDoc ?? empresaTrabajoCtx()

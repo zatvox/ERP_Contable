@@ -7,10 +7,10 @@
 // Compra), el estado (Confirmar Proforma) y el incoterm cuando ya hay CI (se
 // cambia en "Editar CI" para no descuadrar el desglose de flete y seguro).
 // ============================================================================
-import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=23'
-import { validarCamposPI } from './pi-validaciones.js?v=23'
+import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
+import { validarCamposPI } from './pi-validaciones.js?v=25'
 
 const MODAL = 'modal-ver-pi'
 const INCOTERMS = ['EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CIP', 'CPT', 'DAP', 'DDP']

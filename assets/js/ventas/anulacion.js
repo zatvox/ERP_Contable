@@ -1,19 +1,19 @@
-import { fechaDMY } from '../helpers.js?v=23'
+import { fechaDMY } from '../helpers.js?v=25'
 // ============================================================================
 // ventas/anulacion.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getLoteById, getVentaById, updateVenta, getCuentasCobrarByVenta, updateCuentaCobrar, reversarAsiento, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=23'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=23'
-import { abrirModalAnulacion, camposAnulacion, estaAnulado, ESTADO_COMPROBANTE } from '../anulacion.js?v=23'
-import { esNota, getMotivosNota } from '../notas.js?v=23'
-import { _recalcularEstadoDespachoVenta, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=23'
-import { _repVentasListos } from './reportes.js?v=23'
-import { _guiaEstaVigente } from './ventas-editar.js?v=23'
-import { _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=23'
-import { supabase } from '../supabase-client.js?v=23'
-import { resolverAviso } from '../shared/campanita.js?v=23'
-import { revertirVinculosNota, estadoCxC } from '../shared/notas-letras.js?v=23'
+import { getLoteById, getVentaById, updateVenta, getCuentasCobrarByVenta, updateCuentaCobrar, reversarAsiento, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=25'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=25'
+import { abrirModalAnulacion, camposAnulacion, estaAnulado, ESTADO_COMPROBANTE } from '../anulacion.js?v=25'
+import { esNota, getMotivosNota } from '../notas.js?v=25'
+import { _recalcularEstadoDespachoVenta, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=25'
+import { _repVentasListos } from './reportes.js?v=25'
+import { _guiaEstaVigente } from './ventas-editar.js?v=25'
+import { _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=25'
+import { supabase } from '../supabase-client.js?v=25'
+import { resolverAviso } from '../shared/campanita.js?v=25'
+import { revertirVinculosNota, estadoCxC } from '../shared/notas-letras.js?v=25'
 
 // ─── PK de origen de una factura/boleta (2026-11-05) ─────────────────────────
 // Regla de Luis: si la factura cubre TODO el PK (1 PK = 1 factura), al anularla el PK también
@@ -260,7 +260,7 @@ window.verMotivoAnulacion = async function (tipo, id) {
 }
 
 export function _invalidarCacheVentas() {
-  import('../data-cache.js?v=23').then(({ invalidarVarios }) => {
+  import('../data-cache.js?v=25').then(({ invalidarVarios }) => {
     invalidarVarios(['ventas', 'detalle_ventas', 'cuentas_cobrar', 'lotes', 'stock_ubicaciones', 'kardex'])
   }).catch(() => {})
   Object.keys(_repVentasListos).forEach(k => { _repVentasListos[k] = false })

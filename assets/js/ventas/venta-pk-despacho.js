@@ -11,10 +11,10 @@
 // SQL 146: ventas.packing_ref, termino_despacho, despacho_direccion,
 //          despacho_distrito, despacho_maps_url.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=23'
-import { fechaDMY, formatNumber } from '../helpers.js?v=23'
-import { S } from './state.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=25'
+import { fechaDMY, formatNumber } from '../helpers.js?v=25'
+import { S } from './state.js?v=25'
 
 // Dirección de la ficha del cliente, por prefijo de modal (2026-12-10): es la
 // que se usa cuando el campo Dirección va vacío, así que hay que poder verla

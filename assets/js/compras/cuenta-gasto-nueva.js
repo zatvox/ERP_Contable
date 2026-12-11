@@ -28,16 +28,100 @@
 // en csCuentaGasto.
 // ============================================================================
 
-import { getAccountsDeEmpresa } from '../supabase-data.js?v=23'
-import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { nombreEmpresa } from '../empresa.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { refrescarBuscador } from '../buscador-select.js?v=23'
-import { _escCompras as esc } from './buscadores.js?v=23'
+import { getAccountsDeEmpresa } from '../supabase-data.js?v=25'
+import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { nombreEmpresa } from '../empresa.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { refrescarBuscador } from '../buscador-select.js?v=25'
+import { _escCompras as esc } from './buscadores.js?v=25'
 
 // Grupos oficiales (PCGE) ofrecidos. Los de 60/61/69 NO están (bloqueados).
+// ── Catálogo de grupos del PCGE (3 dígitos), por elemento ──────────────────
+// 2026-12-11: antes solo estaban los de la clase 6. Un comprobante no siempre
+// va a gasto, así que ahora se puede crear la cuenta en cualquier elemento.
+// `aviso` sale como nota al elegir el grupo; `bloqueado` lo deja fuera de la
+// lista porque esas cuentas las alimenta otro módulo y crearlas a mano
+// descuadra el costo.
+const ELEMENTOS = [
+  ['1', 'Activo disponible y exigible'],
+  ['2', 'Activo realizable'],
+  ['3', 'Activo inmovilizado'],
+  ['4', 'Pasivo'],
+  ['5', 'Patrimonio'],
+  ['6', 'Gastos por naturaleza'],
+  ['7', 'Ingresos'],
+  ['8', 'Saldos intermediarios de gestión'],
+  ['9', 'Contabilidad analítica de explotación']
+]
+
 const GRUPOS = [
+  // ── Elemento 1 · Activo disponible y exigible ────────────────────────────
+  { cod: '101', nombre: 'Caja' },
+  { cod: '104', nombre: 'Cuentas corrientes en instituciones financieras' },
+  { cod: '105', nombre: 'Organismos financieros — cuentas transitorias' },
+  { cod: '106', nombre: 'Depósitos en instituciones financieras' },
+  { cod: '107', nombre: 'Fondos sujetos a restricción (detracciones, garantías)' },
+  { cod: '121', nombre: 'Facturas, boletas y otros comprobantes por cobrar' },
+  { cod: '122', nombre: 'Anticipos de clientes' },
+  { cod: '123', nombre: 'Letras por cobrar' },
+  { cod: '141', nombre: 'Cuentas por cobrar al personal' },
+  { cod: '142', nombre: 'Cuentas por cobrar a accionistas y directores' },
+  { cod: '161', nombre: 'Préstamos a terceros' },
+  { cod: '162', nombre: 'Reclamaciones a terceros' },
+  { cod: '167', nombre: 'Tributos por acreditar (IGV e Impuesto a la Renta)' },
+  { cod: '168', nombre: 'Otras cuentas por cobrar diversas' },
+  { cod: '181', nombre: 'Servicios y otros contratados por anticipado' },
+  { cod: '191', nombre: 'Estimación de cuentas de cobranza dudosa' },
+  // ── Elemento 2 · Activo realizable ───────────────────────────────────────
+  { cod: '201', nombre: 'Mercaderías', bloqueado: 'El stock de mercadería lo mueven Inventario y el costeo. Crear la cuenta a mano descuadra el costo.' },
+  { cod: '251', nombre: 'Materiales auxiliares' },
+  { cod: '252', nombre: 'Suministros (combustibles, repuestos, envases)' },
+  { cod: '281', nombre: 'Mercaderías por recibir / existencias en tránsito' },
+  // ── Elemento 3 · Activo inmovilizado ─────────────────────────────────────
+  { cod: '331', nombre: 'Terrenos' },
+  { cod: '332', nombre: 'Edificaciones' },
+  { cod: '333', nombre: 'Maquinaria y equipo de explotación' },
+  { cod: '334', nombre: 'Unidades de transporte' },
+  { cod: '335', nombre: 'Muebles y enseres' },
+  { cod: '336', nombre: 'Equipos diversos (cómputo, comunicación)' },
+  { cod: '337', nombre: 'Herramientas y unidades de reemplazo' },
+  { cod: '343', nombre: 'Programas de computadora (software)' },
+  { cod: '349', nombre: 'Otros activos intangibles' },
+  { cod: '373', nombre: 'Intereses diferidos (letras, financiamiento)' },
+  { cod: '391', nombre: 'Depreciación acumulada' },
+  // ── Elemento 4 · Pasivo ──────────────────────────────────────────────────
+  { cod: '401', nombre: 'Gobierno central (IGV, Renta, ITAN)' },
+  { cod: '403', nombre: 'Instituciones públicas (EsSalud, ONP, SENATI)' },
+  { cod: '411', nombre: 'Remuneraciones por pagar' },
+  { cod: '413', nombre: 'Participaciones de los trabajadores por pagar' },
+  { cod: '415', nombre: 'Beneficios sociales de los trabajadores por pagar (CTS)' },
+  { cod: '417', nombre: 'Administradoras de fondos de pensiones (AFP)' },
+  { cod: '421', nombre: 'Facturas, boletas y otros comprobantes por pagar' },
+  { cod: '422', nombre: 'Anticipos a proveedores' },
+  { cod: '423', nombre: 'Letras por pagar' },
+  { cod: '424', nombre: 'Honorarios por pagar' },
+  { cod: '441', nombre: 'Accionistas — préstamos' },
+  { cod: '451', nombre: 'Préstamos de instituciones financieras' },
+  { cod: '452', nombre: 'Contratos de arrendamiento financiero' },
+  { cod: '455', nombre: 'Costos de financiación por pagar' },
+  { cod: '465', nombre: 'Pasivos por compra de activo inmovilizado' },
+  { cod: '469', nombre: 'Otras cuentas por pagar diversas' },
+  { cod: '471', nombre: 'Anticipos recibidos' },
+  { cod: '489', nombre: 'Otras provisiones' },
+  // ── Elemento 5 · Patrimonio ──────────────────────────────────────────────
+  { cod: '501', nombre: 'Capital social' },
+  { cod: '522', nombre: 'Capital adicional — aportes de socios' },
+  { cod: '582', nombre: 'Reserva legal' },
+  { cod: '591', nombre: 'Utilidades no distribuidas' },
+  { cod: '592', nombre: 'Pérdidas acumuladas' },
+  // ── Elemento 6 · Gastos por naturaleza ───────────────────────────────────
+  { cod: '601', nombre: 'Compras de mercaderías', bloqueado: 'Las compras de mercadería las registra el módulo de Compras con su costeo.' },
   { cod: '609', nombre: 'Costos vinculados con las compras', aviso: 'Flete, seguro y derechos de aduana de una compra de mercadería son costo del inventario (NIC 2), no gasto: normalmente se cargan por el costeo de importaciones. Crea aquí solo si tu contador lo indica.' },
+  { cod: '611', nombre: 'Variación de existencias', bloqueado: 'La variación de existencias la calcula el costeo de inventario.' },
+  { cod: '621', nombre: 'Remuneraciones' },
+  { cod: '622', nombre: 'Otras remuneraciones' },
+  { cod: '627', nombre: 'Seguridad, previsión social y otras contribuciones' },
+  { cod: '629', nombre: 'Beneficios sociales de los trabajadores (CTS)' },
   { cod: '631', nombre: 'Transporte, correos y gastos de viaje' },
   { cod: '632', nombre: 'Asesoría y consultoría' },
   { cod: '633', nombre: 'Producción encargada a terceros' },
@@ -50,13 +134,55 @@ const GRUPOS = [
   { cod: '641', nombre: 'Tributos — gobierno central' },
   { cod: '643', nombre: 'Tributos — gobierno local' },
   { cod: '651', nombre: 'Seguros' },
+  { cod: '652', nombre: 'Regalías' },
   { cod: '653', nombre: 'Suscripciones' },
   { cod: '654', nombre: 'Licencias y derechos de vigencia' },
+  { cod: '655', nombre: 'Costo neto de enajenación de activos / activos menores' },
   { cod: '656', nombre: 'Suministros' },
+  { cod: '658', nombre: 'Gestión medioambiental' },
   { cod: '659', nombre: 'Otras cargas de gestión' },
   { cod: '671', nombre: 'Gastos en operaciones de endeudamiento y otros' },
-  { cod: '679', nombre: 'Otros gastos financieros (comisiones bancarias)' }
-]
+  { cod: '673', nombre: 'Intereses por préstamos y otras obligaciones' },
+  { cod: '675', nombre: 'Descuentos concedidos por pronto pago' },
+  { cod: '676', nombre: 'Diferencia de cambio — pérdida' },
+  { cod: '679', nombre: 'Otros gastos financieros (comisiones bancarias)' },
+  { cod: '681', nombre: 'Depreciación del ejercicio' },
+  { cod: '684', nombre: 'Valuación de activos — estimación de cobranza dudosa' },
+  { cod: '686', nombre: 'Otras provisiones de gestión' },
+  { cod: '691', nombre: 'Costo de ventas — mercaderías', bloqueado: 'El costo de ventas lo genera la guía de despacho con el costo del lote.' },
+  // ── Elemento 7 · Ingresos ────────────────────────────────────────────────
+  { cod: '701', nombre: 'Venta de mercaderías' },
+  { cod: '704', nombre: 'Prestación de servicios' },
+  { cod: '707', nombre: 'Descuentos, rebajas y bonificaciones concedidos' },
+  { cod: '731', nombre: 'Descuentos y bonificaciones obtenidos' },
+  { cod: '751', nombre: 'Servicios en beneficio del personal' },
+  { cod: '754', nombre: 'Alquileres ganados' },
+  { cod: '755', nombre: 'Recuperación de cuentas de cobranza dudosa' },
+  { cod: '759', nombre: 'Otros ingresos de gestión' },
+  { cod: '772', nombre: 'Rendimientos ganados (intereses por letras)' },
+  { cod: '775', nombre: 'Descuentos obtenidos por pronto pago' },
+  { cod: '776', nombre: 'Diferencia de cambio — ganancia' },
+  { cod: '779', nombre: 'Otros ingresos financieros' },
+  // ── Elemento 8 · Saldos intermediarios ───────────────────────────────────
+  { cod: '881', nombre: 'Impuesto a la renta — corriente' },
+  { cod: '882', nombre: 'Impuesto a la renta — diferido' },
+  // ── Elemento 9 · Contabilidad analítica ──────────────────────────────────
+  { cod: '911', nombre: 'Costos por distribuir' },
+  { cod: '921', nombre: 'Costo de servicios' },
+  { cod: '941', nombre: 'Gastos de administración' },
+  { cod: '951', nombre: 'Gastos de ventas' },
+  { cod: '971', nombre: 'Gastos financieros' }
+].filter(g => !g.bloqueado)
+
+/** Naturaleza y clasificación que corresponde al elemento del código. */
+const POR_ELEMENTO = {
+  '1': ['Activo', 'Balance', 'deudor'], '2': ['Activo', 'Balance', 'deudor'],
+  '3': ['Activo', 'Balance', 'deudor'], '4': ['Pasivo', 'Balance', 'acreedor'],
+  '5': ['Patrimonio', 'Balance', 'acreedor'], '6': ['Gastos', 'Resultado', 'deudor'],
+  '7': ['Ingresos', 'Resultado', 'acreedor'], '8': ['Resultado', 'Resultado', 'acreedor'],
+  '9': ['Orden', 'Orden', 'deudor']
+}
+const nombreElemento = c => (ELEMENTOS.find(e => e[0] === String(c)[0]) || [, ''])[1]
 
 const norm = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim()
 const esClase6 = a => String(a.codigo || '').trim().startsWith('6')
@@ -81,27 +207,39 @@ export function sugerirCodigoCuentaGasto(grupo, cuentas) {
   return cod.startsWith(grupo) && cod.length === largo ? cod : ''   // '' = se agotó la serie: escribir a mano
 }
 
-/** Fila a insertar: clona la cuenta hermana más cercana (hereda clasificación). */
+/**
+ * Fila a insertar.
+ *
+ * Se clona la cuenta HERMANA más cercana (misma subcuenta, si no mismo grupo)
+ * para heredar las convenciones del plan de la empresa. Pero la naturaleza y
+ * el tipo salen del ELEMENTO del código, no de la hermana: antes todo se
+ * forzaba a 'deudor' porque solo se creaban cuentas de la clase 6, y ahora
+ * una cuenta en 4xx tiene que nacer acreedora o el balance sale al revés.
+ */
 function _filaNueva({ grupo, codigo, nombre, empresaId }, cuentas) {
   const g = GRUPOS.find(x => x.cod === grupo)
-  const c6 = cuentas.filter(a => esClase6(a) && a.naturaleza_saldo === 'deudor')
-  const hermana = c6.find(a => String(a.codigo).trim().startsWith(grupo)) ||
-                  c6.find(a => String(a.codigo).trim().startsWith(grupo.slice(0, 2))) || c6[0]
-  if (!hermana) throw new Error('No hay ninguna cuenta de gasto en tu plan para tomar como modelo.')
-  const mismoGrupo = String(hermana.codigo).trim().startsWith(grupo)
+  const el = String(codigo)[0]
+  const [tipo, categoria, naturaleza] = POR_ELEMENTO[el] || ['Otro', 'Balance', 'deudor']
+
+  // Hermana: primero del mismo grupo de 3, luego de la misma clase de 2.
+  const delElemento = cuentas.filter(a => String(a.codigo).trim()[0] === el)
+  const hermana = delElemento.find(a => String(a.codigo).trim().startsWith(grupo)) ||
+                  delElemento.find(a => String(a.codigo).trim().startsWith(grupo.slice(0, 2))) || null
+  const mismoGrupo = !!hermana && String(hermana.codigo).trim().startsWith(grupo)
   const padreExiste = cuentas.some(a => String(a.codigo).trim() === grupo)
+
   return {
     codigo, nombre,
-    tipo: hermana.tipo,
-    categoria_balance: hermana.categoria_balance,
-    nivel: hermana.nivel,
-    codigo_padre: padreExiste ? grupo : (mismoGrupo && hermana.codigo_padre ? hermana.codigo_padre : grupo),
+    tipo:              hermana?.tipo ?? tipo,
+    categoria_balance: hermana?.categoria_balance ?? categoria,
+    nivel:             hermana?.nivel ?? Math.min(String(codigo).length, 9),
+    codigo_padre: padreExiste ? grupo : (mismoGrupo && hermana?.codigo_padre ? hermana.codigo_padre : grupo),
     moneda: 'PEN',
     permite_conciliacion: false,
-    grupo_reporte: hermana.grupo_reporte,
-    subgrupo: hermana.subgrupo,
-    subgrupo_fino: mismoGrupo ? hermana.subgrupo_fino : g.nombre,
-    naturaleza_saldo: 'deudor',
+    grupo_reporte:  hermana?.grupo_reporte ?? tipo,
+    subgrupo:       hermana?.subgrupo ?? String(codigo).slice(0, 2),
+    subgrupo_fino:  mismoGrupo ? hermana.subgrupo_fino : (g?.nombre || ''),
+    naturaleza_saldo: naturaleza,
     saldo_debe: 0, saldo_haber: 0, activo: true,
     empresa_id: empresaId
   }
@@ -115,17 +253,21 @@ function _asegurarModal() {
   <div id="modal-cuenta-gasto" class="modal" style="z-index:2500;">
     <div class="modal-content" style="width:min(96vw, 560px); max-width:min(96vw, 560px);">
       <div class="modal-header">
-        <h3 class="modal-title">➕ Nueva cuenta de gasto</h3>
+        <h3 class="modal-title">➕ Nueva cuenta contable</h3>
         <button class="modal-close" onclick="closeModal('modal-cuenta-gasto')">&times;</button>
       </div>
       <div style="padding:14px 20px;">
         <div class="form-group">
-          <label>Grupo (plan contable) *</label>
+          <label>Grupo del plan contable *</label>
           <select id="cgGrupo" onchange="window._cgGrupoCambio()">
-            <option value="">— Elige el tipo de gasto —</option>
-            ${GRUPOS.map(g => `<option value="${g.cod}">${g.cod} · ${esc(g.nombre)}</option>`).join('')}
+            <option value="">— Elige el grupo —</option>
+            ${ELEMENTOS.map(([el, nom]) => {
+              const dentro = GRUPOS.filter(g => g.cod[0] === el)
+              return dentro.length ? `<optgroup label="Elemento ${el} · ${esc(nom)}">${
+                dentro.map(g => `<option value="${g.cod}">${g.cod} · ${esc(g.nombre)}</option>`).join('')}</optgroup>` : ''
+            }).join('')}
           </select>
-          <small style="color:var(--text-secondary);">La cuenta nueva cuelga de este grupo. No se crean cuentas en 60, 61 ni 69: las mueven inventario y costeo.</small>
+          <small style="color:var(--text-secondary);">La cuenta nueva cuelga de este grupo. No aparecen 201, 601, 611 ni 691: esas las mueven Inventario y el costeo, y crearlas a mano descuadra el costo.</small>
         </div>
         <div id="cgAviso" class="dm-nota" style="display:none; margin-bottom:10px;"></div>
         <div class="form-group">
@@ -176,7 +318,15 @@ window._cgResumen = function () {
   const grupo = $('cgGrupo').value, cod = $('cgCodigo').value.trim(), nom = $('cgNombre').value.trim()
   const g = GRUPOS.find(x => x.cod === grupo)
   $('cgResumen').innerHTML = g
-    ? `Se creará <strong>${esc(cod || '—')}</strong> · ${esc(nom || '—')}<br>Gasto de naturaleza <strong>deudora</strong>, en <strong>PEN</strong>, dentro de <strong>${g.cod} ${esc(g.nombre)}</strong>.<br>Se crea <strong>solo en ${esc(_empresaId ? nombreEmpresa(_empresaId) : 'la empresa de trabajo')}</strong>: desde el SQL 195 cada empresa tiene su propio plan de cuentas.`
+    ? (() => {
+        const el = String(cod || g.cod)[0]
+        const [tipo, , nat] = POR_ELEMENTO[el] || ['Otro', '', 'deudor']
+        return `Se creará <strong>${esc(cod || '—')}</strong> · ${esc(nom || '—')}<br>
+          Cuenta de <strong>${esc(tipo)}</strong>, naturaleza <strong>${nat === 'deudor' ? 'deudora' : 'acreedora'}</strong>,
+          en <strong>PEN</strong>, dentro de <strong>${g.cod} ${esc(g.nombre)}</strong>
+          (elemento ${el} · ${esc(nombreElemento(cod || g.cod))}).<br>
+          Se crea <strong>solo en ${esc(_empresaId ? nombreEmpresa(_empresaId) : 'la empresa de trabajo')}</strong>: desde el SQL 195 cada empresa tiene su propio plan de cuentas.`
+      })()
     : 'Elige el grupo para ver el código sugerido.'
 }
 
@@ -216,7 +366,7 @@ window._cgGuardar = async function () {
     window.closeModal('modal-cuenta-gasto')
     showToast(`Cuenta ${v.cod} creada`, 'success')
     // Refresca el selector del modal de servicio y deja la cuenta elegida
-    const { cargarCuentasGastoSelect } = await import('./formularios.js?v=23')
+    const { cargarCuentasGastoSelect } = await import('./formularios.js?v=25')
     await cargarCuentasGastoSelect()
     const sel = $('csCuentaGasto')
     if (sel) { sel.value = v.cod; refrescarBuscador(sel) }
@@ -247,7 +397,7 @@ export async function montarCuentasGastoConfig(contenedorId) {
       </div>
       <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
         <input type="text" id="${contenedorId}-q" value="${esc($(contenedorId + '-q')?.value || '')}" placeholder="Buscar cuenta o código…" style="max-width:260px;">
-        <button type="button" class="btn btn-primary btn-small" id="${contenedorId}-nueva">➕ Nueva cuenta de gasto</button>
+        <button type="button" class="btn btn-primary btn-small" id="${contenedorId}-nueva">➕ Nueva cuenta contable</button>
         <small style="color:var(--text-secondary);">${vis.length} de ${cuentas.length} cuentas de la clase 6</small>
       </div>
       <div style="max-height:320px; overflow:auto;">

@@ -15,8 +15,8 @@
 //   o mostrará una NC como si hubieras vendido más.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=23'
-import { getCurrentUser } from './auth-supabase.js?v=23'
+import { supabase } from './supabase-client.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=25'
 
 export const TIPO_NC = '07'
 export const TIPO_ND = '08'

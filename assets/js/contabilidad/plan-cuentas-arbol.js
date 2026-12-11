@@ -14,10 +14,10 @@
 // miran: saldo inicial, movimiento del período, saldo final — y el peso de cada
 // cuenta dentro de su grupo, que es lo que revela dónde está el dinero.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=23'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=25'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -387,7 +387,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
   })
   host.querySelector('#pc-excel')?.addEventListener('click', exportarPlanExcel)
   host.querySelector('#pc-importar')?.addEventListener('click', async () => {
-    const m = await import('./importar-plan.js?v=23')
+    const m = await import('./importar-plan.js?v=25')
     m.abrirImportadorPlanCuentas()
   })
   await ver()
@@ -396,7 +396,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
 export async function exportarPlanExcel() {
   if (!_ultimo?.secciones?.length) { showToast('Primero genera la vista', 'warning'); return }
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=23')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=25')
     const columnas = [
       { h: 'Cuenta', w: 52 },
       { h: 'Inicial Debe',  w: 14, fmt: 'money', align: 'right' },

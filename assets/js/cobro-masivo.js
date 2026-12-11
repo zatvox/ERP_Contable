@@ -24,15 +24,15 @@
 // que sobra se guarda en un termo (saldo a favor) para la próxima vez.
 // ============================================================================
 
-import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=23'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=23'
-import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=23'
-import { getTipoCambioDia } from './sunat-api.js?v=23'
-import { getCurrentUser } from './auth-supabase.js?v=23'
-import { marcarTC } from './shared/tc-fecha.js?v=23'
-import { getModuloConfig } from './config-modulo.js?v=23'
+import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=25'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=25'
+import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=25'
+import { getTipoCambioDia } from './sunat-api.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=25'
+import { marcarTC } from './shared/tc-fecha.js?v=25'
+import { getModuloConfig } from './config-modulo.js?v=25'
 // Vouchers subidos desde la app (SQL 193/210): se ven aquí y se usan como depósito
-import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=23'
+import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=25'
 
 let C = null          // contexto que entrega cobranzas.js (funciones internas)
 let _st = null        // estado del modal
@@ -854,7 +854,15 @@ window.confirmarCobroMasivo = async function () {
       }).select().single())
     } catch (e) { errores.push(`${s.label}: ${e.message}`); continue }
     lotes.push({ s, lote })
+    // Todo o nada por voucher (2026-12-11): se anota lo que se va creando para
+    // poder deshacerlo si algo falla. Antes, si los cobros fallaban, el lote y
+    // el movimiento bancario se creaban igual → quedaba plata en el banco sin
+    // aplicar a ninguna factura, y el voucher "existía" pero no se veía en
+    // Cobros Registrados (caso AGAMA, L122/L123).
+    const creadosVoucher = { cobros: [], abonos: [] }
+    let falloVoucher = null
     for (const a of asig.filter(x => x.s.k === s.k)) {
+      if (falloVoucher) break
       const f = a.f
       try {
         if (f.tipo === 'factura') {
@@ -867,20 +875,62 @@ window.confirmarCobroMasivo = async function () {
             moneda: f.moneda, tipo_cambio: tcDoc, medio_pago: v.medio, referencia: (v.numOp || '').trim() || `Recibo L${lote.id}`,
             banco_id: parseInt(v.bancoId), numero_operacion: (v.numOp || '').trim() || null, monto_retencion: ret, lote_id: lote.id
           })
-          if (!cobro?.id) throw new Error('no se pudo crear el cobro (revisa la consola)')
+          // insert() devuelve null y se traga el error de la BD; ultimoErrorInsert()
+          // guarda el motivo real (constraint, RLS, NOT NULL…). Sin esto el usuario
+          // solo veía "revisa la consola" y el error se perdía.
+          if (!cobro?.id) throw new Error('no se pudo crear el cobro — ' + (ultimoErrorInsert()?.mensaje || 'la base de datos lo rechazó sin detalle (revisa la consola)'))
           primerCobroId ||= cobro.id
           lote._primerCobro ||= cobro.id
+          creadosVoucher.cobros.push(cobro)
           await C.aplicarEfectosCobro(cobro, f.obj, { sinMov: true })
         } else {
-          await C.registrarAbonoLetra(f.obj, {
+          const rAb = await C.registrarAbonoLetra(f.obj, {
             ubicacion: 'cartera', medio: v.medio, bancoId: parseInt(v.bancoId), fecha: fechaDe(f, v.fecha), numOp: (v.numOp || '').trim() || null, recibo: recDe(f),
             tcDia: parseFloat(v.tc) || parseFloat(f.obj.tipo_cambio) || 1,
             amort: a.montoDoc, interes: 0, portes: 0, comision: 0, otros: 0, obs: `Recibo${recDe(f) ? ' ' + recDe(f) : ''} L${lote.id}`, sinMov: true, loteId: lote.id
           })
+          if (rAb?.ab?.id) creadosVoucher.abonos.push(rAb.ab)   // para poder deshacerlo si falla otra línea del voucher
           f.obj = (await C.getLetra(f.obj.id)) || f.obj   // monto_pagado fresco para el siguiente voucher
         }
         hechos.push(`${f.doc} (${s.corto})`)
-      } catch (e) { console.error('recibo', f.doc, e); errores.push(`${f.doc} (${s.corto}): ${e.message}`) }
+      } catch (e) { console.error('recibo', f.doc, e); falloVoucher = `${f.doc} (${s.corto}): ${e.message}` }
+    }
+
+    // ── Falló algo de este voucher → se deshace ENTERO y se corta ──────────
+    // No se crea el movimiento bancario: sin él no entra plata fantasma al
+    // banco, y al borrar el lote no queda ningún huérfano que limpiar.
+    if (falloVoucher) {
+      const avisosRev = []
+      for (const c of creadosVoucher.cobros) {
+        try {
+          const r = await C.revertirEfectosCP('cobro', c)
+          avisosRev.push(...(r.avisos || []))
+          if (!(await deleteCobro(c.id))) avisosRev.push(`el cobro #${c.id} no se pudo eliminar`)
+          else if (r.asiento?.id) { try { await eliminarAsientoContable(r.asiento.id) } catch (e2) { avisosRev.push('asiento: ' + e2.message) } }
+        } catch (e2) { avisosRev.push(`al revertir el cobro #${c.id}: ${e2.message}`) }
+      }
+      for (const ab of creadosVoucher.abonos) {
+        try {
+          const lt = await C.getLetra(ab.letra_id)
+          avisosRev.push(...(await C.revertirContableAbono(ab, lt)))
+          await supabase.from('letras_abonos').delete().eq('id', ab.id)
+          if (lt) await C.recalcularLetra(lt, ab.estado_previo)
+        } catch (e2) { avisosRev.push(`al revertir el abono de la letra #${ab.letra_id}: ${e2.message}`) }
+      }
+      try { await supabase.from('cobros_lote').delete().eq('id', lote.id) } catch (e2) { avisosRev.push(`el voucher L${lote.id} no se pudo borrar: ${e2.message}`) }
+      lotes.pop()
+      // Lo que ya se aplicó con los vouchers ANTERIORES queda (son depósitos
+      // reales ya cuadrados); se dice cuáles para que se pueda deshacer el
+      // recibo desde Cobros Registrados si se quiere rehacer todo.
+      errores.push(falloVoucher)
+      const yaOk = lotes.map(x => `L${x.lote.id}`).join(', ')
+      showToast(
+        `⛔ No se registró el voucher ${s.label}: ${falloVoucher}\n\nSe deshizo completo (sin movimiento bancario), no quedó nada a medias.` +
+        (yaOk ? ` Los vouchers ya aplicados (${yaOk}) sí quedaron: deshaz el recibo desde Cobros Registrados si quieres rehacerlo todo.` : ''),
+        'danger', 16000
+      )
+      if (avisosRev.length) showToast('⚠️ Al deshacer el voucher: ' + avisosRev.join('; '), 'warning', 12000)
+      break
     }
     const mov = await C.registrarMov({
       bancoId: parseInt(v.bancoId), tipo: 'ingreso', fecha: v.fecha, categoria: 'Cobranza clientes',
@@ -925,7 +975,7 @@ window.confirmarCobroMasivo = async function () {
         referencia: `Saldo a favor #${a.s.ref.id}`, banco_id: null, monto_retencion: ret, lote_id: loteAncla,
         saldo_favor_id: a.s.ref.id, saldo_favor_monto: a.montoSrc
       })
-      if (!cobro?.id) throw new Error('no se pudo crear el cobro con saldo a favor (¿falta el SQL 151?)')
+      if (!cobro?.id) throw new Error('no se pudo crear el cobro con saldo a favor — ' + (ultimoErrorInsert()?.mensaje || '¿falta el SQL 151?'))
       primerCobroId ||= cobro.id
       await C.aplicarEfectosCobro(cobro, f.obj, { sinMov: true })
       hechos.push(`${f.doc} (saldo a favor)`)
@@ -963,7 +1013,11 @@ window.confirmarCobroMasivo = async function () {
 }
 
 // ── Deshacer (recibo / lote completo) ────────────────────────────────────────
-window.deshacerCobroMasivo = async function (loteId) {
+// opts.sinConfirm: lo usa el borrado masivo de Cobros Registrados, que ya
+// pidió una sola confirmación por todo lo seleccionado. opts.silencioso: no
+// refresca ni muestra toast por cada uno (el que llama lo hace al final).
+window.deshacerCobroMasivo = async function (loteId, opts = {}) {
+  const { sinConfirm = false, silencioso = false } = opts
   try {
     const lote0 = await _sb(supabase.from('cobros_lote').select('*').eq('id', loteId).single())
     const lotes = lote0.grupo_recibo ? await _sb(supabase.from('cobros_lote').select('*').eq('grupo_recibo', lote0.grupo_recibo)) : [lote0]
@@ -980,7 +1034,7 @@ window.deshacerCobroMasivo = async function (loteId) {
     if (usados.length) { showToast(`⛔ El saldo a favor que generó este recibo ya se usó en otra cobranza (saldo #${usados.map(s => s.id).join(', #')}). Deshaz primero esa cobranza.`, 'danger', 10000); return }
     const docs = [...cobros.map(c => `${C.descDoc(C.cxc().find(x => x.id === c.cxc_id) || {}) || 'cobro #' + c.id}${c.medio_pago === 'saldo_favor' ? ' (con saldo a favor)' : ''}`), ...abonos.map(a => `letra #${a.letra_id}`)]
     const vtxt = lotes.map(l => `• L${l.id} ${fechaDMY(l.fecha)} ${l.moneda} ${formatNumber(l.monto_recibido)}`).join('\n')
-    if (!confirm(`Deshacer el ${lotes.length > 1 ? `recibo completo (${lotes.length} vouchers)` : `cobro masivo L${loteId}`}:\n${vtxt}\n\nDocumentos:\n• ${docs.join('\n• ') || '—'}${saldos.length ? `\n\nSe anula el saldo a favor generado: ${saldos.map(s => `${s.moneda} ${formatNumber(s.monto)}`).join(', ')}` : ''}\n\nSe revierten cobros/abonos, cuotas y movimientos bancarios. ¿Continuar?`)) return
+    if (!sinConfirm && !confirm(`Deshacer el ${lotes.length > 1 ? `recibo completo (${lotes.length} vouchers)` : `cobro masivo L${loteId}`}:\n${vtxt}\n\nDocumentos:\n• ${docs.join('\n• ') || '—'}${saldos.length ? `\n\nSe anula el saldo a favor generado: ${saldos.map(s => `${s.moneda} ${formatNumber(s.monto)}`).join(', ')}` : ''}\n\nSe revierten cobros/abonos, cuotas y movimientos bancarios. ¿Continuar?`)) return
     const avisos = []
     for (const c of cobros) {
       const r = await C.revertirEfectosCP('cobro', c)
@@ -1001,10 +1055,17 @@ window.deshacerCobroMasivo = async function (loteId) {
       if (mov) await C.eliminarMovYSaldo(mov)
       await supabase.from('cobros_lote').delete().eq('id', l.id)
     }
+    if (silencioso) return { ok: true, lotes: lotes.map(l => l.id), avisos }
     window.closeModal?.('modal-detalle-cp')
     showToast(`${lotes.length > 1 ? 'Recibo' : 'Cobro masivo'} deshecho ✅${avisos.length ? ' — ⚠️ ' + avisos.join('; ') : ''}`, avisos.length ? 'warning' : 'success', 8000)
     await C.refrescar()
-  } catch (e) { console.error('deshacerCobroMasivo:', e); showToast('Error: ' + e.message, 'danger', 9000) }
+    return { ok: true, lotes: lotes.map(l => l.id), avisos }
+  } catch (e) {
+    console.error('deshacerCobroMasivo:', e)
+    if (silencioso) return { ok: false, error: e.message }
+    showToast('Error: ' + e.message, 'danger', 9000)
+    return { ok: false, error: e.message }
+  }
 }
 
 /** Sección "📦 Cobro masivo / 🧾 Recibo" para Ver detalle de un cobro que pertenece a un lote. */

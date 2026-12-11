@@ -8,12 +8,12 @@
 //     una, se desmarca la anterior.
 //   · no se elimina una serie ya usada (tiene documentos) → se desactiva.
 // ============================================================================
-import { getSeries, addSerie, updateSerie, deleteSerie, siguienteCorrelativo, formatearNumero, NOMBRE_TIPO_SERIE, parseNumeroGuia } from '../series.js?v=23'
+import { getSeries, addSerie, updateSerie, deleteSerie, siguienteCorrelativo, formatearNumero, NOMBRE_TIPO_SERIE, parseNumeroGuia } from '../series.js?v=25'
 
 const NOMBRE_TIPO_IGV_SERIE = { gravada: 'Gravada 18%', gravada_incluido: '18% incluido', exonerada: 'Exonerada', inafecta: 'Inafecta' }
-import { getVentas, getUbicaciones, getAlmacenes } from '../supabase-data.js?v=23'
-import { supabase , empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { showToast } from '../helpers.js?v=23'
+import { getVentas, getUbicaciones, getAlmacenes } from '../supabase-data.js?v=25'
+import { supabase , empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { showToast } from '../helpers.js?v=25'
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 let _containerId = null

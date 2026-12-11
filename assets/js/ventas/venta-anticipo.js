@@ -1,15 +1,15 @@
-import { fechaDMY } from '../helpers.js?v=23'
+import { fechaDMY } from '../helpers.js?v=25'
 // ============================================================================
 // ventas/venta-anticipo.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { addVenta, getVentas, addDetalleVenta, addCuentaCobrar, updateCuentaCobrar, generarNumeroVenta, getTodosVentasAnticiposAplicados, addVentaAnticipoAplicado } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { estaAnulado } from '../anulacion.js?v=23'
-import { _esc } from './init.js?v=23'
-import { renderVentas } from './ventas-lista.js?v=23'
+import { S } from './state.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { addVenta, getVentas, addDetalleVenta, addCuentaCobrar, updateCuentaCobrar, generarNumeroVenta, getTodosVentasAnticiposAplicados, addVentaAnticipoAplicado } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { estaAnulado } from '../anulacion.js?v=25'
+import { _esc } from './init.js?v=25'
+import { renderVentas } from './ventas-lista.js?v=25'
 
 // ============================================================================
 // VENTA — TIPO DE VENTA (Mercadería / Anticipo de Cliente) — espejo exacto de
@@ -47,6 +47,11 @@ window.cambiarTipoVenta = function (tipo) {
   if (tituloEl) tituloEl.textContent = titulo[tipo] || 'Nueva Venta'
 
   _cargarAnticiposDisponiblesCliente()
+
+  // La vista previa de apuntes contables lee un juego de importes distinto
+  // según el tipo: sin este aviso se queda mostrando el del tipo anterior.
+  _atvManual = null
+  window.dispatchEvent(new CustomEvent('zv-tipo-venta-cambiado', { detail: { tipo } }))
 }
 
 /** Despacha el guardado al flujo correcto según el Tipo de Venta elegido. */
@@ -294,7 +299,12 @@ async function _obtenerAnticiposVentaDisponibles(contactId) {
     .map(v => {
       const aplicado = aplicadoPorAnticipo.get(v.id) || 0
       const saldo = parseFloat((parseFloat(v.total || 0) - aplicado).toFixed(2))
-      return { id: v.id, referencia: v.serie ? `${v.serie}-${String(v.correlativo || v.numero || '').padStart(8, '0')}` : (v.numero || ''), fecha: v.fecha_emision, moneda: v.moneda || 'PEN', saldo }
+      // base_imponible e igv viajan para que la vista previa del asiento pueda
+      // separar el IGV del anticipo con SU tasa original, que puede no ser la
+      // de la factura que lo cancela.
+      return { id: v.id, referencia: v.serie ? `${v.serie}-${String(v.correlativo || v.numero || '').padStart(8, '0')}` : (v.numero || ''),
+               fecha: v.fecha_emision, moneda: v.moneda || 'PEN', saldo,
+               base_imponible: parseFloat(v.base_imponible) || 0, igv: parseFloat(v.igv) || 0 }
     })
     .filter(a => a.saldo > 0.01)
     .sort((a, b) => new Date(a.fecha || 0) - new Date(b.fecha || 0))
@@ -380,7 +390,36 @@ window._toggleAnticipoVentaAplicar = function (anticipoId) {
     const totalActual = _totalActualFormularioVenta()
     if (a) input.value = Math.min(a.saldo, totalActual > 0 ? totalActual : a.saldo).toFixed(2)
   }
+  // La vista previa de apuntes tiene que mostrar la cancelación del anticipo
+  // ANTES de guardar: es justo el asiento que nadie revisa después.
+  window.dispatchEvent(new CustomEvent('zv-anticipos-venta-aplicados'))
 }
+
+/* Puente global: apuntes-previo.js no importa este módulo (se carga por
+   página), así que la vista previa lo consulta por window. */
+/**
+ * Los anticipos marcados ahora mismo en el modal, con la forma que espera el
+ * motor de asientos. Se lee del DOM y no de la base porque esta venta todavía
+ * no existe: es la vista previa.
+ */
+export function anticiposMarcadosEnModal() {
+  if (S._tipoVentaActual === 'anticipo') return []
+  return (S._anticiposVentaDisponiblesCache || []).flatMap(a => {
+    if (!document.getElementById(`tvAntSel-${a.id}`)?.checked) return []
+    const monto = parseFloat(document.getElementById(`tvAntMonto-${a.id}`)?.value || 0) || 0
+    if (monto <= 0) return []
+    const base = parseFloat(a.base_imponible) || 0
+    const igv  = parseFloat(a.igv) || 0
+    return [{
+      venta_anticipo_id: a.id,
+      monto_aplicado: monto,
+      moneda: a.moneda,
+      numero_anticipo: a.referencia || `anticipo #${a.id}`,
+      igv_pct_origen: base > 0 ? Math.round(igv / base * 10000) / 100 : 0
+    }]
+  })
+}
+window.__anticiposMarcadosVenta = anticiposMarcadosEnModal
 
 /** Aplica los anticipos marcados en el modal contra la CxC recién creada de
  * `ventaDestino`. Se llama después de crear la CxC en guardarNuevaVenta (solo

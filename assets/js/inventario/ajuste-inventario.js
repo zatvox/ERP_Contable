@@ -2,11 +2,11 @@
 // inventario/ajuste-inventario.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getItems, getLotes, getLoteById, updateLote, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { renderKardex } from './kardex.js?v=23'
-import { _repInvListos } from './reportes.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getItems, getLotes, getLoteById, updateLote, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { renderKardex } from './kardex.js?v=25'
+import { _repInvListos } from './reportes.js?v=25'
 
 // ============================================================================
 // AJUSTE DE INVENTARIO (KARDEX) — botón que estaba sin implementar
@@ -206,7 +206,7 @@ window.guardarAjusteKardex = async function () {
 }
 
 function _invalidarCacheInventario() {
-  import('../data-cache.js?v=23').then(({ invalidarVarios }) => {
+  import('../data-cache.js?v=25').then(({ invalidarVarios }) => {
     invalidarVarios(['lotes', 'kardex', 'stock_ubicaciones', 'items'])
   }).catch(() => {})
   Object.keys(_repInvListos).forEach(k => { _repInvListos[k] = false })

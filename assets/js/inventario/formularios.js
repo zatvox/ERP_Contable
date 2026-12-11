@@ -2,7 +2,7 @@
 // inventario/formularios.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getCategorias, getPartidas, getMarcas } from '../supabase-data.js?v=23'
+import { getItems, getCategorias, getPartidas, getMarcas } from '../supabase-data.js?v=25'
 
 // ============================================================================
 // CARGAR SELECTS

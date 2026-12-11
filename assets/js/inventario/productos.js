@@ -2,13 +2,13 @@
 // inventario/productos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { nombreEmpresa } from '../empresa.js?v=23'
-import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { cargarProductosSelect } from './formularios.js?v=23'
-import { renderLotes } from './lotes.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { nombreEmpresa } from '../empresa.js?v=25'
+import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { cargarProductosSelect } from './formularios.js?v=25'
+import { renderLotes } from './lotes.js?v=25'
 
 // ============================================================================
 // PRODUCTOS

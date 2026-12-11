@@ -1,6 +1,6 @@
 // Marca del catálogo público: todo sale de la empresa del código (?c=). Sin selector de empresas,
 // sin accesos al ERP ni al panel: esta página es solo la vista del cliente final.
-import { initCtx } from './web-data.js?v=23'
+import { initCtx } from './web-data.js?v=25'
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const { emp } = await initCtx()

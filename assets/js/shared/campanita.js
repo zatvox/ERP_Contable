@@ -13,8 +13,8 @@
 // (?tab=…&q=…; lo aplica main.js). Si el SQL 136 no está, no muestra nada.
 // API para otros módulos: crearAviso(), resolverAviso().
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
 
 const _m = v => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -24,7 +24,7 @@ function _cargarCss() {
   if (document.getElementById('css-campanita')) return
   const l = document.createElement('link')
   l.id = 'css-campanita'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/campanita.css?v=23', import.meta.url).href
+  l.href = new URL('../../css/campanita.css?v=25', import.meta.url).href
   document.head.appendChild(l)
 }
 

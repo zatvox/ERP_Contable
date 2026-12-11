@@ -2,10 +2,10 @@
 // inventario/catalogos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getCategorias, getCategoriaById, addCategoria, updateCategoria, deleteCategoria, getMarcas, getMarcaById, addMarca, updateMarca, deleteMarca } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { cargarCategoriasSelect, cargarMarcasSelect } from './formularios.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getCategorias, getCategoriaById, addCategoria, updateCategoria, deleteCategoria, getMarcas, getMarcaById, addMarca, updateMarca, deleteMarca } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { cargarCategoriasSelect, cargarMarcasSelect } from './formularios.js?v=25'
 
 // ============================================================================
 // CATEGORÍAS

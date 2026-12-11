@@ -2,7 +2,7 @@
 // shared/catalogo.js — función común de Compras y Ventas (antes duplicada idéntica en ambos). 2026-09-25
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCategorias, addCategoria } from '../supabase-data.js?v=23'
+import { getCategorias, addCategoria } from '../supabase-data.js?v=25'
 
 // items.categoria_id es NOT NULL (FK a categorias). Este modal rápido solo
 // pide el nombre de la categoría como texto libre: se busca por nombre

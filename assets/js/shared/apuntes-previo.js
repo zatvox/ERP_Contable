@@ -15,8 +15,8 @@
 // Cada modal declara un ADAPTADOR: de qué campo sale cada dato del documento.
 // Así el módulo de contabilidad no necesita saber nada de ventas ni compras.
 // ============================================================================
-import { previsualizarAsiento, ETIQUETA_TIPO } from '../contabilidad/motor-asientos.js?v=23'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=23'
+import { previsualizarAsiento, ETIQUETA_TIPO } from '../contabilidad/motor-asientos.js?v=25'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=25'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const num = x => { const v = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(v) ? 0 : v }
@@ -57,7 +57,10 @@ export const ADAPTADORES = {
         tipo_venta:     'mercaderia',
         base_imponible: num(txt('ventaTotalBase')),
         igv:            num(txt('ventaTotalIGV')),
-        total:          num(txt('ventaTotalFinal')) }
+        total:          num(txt('ventaTotalFinal')),
+        // Anticipos tildados en el modal: el asiento tiene que mostrar la
+        // cancelación antes de guardar, no después.
+        _anticipos_aplicados: window.__anticiposMarcadosVenta?.() || [] }
     },
     // Campos que, al cambiar, obligan a recalcular la vista previa.
     observar: ['ventaFechaEmision', 'ventaSerie', 'ventaTipoComp', 'ventaContactId',
@@ -68,7 +71,7 @@ export const ADAPTADORES = {
     vigilar: ['ventaTotalBase', 'ventaTotalIGV', 'ventaTotalFinal'],
     // El cambio de chip Mercadería/Anticipo y los importes del anticipo se
     // avisan por evento, porque los escribe el propio JS.
-    eventos: ['zv-anticipo-venta-montos', 'zv-tipo-venta-cambiado']
+    eventos: ['zv-anticipo-venta-montos', 'zv-tipo-venta-cambiado', 'zv-anticipos-venta-aplicados']
   },
 
   'modal-nueva-compra-mercaderia': {
@@ -214,6 +217,11 @@ export function montarApuntesPrevios(modalId) {
     if (!el) continue
     new MutationObserver(programar).observe(el, { childList: true, characterData: true, subtree: true })
   }
+  // Avisos explícitos del módulo. Hacen falta cuando lo que cambia no es un
+  // campo que el usuario teclea ni un nodo de texto que se pueda vigilar:
+  // por ejemplo el chip Mercadería/Anticipo, que cambia TODO el juego de
+  // importes a leer sin tocar ninguno de los <input> observados.
+  for (const ev of adap.eventos || []) window.addEventListener(ev, programar)
 }
 
 /** Monta la vista previa en todos los modales de esta página que la tengan. */

@@ -2,22 +2,22 @@
 // inventario/init.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { registrarColumnas } from '../col-menu.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=23'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=23'
-import { convertirVarios } from '../buscador-select.js?v=23'
-import { renderAlmacenes } from './almacenes-zonas.js?v=23'
-import { renderCategorias, renderMarcas } from './catalogos.js?v=23'
-import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=23'
-import { renderHistorialMovimientos } from './historial-movimientos.js?v=23'
-import { renderKardex } from './kardex.js?v=23'
-import { renderLotes } from './lotes.js?v=23'
-import './partidas.js?v=23'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
-import { renderFamilias } from './familias.js?v=23'
-import { renderProductos } from './productos.js?v=23'
-import { construirReporteInv, renderReportePartidas } from './reportes.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { registrarColumnas } from '../col-menu.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=25'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=25'
+import { convertirVarios } from '../buscador-select.js?v=25'
+import { renderAlmacenes } from './almacenes-zonas.js?v=25'
+import { renderCategorias, renderMarcas } from './catalogos.js?v=25'
+import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=25'
+import { renderHistorialMovimientos } from './historial-movimientos.js?v=25'
+import { renderKardex } from './kardex.js?v=25'
+import { renderLotes } from './lotes.js?v=25'
+import './partidas.js?v=25'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
+import { renderFamilias } from './familias.js?v=25'
+import { renderProductos } from './productos.js?v=25'
+import { construirReporteInv, renderReportePartidas } from './reportes.js?v=25'
 
 registrarColumnas('lotes', [
   { key: 'empresa',        label: 'Empresa' },

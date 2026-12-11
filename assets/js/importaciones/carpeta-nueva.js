@@ -18,10 +18,10 @@
 // crear y el ledger lo bloquea después.
 // ============================================================================
 
-import { supabase, insert, update, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
-import { getContacts, getCompraDetalles, getItems } from '../supabase-data.js?v=23'
+import { supabase, insert, update, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
+import { getContacts, getCompraDetalles, getItems } from '../supabase-data.js?v=25'
 
 const n2 = v => formatNumber(parseFloat(v) || 0, 2)
 const n6 = v => formatNumber(parseFloat(v) || 0, 6)
@@ -535,8 +535,8 @@ export default { abrirModalNuevaCarpeta: window.abrirModalNuevaCarpeta, getCompr
 
 let _cnPend = false
 function _bvProv(prov) {
-  import('../shared/buscador-vivo.js?v=23').then(async m => {
-    const { abrirModalContacto } = await import('../shared/contacto-modal.js?v=23')
+  import('../shared/buscador-vivo.js?v=25').then(async m => {
+    const { abrirModalContacto } = await import('../shared/contacto-modal.js?v=25')
     m.convertirEnBuscador(prov, { placeholder: 'Buscar proveedor por nombre o RUC…', alCrearNuevo: { label: 'Nuevo contacto', onClick: () => { _cnPend = true; abrirModalContacto({ roles: ['proveedor'] }) } } })
   })
 }

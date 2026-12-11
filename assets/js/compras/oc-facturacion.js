@@ -14,9 +14,9 @@
 //     (peso real) → la OC se ajusta a la cantidad real al guardar la compra.
 //   · Las OC de IMPORTACIÓN siguen su flujo (Proforma → carpeta → CI).
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
-import { estaAnulado } from '../anulacion.js?v=23'
-import { showToast, formatNumber } from '../helpers.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
+import { estaAnulado } from '../anulacion.js?v=25'
+import { showToast, formatNumber } from '../helpers.js?v=25'
 
 const _TOL = 0.005
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -212,7 +212,7 @@ window._ocFacContinuar = async function () {
     window.closeModal('modal-oc-facturar')
     if (!sel.length) {
       showToast(ret.length ? 'OC actualizada: saldo retirado' : 'No elegiste líneas para facturar', ret.length ? 'success' : 'info')
-      try { (await import('./ordenes-compra.js?v=23')).renderOrdenes?.() } catch (_) {}
+      try { (await import('./ordenes-compra.js?v=25')).renderOrdenes?.() } catch (_) {}
       return
     }
     // 2) Nueva compra prellenada solo con lo elegido (enlazada línea a línea a la OC)

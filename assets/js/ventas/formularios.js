@@ -2,12 +2,12 @@
 // ventas/formularios.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getLotes, addLote, getItems, addItem } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { _resolverCategoriaId } from '../shared/catalogo.js?v=23'
-import { _poblarSelectItems, _poblarSelectLotes } from './helpers.js?v=23'
+import { S } from './state.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getLotes, addLote, getItems, addItem } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { _resolverCategoriaId } from '../shared/catalogo.js?v=25'
+import { _poblarSelectItems, _poblarSelectLotes } from './helpers.js?v=25'
 
 // ============================================================================
 // MODALES RÁPIDOS: PRODUCTO Y LOTE (accesibles desde el formulario de Cotización)

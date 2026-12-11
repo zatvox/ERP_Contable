@@ -7,14 +7,14 @@
 // saldo de la cuenta).
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=23'
-import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=23'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=23'
-import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=23'
-import { montarConexiones } from './shared/detalle-conectado.js?v=23'
-import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=23'
-import { getTipoCambioDia } from './sunat-api.js?v=23'
-import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=23'
+import { getCurrentUser } from './auth-supabase.js?v=25'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=25'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=25'
+import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=25'
+import { montarConexiones } from './shared/detalle-conectado.js?v=25'
+import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=25'
+import { getTipoCambioDia } from './sunat-api.js?v=25'
+import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=25'
 import {
   getCuentasCobrar, updateCuentaCobrar,
   getCuotasCobrar, updateCuotaCobrar, getAntiguedadCxC,
@@ -33,23 +33,23 @@ import {
   getSuppliers, getCuentasGasto, addCompra, addCompraDetalle, addCuentaPagar,
   generarAsientoCobroCliente, generarAsientoPagoProveedor, crearAsientoCancelacionME, crearAsientoMultiME, ctaCob,
   subirAdjuntos, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjunto, eliminarAdjuntosDe, ADJ_CONCEPTOS
-} from './supabase-data.js?v=23'
-import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=23'
-import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=23'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=23'
-import { cacheado, invalidarVarios } from './data-cache.js?v=23'
-import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=23'
-import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=23'
-import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=23'
-import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=23'
+} from './supabase-data.js?v=25'
+import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=25'
+import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=25'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=25'
+import { cacheado, invalidarVarios } from './data-cache.js?v=25'
+import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=25'
+import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=25'
+import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=25'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=25'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
-import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=23'
-import { initRetencionCRE } from './retencion-cre.js?v=23'
-import { columnasAuto } from './col-menu.js?v=23'
-import { badgeEmpresa } from './empresa.js?v=23'
-import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=23'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=23'
-import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=23'
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=25'
+import { initRetencionCRE } from './retencion-cre.js?v=25'
+import { columnasAuto } from './col-menu.js?v=25'
+import { badgeEmpresa } from './empresa.js?v=25'
+import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=25'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=25'
+import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=25'
 
 const MODULO = 'cobranzas'
 
@@ -932,6 +932,39 @@ async function _cargarPackings(ventaIds) {
 }
 const _pkDeCxc = cxc => (cxc?.venta_id && _pkPorVenta[cxc.venta_id]) || ''
 
+// Vouchers (cobros_lote) que NO tienen ningún cobro ni abono de letra: un
+// cobro masivo que se cortó a medias. Su depósito existe y su movimiento
+// bancario también, pero no aplicó nada — y como esta tabla lee `cobros`, el
+// voucher quedaba invisible: no se podía deshacer ni volver a registrar
+// (la validación de N° de operación sí lo encontraba y decía "ya registrado").
+// Se listan arriba, marcados, con su botón para deshacerlos. 2026-12-11
+let _lotesHuerfanos = []
+async function _cargarLotesHuerfanos() {
+  try {
+    const cols = 'id, empresa_id, contact_id, fecha, banco_id, moneda, monto_recibido, numero_operacion, numero_recibo, medio_pago, movimiento_banco_id, grupo_recibo'
+    const lotes = []
+    for (let desde = 0; ; desde += 1000) {   // todos, no solo los últimos
+      const { data, error } = await supabase.from('cobros_lote').select(cols).order('id', { ascending: false }).range(desde, desde + 999)
+      if (error) throw error
+      lotes.push(...(data || []))
+      if ((data || []).length < 1000) break
+    }
+    const ids = lotes.map(l => l.id)
+    if (!ids.length) { _lotesHuerfanos = []; return }
+    // En bloques: un .in() con miles de ids pasa de largo el tope de la URL.
+    const conMovimiento = new Set()
+    for (let i = 0; i < ids.length; i += 200) {
+      const bloque = ids.slice(i, i + 200)
+      const [{ data: cob }, { data: ab }] = await Promise.all([
+        supabase.from('cobros').select('lote_id').in('lote_id', bloque),
+        supabase.from('letras_abonos').select('lote_id').in('lote_id', bloque)
+      ])
+      for (const x of [...(cob || []), ...(ab || [])]) conMovimiento.add(x.lote_id)
+    }
+    _lotesHuerfanos = lotes.filter(l => !conMovimiento.has(l.id))
+  } catch (e) { console.warn('_cargarLotesHuerfanos:', e.message); _lotesHuerfanos = [] }
+}
+
 async function cargarCobrosRecientes() {
   try {
     invalidarVarios(['cobros'])   // siempre fresco: otro usuario/pestaña pudo registrar (2026-10-23)
@@ -939,6 +972,7 @@ async function cargarCobrosRecientes() {
     _adjConteo.cobro = await getConteoAdjuntos('cobro')
     if (!_cxcList.length) _cxcList = await cacheado('cuentas_cobrar', getCuentasCobrar)
     await _cargarPackings(_cobrosList.map(c => _cxcList.find(x => x.id === c.cxc_id)?.venta_id))
+    await _cargarLotesHuerfanos()
     window.filtrarCobrosRecientes()
   } catch (e) { console.error('cargarCobrosRecientes:', e) }
 }
@@ -950,14 +984,43 @@ window.filtrarCobrosRecientes = function() {
 
   let lista = [..._cobrosList].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id)
   if (q) lista = lista.filter(c => { const d = _cxcList.find(x => x.id === c.cxc_id); return `${c.numero_recibo || ''} ${_nombreContacto(c.contact_id)} ${c.referencia || ''} ${c.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${_pkDeCxc(d)}`.toLowerCase().includes(q) })
-  lista = lista.slice(0, 50)
+  // 2026-12-11: se muestran TODOS los cobros de la(s) empresa(s) activas, no
+  // los 50 últimos. Antes el tope escondía cobros reales y obligaba a buscar
+  // a ciegas; el filtro por empresa ya lo aplica el wrapper de supabase.from.
 
-  if (lista.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="15" style="text-align:center;">Sin cobros registrados</td></tr>'
+  // Vouchers huérfanos (depósito sin ningún cobro aplicado): van arriba de
+  // todo y en rojo, porque hay plata en el banco que no bajó ninguna factura.
+  let huerf = _lotesHuerfanos || []
+  if (q) huerf = huerf.filter(l => `${l.numero_recibo || ''} ${_nombreContacto(l.contact_id)} ${l.numero_operacion || ''} ${l.medio_pago || ''} L${l.id}`.toLowerCase().includes(q))
+
+  // Una celda por columna (sin colspan): así la fila calza exacto con el
+  // thead y el botón cae siempre en la columna Acciones.
+  const filasHuerfanas = huerf.map(l => `<tr style="background:rgba(239,68,68,.08);">
+    <td style="text-align:center;"><input type="checkbox" class="chk-cobro" data-tipo="lote" data-id="${l.id}" onchange="window.actualizarSelCobros()"></td>
+    <td>${badgeEmpresa(l.empresa_id)}</td>
+    <td>${_esc(l.numero_recibo || '—')}</td>
+    <td>${fechaDMY(l.fecha, '-')}</td>
+    <td>${_esc(_nombreContacto(l.contact_id))}</td>
+    <td style="color:var(--color-danger); font-weight:600; white-space:nowrap;" title="El depósito se registró pero ningún cobro llegó a aplicarse: el movimiento bancario existe y las facturas siguen pendientes. Elimínalo y vuelve a registrar el cobro.">⚠ Sin cobros aplicados</td>
+    <td>—</td>
+    <td>—</td>
+    <td><span class="badge ${(l.moneda || 'PEN') === 'USD' ? 'badge-info' : 'badge-secondary'}">${l.moneda || 'PEN'}</span></td>
+    <td style="text-align:right; font-weight:bold;">${formatNumber(l.monto_recibido)}</td>
+    <td style="text-align:right;">—</td>
+    <td>${l.medio_pago || '-'}</td>
+    <td>${_esc(_bancosMap[l.banco_id]?.nombre || '—')}</td>
+    <td>${_esc(l.numero_operacion || '-')} <span class="badge badge-danger" style="font-size:0.65rem;">📦 L${l.id} huérfano</span></td>
+    <td>—</td>
+    <td style="white-space:nowrap;"><button class="btn btn-small btn-danger" title="Borra este voucher y su movimiento bancario para que puedas volver a registrar el cobro" onclick="window.deshacerCobroMasivo(${l.id})">✕ Eliminar</button></td>
+  </tr>`).join('')
+
+  if (lista.length === 0 && !filasHuerfanas) {
+    tbody.innerHTML = '<tr><td colspan="16" style="text-align:center;">Sin cobros registrados</td></tr>'
     return
   }
 
-  tbody.innerHTML = lista.map(c => `<tr>
+  tbody.innerHTML = filasHuerfanas + lista.map(c => `<tr>
+    <td style="text-align:center;"><input type="checkbox" class="chk-cobro" data-tipo="cobro" data-id="${c.id}" onchange="window.actualizarSelCobros()"></td>
     <td>${badgeEmpresa(c.empresa_id)}</td>
     <td data-sort="${_esc(c.numero_recibo || '')}"><input type="text" class="input-recibo" value="${_esc(c.numero_recibo || '')}" placeholder="—"
         title="N° del recibo de cobranza físico — escribe y presiona Enter"
@@ -975,6 +1038,84 @@ window.filtrarCobrosRecientes = function() {
     <td>${c.asiento_id ? `AS-${String(c.asiento_id).padStart(6, '0')}` : '—'}</td>
     <td style="white-space:nowrap;">${_botonesCP('cobro', c.id)}</td>
   </tr>`).join('')
+
+  window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
+}
+
+import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=25'
+
+// ── Selección y borrado masivo de cobros (2026-12-11) ───────────────────────
+// "Eliminar" y "Deshacer" son lo MISMO: un cobro suelto se revierte y se
+// borra; un voucher de cobro masivo se deshace entero (su lote, sus cobros y
+// su movimiento bancario). Solo cambia la palabra en el botón.
+const _selCobros = () => [...document.querySelectorAll('#tbody-cobros-recientes .chk-cobro:checked')]
+  .map(el => ({ tipo: el.dataset.tipo, id: parseInt(el.dataset.id) }))
+
+window.actualizarSelCobros = function () {
+  const n = _selCobros().length
+  const btn = document.getElementById('btnEliminarCobrosSel')
+  const span = document.getElementById('nCobrosSel')
+  if (span) span.textContent = n
+  if (btn) btn.style.display = n ? '' : 'none'
+  const todos = document.getElementById('chkCobrosTodos')
+  const cajas = document.querySelectorAll('#tbody-cobros-recientes .chk-cobro')
+  if (todos) {
+    todos.checked = cajas.length > 0 && n === cajas.length
+    todos.indeterminate = n > 0 && n < cajas.length
+  }
+}
+
+window.marcarTodosCobros = function (el) {
+  document.querySelectorAll('#tbody-cobros-recientes .chk-cobro').forEach(c => { c.checked = el.checked })
+  window.actualizarSelCobros()
+}
+
+window.eliminarCobrosSeleccionados = async function () {
+  const sel = _selCobros()
+  if (!sel.length) return
+  const lotes = sel.filter(x => x.tipo === 'lote').map(x => x.id)
+  const cobros = sel.filter(x => x.tipo === 'cobro').map(x => x.id)
+
+  const detalle = [
+    lotes.length ? `• ${lotes.length} voucher(s) de cobro masivo: L${lotes.join(', L')}\n  (se deshace el recibo completo de cada uno: sus cobros y su movimiento bancario)` : '',
+    cobros.length ? `• ${cobros.length} cobro(s) suelto(s): se revierte la CxC, las cuotas, el movimiento bancario y el asiento` : ''
+  ].filter(Boolean).join('\n')
+  if (!confirm(`¿Eliminar ${sel.length} registro(s)?\n\n${detalle}\n\nEsta acción no se puede deshacer.`)) return
+
+  const btn = document.getElementById('btnEliminarCobrosSel')
+  if (btn) { btn.disabled = true; btn.textContent = 'Eliminando...' }
+  const hechos = [], fallos = [], avisos = []
+  const yaHechos = new Set()   // deshacer un lote se lleva a todo su grupo_recibo
+  let n = 0
+  // Overlay de carga con el total conocido: el aro avanza de verdad y se ve
+  // qué registro va cayendo (cada uno revierte CxC, cuotas y banco: tarda).
+  await mostrarCarga({ titulo: 'Eliminando cobros', subtitulo: `${sel.length} registro(s)`, total: sel.length })
+  try {
+    for (const id of lotes) {
+      if (yaHechos.has(id)) { actualizarCarga(++n, `L${id} (ya incluido en su recibo)`); continue }
+      actualizarCarga(n, `Voucher L${id}`)
+      const r = await window.deshacerCobroMasivo(id, { sinConfirm: true, silencioso: true })
+      if (r?.ok) { hechos.push(`L${id}`); (r.lotes || []).forEach(x => yaHechos.add(x)); avisos.push(...(r.avisos || [])) }
+      else fallos.push(`L${id}: ${r?.error || 'error'}`)
+      actualizarCarga(++n)
+    }
+    for (const id of cobros) {
+      actualizarCarga(n, `Cobro #${id}`)
+      const r = await window.eliminarCP('cobro', id, { sinConfirm: true, silencioso: true })
+      if (r?.ok) { hechos.push(`#${id}`); avisos.push(...(r.avisos || [])) }
+      else fallos.push(`#${id}: ${r?.error || 'error'}`)
+      actualizarCarga(++n)
+    }
+  } finally {
+    ocultarCarga()
+    if (btn) { btn.disabled = false; btn.innerHTML = '🗑 Eliminar seleccionados (<span id="nCobrosSel">0</span>)' }
+  }
+
+  const resumen = `${hechos.length} eliminado(s)${fallos.length ? ` · ${fallos.length} con error: ${fallos.join(' · ')}` : ''}`
+  showToast(fallos.length ? `⚠️ ${resumen}` : `${resumen} ✅`, fallos.length ? 'warning' : 'success', fallos.length ? 14000 : 7000)
+  if (avisos.length) showToast('⚠️ ' + [...new Set(avisos)].join('; '), 'warning', 12000)
+  await _recargarTrasCambioCP()
+  window.actualizarSelCobros()
 }
 
 // Un N° de recibo puede repetirse en vouchers del MISMO cliente (un recibo,
@@ -1408,7 +1549,7 @@ window.filtrarPagosRecientes = function() {
 
   let lista = [..._pagosList].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id)
   if (q) lista = lista.filter(p => { const d = _cxpList.find(x => x.id === p.cxp_id); return `${_nombreContacto(p.contact_id)} ${p.referencia || ''} ${p.medio_pago || ''} ${d ? _descDocCP(d) : ''}`.toLowerCase().includes(q) })
-  lista = lista.slice(0, 50)
+  // 2026-12-11: todos los pagos de la(s) empresa(s) activas (antes, 50).
 
   if (lista.length === 0) {
     tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">Sin pagos registrados</td></tr>'
@@ -3239,7 +3380,7 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Para reactivar: poner true.
 // ============================================================================
 // El interruptor vive en config-asientos-auto.js junto con los demás.
-import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=23'
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=25'
 const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
@@ -3270,7 +3411,7 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=23')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=25')
     const r = await contabilizarDocumento({
       origenTipo: 'cobro', origenId: cobro.id,
       doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
@@ -3313,7 +3454,7 @@ async function _aplicarEfectosPago(pago, cxp) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoPagoProveedor).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=23')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=25')
     const r = await contabilizarDocumento({
       origenTipo: 'pago_proveedor', origenId: pago.id,
       doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
@@ -3487,17 +3628,22 @@ async function _getRegCP(tipo, id) {
 
 // ── ELIMINAR ────────────────────────────────────────────────────────────────
 
-window.eliminarCP = async function(tipo, id) {
+// opts.sinConfirm / opts.silencioso: para el borrado masivo de la tabla, que
+// ya confirmó una sola vez por todo lo seleccionado y resume al final.
+window.eliminarCP = async function(tipo, id, opts = {}) {
+  const { sinConfirm = false, silencioso = false } = opts
   try {
     const esCobro = tipo === 'cobro'
     const reg = await _getRegCP(tipo, id)
-    if (!reg) { showToast('Registro no encontrado', 'danger'); return }
+    if (!reg) { if (silencioso) return { ok: false, error: 'registro no encontrado' }; showToast('Registro no encontrado', 'danger'); return }
     if (reg.lote_id) {
+      if (sinConfirm) return await window.deshacerCobroMasivo(reg.lote_id, { sinConfirm: true, silencioso })
       if (confirm(`Este cobro es parte del cobro masivo L${reg.lote_id} (un depósito aplicado a varios documentos).\nSolo se puede deshacer el lote completo.\n\n¿Deshacer el cobro masivo?`)) window.deshacerCobroMasivo(reg.lote_id)
       return
     }
 
     if (esCobro && reg.medio_pago === 'retencion') {
+      if (silencioso) return { ok: false, error: 'es un cobro de retención (CRE): anúlalo desde Retenciones IGV' }
       showToast('Este es un cobro de retención creado por un CRE: anúlalo desde la pestaña "Retenciones IGV" (🧾 Anular CRE).', 'warning', 9000)
       return
     }
@@ -3510,7 +3656,7 @@ window.eliminarCP = async function(tipo, id) {
       + `Se revertirá:\n• ${esCobro ? 'CxC' : 'CxP'}: importe ${esCobro ? 'cobrado' : 'pagado'} y estado\n• Imputación a cuotas`
       + (esCobro && parseFloat(reg.monto_retencion || 0) > 0 ? `\n• Retención IGV de ${formatNumber(reg.monto_retencion)}` : '')
       + `\n• Movimiento bancario y saldo del banco\n• Asiento contable\n\n${extras.join('\n')}\nEsta acción no se puede deshacer.`
-    if (!confirm(msg)) return
+    if (!sinConfirm && !confirm(msg)) return
 
     const { avisos, asiento } = await _revertirEfectosCP(tipo, reg)
     if (!esCobro && reg.medio_pago === 'detraccion') await _desmarcarDetraccion(reg)
@@ -3524,12 +3670,16 @@ window.eliminarCP = async function(tipo, id) {
       catch (e) { avisos.push('asiento no eliminado: ' + e.message) }
     }
 
+    if (silencioso) return { ok: true, avisos }
     window.closeModal?.('modal-detalle-cp')
     showToast(`${esCobro ? 'Cobro' : 'Pago'} eliminado ✅${avisos.length ? ' — ⚠️ ' + avisos.join('; ') : ''}`, avisos.length ? 'warning' : 'success')
     await _recargarTrasCambioCP()
+    return { ok: true, avisos }
   } catch (e) {
     console.error('eliminarCP:', e)
+    if (silencioso) return { ok: false, error: e.message }
     showToast('Error al eliminar: ' + e.message, 'danger')
+    return { ok: false, error: e.message }
   }
 }
 
@@ -5467,7 +5617,7 @@ async function _movDeLetra(l) {
 
 async function _numeroAsiento(asId) {
   if (!asId) return '—'
-  const { supabase } = await import('./supabase-client.js?v=23')
+  const { supabase } = await import('./supabase-client.js?v=25')
   const { data } = await supabase.from('journal_entries').select('numero_asiento').eq('id', asId).maybeSingle()
   return data?.numero_asiento || `#${asId}`
 }

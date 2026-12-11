@@ -2,21 +2,21 @@
 // compras/compra-nueva.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=23'
-import { vincularTCEnVivo } from '../tc-en-vivo.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getCompraById, getCompras, getOrderCompraById, getOrderCompraDetalles, getItemById, updateOrderCompra, addCompra, addCompraDetalle, getSuppliers, getContactById, generarAsientoCompra, subirAdjuntoCompra, getUrlAdjuntoCompra, eliminarAdjuntoCompra } from '../supabase-data.js?v=23'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO } from '../config-asientos-auto.js?v=23'
-import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=23'
-import { getModuloConfig } from '../config-modulo.js?v=23'
-import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=23'
-import { _invalidarCacheCompras } from './anulacion.js?v=23'
-import { _aplicarAnticiposSeleccionados, _cargarAnticiposDisponiblesProveedor } from './compra-servicio-anticipo.js?v=23'
-import { renderCompras } from './compras-lista.js?v=23'
-import { _crearCuentaPagarSiFactura, cargarItemsSelectDetalle, renderOrdenes } from './ordenes-compra.js?v=23'
-import { refrescarBuscador } from '../buscador-select.js?v=23'
-import { poblarTodosIGV } from '../shared/igv-tipos.js?v=23'
-import { poblarSelectComprobante } from '../shared/tipos-comprobante.js?v=23'
+import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=25'
+import { vincularTCEnVivo } from '../tc-en-vivo.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getCompraById, getCompras, getOrderCompraById, getOrderCompraDetalles, getItemById, updateOrderCompra, addCompra, addCompraDetalle, getSuppliers, getContactById, generarAsientoCompra, subirAdjuntoCompra, getUrlAdjuntoCompra, eliminarAdjuntoCompra } from '../supabase-data.js?v=25'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO } from '../config-asientos-auto.js?v=25'
+import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=25'
+import { getModuloConfig } from '../config-modulo.js?v=25'
+import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=25'
+import { _invalidarCacheCompras } from './anulacion.js?v=25'
+import { _aplicarAnticiposSeleccionados, _cargarAnticiposDisponiblesProveedor } from './compra-servicio-anticipo.js?v=25'
+import { renderCompras } from './compras-lista.js?v=25'
+import { _crearCuentaPagarSiFactura, cargarItemsSelectDetalle, renderOrdenes } from './ordenes-compra.js?v=25'
+import { refrescarBuscador } from '../buscador-select.js?v=25'
+import { poblarTodosIGV } from '../shared/igv-tipos.js?v=25'
+import { poblarSelectComprobante } from '../shared/tipos-comprobante.js?v=25'
 
 // ============================================================================
 // ADJUNTO DE COMPRA — 1 documento (PDF/JPEG/PNG) por compra. Pensado para
@@ -196,7 +196,7 @@ window.abrirNuevaCompraDesdeOC = async function (ocId, seleccion = null) {
   const oc = await getOrderCompraById(ocId)
   if (!oc) { showToast('Orden no encontrada', 'warning'); return }
   if (oc.es_importacion) { showToast('Las OC de importación se confirman con "Confirmar Proforma"', 'warning'); return }
-  if (!seleccion) { await import('./oc-facturacion.js?v=23'); return window.facturarOC(ocId) }
+  if (!seleccion) { await import('./oc-facturacion.js?v=25'); return window.facturarOC(ocId) }
 
   const detalles = seleccion.map(s => ({ ...s.linea, cantidad: s.cantidad, cantidad_unidades: s.unidades, _detalle_oc_id: s.detalle_oc_id }))
   if (!detalles.length) { showToast('No elegiste líneas para facturar', 'warning'); return }
@@ -309,7 +309,7 @@ async function _prepararCronogramaCompra(forzarRender = false) {
     _cronogramaCompraListo = true
     window.onCambiarVencimientoCompra = async () => {
       const fv = document.getElementById('nqFechaVencimiento')
-      const { fijarVencimientoUltimaCuota } = await import('../cronograma.js?v=23')
+      const { fijarVencimientoUltimaCuota } = await import('../cronograma.js?v=25')
       const r = fijarVencimientoUltimaCuota('compra-cronograma', fv?.value)
       if (!r.ok) {
         if (r.motivo) showToast('Fecha de vencimiento: ' + r.motivo, 'warning')
@@ -670,7 +670,7 @@ window.guardarCompraMercaderia = async function () {
     // Motor C1: una sola llamada, no lanza nunca y respeta el interruptor.
     // Sustituye a generarAsientoCompra (motor de plantillas, retirado).
     {
-      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=23')
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=25')
       const r = await contabilizarDocumento({
         origenTipo: 'compra', origenId: compra.id, userId: user?.db_id,
         activo: ASIENTOS_AUTO_COMPRAS_ACTIVO
@@ -715,7 +715,7 @@ window.guardarCompraMercaderia = async function () {
     if (_ocOrigen) {
       // Estado de la OC según lo facturado (parcial / facturada) y ajuste a cantidad real si se facturó de más
       try {
-        const { ajustarOCtrasCompra } = await import('./oc-facturacion.js?v=23')
+        const { ajustarOCtrasCompra } = await import('./oc-facturacion.js?v=25')
         const aj = await ajustarOCtrasCompra(_ocOrigen.id)
         if (aj) showToast(`${_ocOrigen.numero}: ${aj} línea(s) ajustada(s) a la cantidad real facturada`, 'info', 6000)
       } catch (e) { showToast(`Compra registrada, pero no se pudo actualizar ${_ocOrigen.numero}: ${e.message}`, 'warning', 8000) }

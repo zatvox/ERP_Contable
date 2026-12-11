@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js?v=23'
+import { E } from '../shared/ayuda.js?v=25'
 export default [
   E('g.campanita', '#btnCampanita', 'La campanita de avisos', 'Aquí llegan tus avisos: tareas que te asignaron, vencidas, recordatorios de despacho y alertas del sistema.',
     ['Cada aviso es un enlace: al hacer clic te lleva al lugar donde debes actuar.', '• **Avisos**: se guardan hasta que los marques como leídos.', '• **Recordatorios**: desaparecen solos cuando resuelves el tema (por ejemplo, al emitir la guía pendiente).', '• **Tareas**: si alguien te espera, aparece primero.'], { q: true }),

@@ -9,8 +9,8 @@
 //                                         ámbar (no hay T.C. para esa fecha)
 //   · vincularTCaFecha({ fecha, tc, lado, cuando, onCambio })
 // ============================================================================
-import { getTipoCambioDia } from '../sunat-api.js?v=23'
-import { fechaDMY } from '../helpers.js?v=23'
+import { getTipoCambioDia } from '../sunat-api.js?v=25'
+import { fechaDMY } from '../helpers.js?v=25'
 
 const _el = x => typeof x === 'string' ? document.getElementById(x) : x
 

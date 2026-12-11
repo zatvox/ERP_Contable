@@ -17,16 +17,16 @@
 //          documentos_importacion.compra_id → compras (Registro de Compras)
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=23'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=23'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=23'
+import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=25'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=25'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=25'
 import { getSuppliers, addCuentaPagar, subirAdjuntos, getAdjuntos, getUrlAdjunto,
-         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=23'
-import { getTipoCambioDia } from '../sunat-api.js?v=23'
-import { columnasAuto } from '../col-menu.js?v=23'
-import { menuAccionesFila } from '../main.js?v=23'
+         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=25'
+import { getTipoCambioDia } from '../sunat-api.js?v=25'
+import { columnasAuto } from '../col-menu.js?v=25'
+import { menuAccionesFila } from '../main.js?v=25'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CATÁLOGO DE CONCEPTOS

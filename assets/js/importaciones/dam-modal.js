@@ -12,17 +12,17 @@
 //     IGV/IPM = crédito fiscal, intereses = gasto financiero).
 // Guarda con tolerancia: si el SQL 104 aún no se corrió, graba lo básico y avisa.
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=23'
-import { declararEmpresaModal } from '../empresa.js?v=23'
-import { getTipoCambioDia } from '../sunat-api.js?v=23'
-import { crearLineaCosto } from './costos-ledger.js?v=23'
-import { getContacts } from '../supabase-data.js?v=23'
-import { MONTOS_FIJOS_PERCEPCION, PERCEPCION_NORMA } from './percepcion-montos-fijos.js?v=23'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=23'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=23'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
+import { declararEmpresaModal } from '../empresa.js?v=25'
+import { getTipoCambioDia } from '../sunat-api.js?v=25'
+import { crearLineaCosto } from './costos-ledger.js?v=25'
+import { getContacts } from '../supabase-data.js?v=25'
+import { MONTOS_FIJOS_PERCEPCION, PERCEPCION_NORMA } from './percepcion-montos-fijos.js?v=25'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=25'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=25'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

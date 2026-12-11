@@ -21,10 +21,10 @@
 // Todo importe se contabiliza en SOLES. Una línea en USD guarda además su
 // importe original y el T.C. usado (importe_original / moneda_original / tipo_cambio).
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js?v=23'
-import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js?v=23'
-import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js?v=23'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js?v=25'
+import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js?v=25'
+import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js?v=25'
 
 const n  = x => { const v = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(v) ? 0 : v }
 const r2 = x => Math.round((n(x) + Number.EPSILON) * 100) / 100
@@ -99,13 +99,22 @@ const _ref = d => [d.serie, d.numero_comprobante ?? d.correlativo ?? d.numero].f
 function lineasVenta(doc, C) {
   const avisos = []
   const esNC = String(doc.tipo_documento) === '07'
+  // Un ANTICIPO DE CLIENTE no es una venta todavía: es plata recibida por algo
+  // que aún no se entregó. No puede tocar la 70x (ingreso) porque el ingreso
+  // no está devengado — pero sí lleva IGV, porque el art. 5° del Reglamento de
+  // Comprobantes obliga a emitir el comprobante al cobrar.
+  const esAnticipo = String(doc.tipo_venta || '').toLowerCase() === 'anticipo'
   const base = n(doc.base_imponible ?? (n(doc.total) - n(doc.igv)))
   const igv  = n(doc.igv)
   const tot  = n(doc.total) || r2(base + igv)
   const cxc  = C.cxc_serie || C.cxc_cliente
 
   if (!cxc)                 avisos.push('Falta configurar la cuenta por cobrar de ventas.')
-  if (!C.ventas_mercaderia) avisos.push('Falta configurar la cuenta de ingreso por ventas.')
+  if (esAnticipo) {
+    if (!C.anticipo_cliente) avisos.push('Falta configurar la cuenta de anticipos de clientes.')
+  } else if (!C.ventas_mercaderia) {
+    avisos.push('Falta configurar la cuenta de ingreso por ventas.')
+  }
   if (igv > 0 && !C.igv_ventas) avisos.push('Falta configurar la cuenta de IGV de ventas.')
   if (C.cxc_serie && C.cxc_serie !== C.cxc_cliente) avisos.push(`La serie ${doc.serie} usa su propia cuenta (${C.cxc_serie}).`)
 
@@ -114,9 +123,42 @@ function lineasVenta(doc, C) {
   const L = []
   const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
 
-  push(cxc, d, tot, `${esNC ? 'NC' : 'Venta'} ${_ref(doc)}`)
-  push(esNC ? (C.devolucion_ventas || C.ventas_mercaderia) : C.ventas_mercaderia, h, base, esNC ? 'Devolución sobre ventas' : 'Venta de mercadería')
+  push(cxc, d, tot, `${esAnticipo ? 'Anticipo' : esNC ? 'NC' : 'Venta'} ${_ref(doc)}`)
+  push(esAnticipo ? C.anticipo_cliente
+       : esNC ? (C.devolucion_ventas || C.ventas_mercaderia)
+       : C.ventas_mercaderia,
+       h, base,
+       esAnticipo ? 'Anticipo recibido de cliente'
+       : esNC ? 'Devolución sobre ventas' : 'Venta de mercadería')
   push(C.igv_ventas, h, igv, 'IGV de ventas')
+
+  // ── CANCELACIÓN POR ANTICIPO ──────────────────────────────────────────────
+  // La factura real se asienta completa arriba; acá se descuenta lo que ya se
+  // había cobrado por adelantado. Se cancela el anticipo contra la cuenta por
+  // cobrar, y se REVIERTE el IGV que ya se declaró al emitirlo: si no, el
+  // mismo IGV se pagaría dos veces por una sola operación.
+  if (!esAnticipo && !esNC && Array.isArray(doc._anticipos_aplicados) && doc._anticipos_aplicados.length) {
+    if (!C.anticipo_cliente) {
+      avisos.push('Esta factura aplica anticipos pero falta la cuenta de anticipos de clientes.')
+    } else {
+      for (const a of doc._anticipos_aplicados) {
+        const aplicado = n(a.monto_aplicado)
+        if (aplicado <= 0) continue
+        // El importe aplicado viene CON IGV (es lo que se cobró). Se separa
+        // con la misma tasa del anticipo original, no con la de esta factura.
+        const pct = n(a.igv_pct_origen)
+        const baseAnt = pct > 0 ? r2(aplicado / (1 + pct / 100)) : aplicado
+        const igvAnt  = r2(aplicado - baseAnt)
+        const refAnt  = a.numero_anticipo || `anticipo #${a.venta_anticipo_id}`
+
+        push(C.anticipo_cliente, 'debe', baseAnt, `Cancelación de ${refAnt}`)
+        push(C.igv_ventas,       'debe', igvAnt,  `Reversión IGV de ${refAnt}`)
+        push(cxc,                'haber', aplicado, `Aplicación de ${refAnt}`)
+      }
+      avisos.push(`Esta factura cancela ${doc._anticipos_aplicados.length} anticipo(s) ya cobrado(s); el saldo por cobrar baja en esa medida.`)
+    }
+  }
+
   return { lineas: L, avisos }
 }
 
@@ -540,7 +582,49 @@ export async function leerDocumento(origenTipo, origenId, empresaId = null) {
   let q = supabase.from(fuente.tabla).select('*').eq('id', origenId)
   if (emp) q = q.eq('empresa_id', emp)
   const { data } = await q.limit(1)
-  return data?.length ? normalizarDoc(origenTipo, data[0]) : null
+  if (!data?.length) return null
+  const doc = normalizarDoc(origenTipo, data[0])
+  if (origenTipo === 'venta') doc._anticipos_aplicados = await anticiposAplicadosDeVenta(origenId)
+  return doc
+}
+
+/**
+ * Anticipos que esta factura cancela, con el dato que el asiento necesita:
+ * cuánto se aplicó y a qué tasa de IGV se emitió el anticipo original. La
+ * tasa se saca del propio anticipo, no de la factura, porque pueden diferir
+ * (un anticipo de 2025 al 18% aplicado a una factura exonerada, por ejemplo).
+ *
+ * Nunca lanza: si la tabla no existe o falla, devuelve lista vacía y el
+ * asiento sale sin la cancelación, con el aviso correspondiente arriba.
+ */
+export async function anticiposAplicadosDeVenta(ventaId) {
+  try {
+    const { data, error } = await supabase
+      .from('ventas_anticipos_aplicados')
+      .select('venta_anticipo_id, monto_aplicado, moneda, tipo_cambio')
+      .eq('venta_destino_id', ventaId)
+    if (error) throw new Error(error.message)
+    const filas = data || []
+    if (!filas.length) return []
+
+    const ids = [...new Set(filas.map(f => f.venta_anticipo_id))]
+    const { data: ant } = await supabase.from('ventas')
+      .select('id, numero, serie, correlativo, base_imponible, igv, total').in('id', ids)
+    const porId = new Map((ant || []).map(a => [a.id, a]))
+
+    return filas.map(f => {
+      const a = porId.get(f.venta_anticipo_id)
+      const base = n(a?.base_imponible), igv = n(a?.igv)
+      return {
+        ...f,
+        numero_anticipo: a?.numero || (a ? `${a.serie}-${a.correlativo}` : null),
+        igv_pct_origen: base > 0 ? r2(igv / base * 100) : 0
+      }
+    })
+  } catch (e) {
+    console.warn('anticipos aplicados:', e.message)
+    return []
+  }
 }
 
 /**

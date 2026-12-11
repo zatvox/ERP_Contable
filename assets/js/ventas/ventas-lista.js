@@ -1,22 +1,22 @@
-import { fechaDMY } from '../helpers.js?v=23'
+import { fechaDMY } from '../helpers.js?v=25'
 // ============================================================================
 // ventas/ventas-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { registrarColumnas, colStyle } from '../col-menu.js?v=23'
-import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=23'
-import { showToast, formatNumber } from '../helpers.js?v=23'
-import { menuAccionesFila } from '../main.js?v=23'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=23'
-import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=23'
-import { revertirVinculosNota } from '../shared/notas-letras.js?v=23'
-import { _nombreCliente, _nombreVendedor } from './helpers.js?v=23'
-import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=23'
-import './despacho-nc.js?v=23'   // window.resolverDespachoNC (2026-11-28)
-import { getSeries } from '../series.js?v=23'
-import { supabase } from '../supabase-client.js?v=23'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=23'
-import { _esc } from './init.js?v=23'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
+import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=25'
+import { showToast, formatNumber } from '../helpers.js?v=25'
+import { menuAccionesFila } from '../main.js?v=25'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=25'
+import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=25'
+import { revertirVinculosNota } from '../shared/notas-letras.js?v=25'
+import { _nombreCliente, _nombreVendedor } from './helpers.js?v=25'
+import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=25'
+import './despacho-nc.js?v=25'   // window.resolverDespachoNC (2026-11-28)
+import { getSeries } from '../series.js?v=25'
+import { supabase } from '../supabase-client.js?v=25'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
+import { _esc } from './init.js?v=25'
 
 // ============================================================================
 // TAB: VENTAS (Facturas / Boletas + NUBEFACT CPE)
@@ -709,7 +709,7 @@ async function _eliminarVentaCore(id) {
   }
   // NC eliminada: el comprobante origen vuelve a deber despacho según sus guías
   if (efectosNota?.origenId) {
-    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=23'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
+    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=25'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
     catch (e) { console.warn('Despacho del origen no recalculado:', e) }
   }
 

@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js?v=23'
+import { E } from '../shared/ayuda.js?v=25'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('imp.cab', T('cabecera'), 'Hoja de costeo (PI y CI)', 'Datos de la carpeta de importación: proforma (PI), factura comercial (CI), productos y condiciones.', ['El **FOB** es el precio de la mercadería en origen. El sistema lo calcula; puedes corregirlo manualmente si difiere.'], { q: true }),

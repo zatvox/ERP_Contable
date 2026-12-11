@@ -2,13 +2,13 @@
 // compras/formularios.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { refrescarBuscador } from '../buscador-select.js?v=23'
-import { _resolverCategoriaId } from '../shared/catalogo.js?v=23'
-import { _escCompras } from './buscadores.js?v=23'
-import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { refrescarBuscador } from '../buscador-select.js?v=25'
+import { _resolverCategoriaId } from '../shared/catalogo.js?v=25'
+import { _escCompras } from './buscadores.js?v=25'
+import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=25'
 
 // ============================================================================
 // SELECT LOADERS
@@ -63,10 +63,13 @@ export async function cargarCuentasGastoSelect() {
 
     if (!select) return
 
-    select.innerHTML = `<option value="">-- Selecciona Cuenta de Gasto ${cuentas.length}--</option>`
-    cuentas.forEach(c => {
-      select.innerHTML += `<option value="${c.codigo}">${c.codigo} - ${c.nombre}</option>`
-    })
+    // Una sola asignación de innerHTML: antes se concatenaba dentro del bucle,
+    // lo que vuelve a parsear todo el <select> en cada vuelta (con ~1.700
+    // cuentas del plan nuevo eso se nota). El contador que se colaba en el
+    // texto del placeholder también se fue.
+    select.innerHTML = '<option value="">-- Selecciona la cuenta contable --</option>' +
+      cuentas.map(c => `<option value="${c.codigo}">${c.codigo} - ${(c.nombre || '').replace(/</g, '&lt;')}</option>`).join('')
+    refrescarBuscador(select)
   } catch (error) {
     console.error('Error en cargarCuentasGastoSelect:', error)
   }

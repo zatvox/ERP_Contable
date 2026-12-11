@@ -4,9 +4,9 @@
 // (logo + color de marca), tintes, número en letras y descarga html2canvas+jsPDF.
 // Los usa compras/oc-pdf.js. (packing.js conserva su copia; migrarlo a este módulo es un paso futuro.)
 // ============================================================================
-import { empresaById } from '../empresa.js?v=23'
-import { supabase } from '../supabase-client.js?v=23'
-import { showToast } from '../helpers.js?v=23'
+import { empresaById } from '../empresa.js?v=25'
+import { supabase } from '../supabase-client.js?v=25'
+import { showToast } from '../helpers.js?v=25'
 
 // Datos del emisor para el PDF (mismos del PDF de Odoo). Logo: assets/img/logo-jhiro.png
 const EMPRESA = {

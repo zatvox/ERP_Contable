@@ -4,16 +4,16 @@
 // Estándares aplicados: buscador vivo (shared/buscador-vivo.js) en TODO selector, modales con info-card de contexto +
 // secciones en MAYÚSCULAS + tablas reales con borde + modal-footer, tabla operativa con filtros y ⋮ de columnas.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getItems, getSuppliers, getAdjuntos, subirAdjuntos } from '../supabase-data.js?v=23'
-import { showToast, formatQty, fechaDMY } from '../helpers.js?v=23'
-import { crearBuscador } from '../shared/buscador-vivo.js?v=23'
-import { badgeEmpresa, nombreEmpresa } from '../empresa.js?v=23'
-import { menuAccionesFila } from '../main.js?v=23'
-import { columnasAuto } from '../col-menu.js?v=23'
-import * as L from './os-logica.js?v=23'
-import { conCarga as _cargar } from '../animaciones/cargador.js?v=23'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getItems, getSuppliers, getAdjuntos, subirAdjuntos } from '../supabase-data.js?v=25'
+import { showToast, formatQty, fechaDMY } from '../helpers.js?v=25'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=25'
+import { badgeEmpresa, nombreEmpresa } from '../empresa.js?v=25'
+import { menuAccionesFila } from '../main.js?v=25'
+import { columnasAuto } from '../col-menu.js?v=25'
+import * as L from './os-logica.js?v=25'
+import { conCarga as _cargar } from '../animaciones/cargador.js?v=25'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const hoy = () => new Date().toISOString().slice(0, 10)

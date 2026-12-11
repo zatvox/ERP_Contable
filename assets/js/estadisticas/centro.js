@@ -2,9 +2,9 @@
 // estadisticas/centro.js — Pantalla "Estadísticas" del dashboard: elige Módulo → Reporte,
 // captura sus datos (cosecha.js) y los entrega al motor (motor.js). Deep link: ?m=ventas&r=repv-clientes
 // ============================================================================
-import { MODULOS, reportesDe, buscarReporte } from './catalogo.js?v=23'
-import { cosechar, precargar } from './cosecha.js?v=23'
-import { montar } from './motor.js?v=23'
+import { MODULOS, reportesDe, buscarReporte } from './catalogo.js?v=25'
+import { cosechar, precargar } from './cosecha.js?v=25'
+import { montar } from './motor.js?v=25'
 
 const host = document.getElementById('zv-stats')
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

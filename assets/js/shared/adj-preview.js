@@ -10,7 +10,7 @@
 //       <span class="adj-thumb" data-adj-path="ruta" data-adj-nombre="x.pdf"></span>
 //     y el observer los hidrata solo (URL firmada). Clic → visor grande.
 // ============================================================================
-import { getUrlAdjunto, getUrlsAdjuntos } from '../supabase-data.js?v=23'
+import { getUrlAdjunto, getUrlsAdjuntos } from '../supabase-data.js?v=25'
 
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'
 let _pdfjsProm = null

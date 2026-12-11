@@ -1,6 +1,6 @@
-import { fechaDMY } from './helpers.js?v=23'
-import { renderMultiempresa } from './multiempresa-config.js?v=23'
-import { renderTenants, esSuperadmin } from './tenants.js?v=23'
+import { fechaDMY } from './helpers.js?v=25'
+import { renderMultiempresa } from './multiempresa-config.js?v=25'
+import { renderTenants, esSuperadmin } from './tenants.js?v=25'
 // ============================================================================
 // PERFIL.JS — Mi Perfil (para todos los usuarios)
 // ============================================================================
@@ -11,14 +11,14 @@ import { renderTenants, esSuperadmin } from './tenants.js?v=23'
 // `data-solo-admin` y solo se muestra si el rol es admin.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=23'
-import { getCurrentUser, logout } from './auth-supabase.js?v=23'
-import { getVentas, getCompras, getJournalEntries } from './supabase-data.js?v=23'
-import { showToast, formatNumber } from './helpers.js?v=23'
-import { initModuleNavDropdowns } from './main.js?v=23'
-import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=23'
-import { cacheado, invalidarTodo } from './data-cache.js?v=23'
-import { renderComandos } from './comandos.js?v=23'
+import { supabase } from './supabase-client.js?v=25'
+import { getCurrentUser, logout } from './auth-supabase.js?v=25'
+import { getVentas, getCompras, getJournalEntries } from './supabase-data.js?v=25'
+import { showToast, formatNumber } from './helpers.js?v=25'
+import { initModuleNavDropdowns } from './main.js?v=25'
+import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=25'
+import { cacheado, invalidarTodo } from './data-cache.js?v=25'
+import { renderComandos } from './comandos.js?v=25'
 
 const MODULO = 'perfil'
 

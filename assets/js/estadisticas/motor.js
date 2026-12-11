@@ -6,9 +6,9 @@
 // cascada, apilado), tabla con orden asc/desc, participación y menú ⋮ de columnas, CSV.
 // Gráficos: Apache ECharts (CDN en dashboard.html). Sin ECharts queda solo la tabla.
 // ============================================================================
-import { _calcularMedidas, formatearMedida, nombreMes } from '../reportes.js?v=23'
-import { registrarColumnas, colMenuHtml, colStyle } from '../col-menu.js?v=23'
-import { analizar } from '../shared/observaciones-reporte.js?v=23'
+import { _calcularMedidas, formatearMedida, nombreMes } from '../reportes.js?v=25'
+import { registrarColumnas, colMenuHtml, colStyle } from '../col-menu.js?v=25'
+import { analizar } from '../shared/observaciones-reporte.js?v=25'
 
 const PAL = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6']
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -455,7 +455,7 @@ export function montar(host, config, meta = {}) {
     })
   }
   $('zsImprimir').addEventListener('click', async () => {
-    const { abrirImprimirReporte } = await import('../shared/imprimir-reporte.js?v=23')
+    const { abrirImprimirReporte } = await import('../shared/imprimir-reporte.js?v=25')
     const rows = filtrar(), ok = vistasOk(), hayChart = hayEcharts()
     abrirImprimirReporte({
       id: 'est_' + idRep, titulo: meta.nombre || config.titulo || 'Reporte', pregunta: meta.pregunta, modulo: (meta.m || '').toUpperCase(),

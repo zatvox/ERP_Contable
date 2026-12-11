@@ -5,13 +5,13 @@
 // gráficos mensuales (kg vendidos, precio unitario, margen) y rentabilidad de la
 // carpeta + stock remanente. Todo en US$ (costo real del lote; ventas en soles ÷ T.C.).
 // ============================================================================
-import { getItems, getSuppliers, getCompras } from '../supabase-data.js?v=23'
-import { query, supabase } from '../supabase-client.js?v=23'
-import { estaAnulado } from '../anulacion.js?v=23'
-import { signoDocumento } from '../notas.js?v=23'
-import { cacheado } from '../data-cache.js?v=23'
-import { hacerTablaOrdenable } from '../helpers.js?v=23'
-import { registrarColumnas, colMenuHtml, colStyle } from '../col-menu.js?v=23'
+import { getItems, getSuppliers, getCompras } from '../supabase-data.js?v=25'
+import { query, supabase } from '../supabase-client.js?v=25'
+import { estaAnulado } from '../anulacion.js?v=25'
+import { signoDocumento } from '../notas.js?v=25'
+import { cacheado } from '../data-cache.js?v=25'
+import { hacerTablaOrdenable } from '../helpers.js?v=25'
+import { registrarColumnas, colMenuHtml, colStyle } from '../col-menu.js?v=25'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const num = v => parseFloat(v) || 0

@@ -2,14 +2,14 @@
 // ventas/importar-ventas.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getCustomers, getLotes, getItems, addVenta, addDetalleVenta, addCuentaCobrar, getAlmacenes, getUbicaciones, getStockUbicaciones, getVentas } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=23'
-import { getTerminosConCuotas, generarCronograma, cronogramaDesdeTexto } from '../cronograma.js?v=23'
-import { _guardarCuotasDeCxC } from './venta-nueva.js?v=23'
-import { renderVentas } from './ventas-lista.js?v=23'
+import { S } from './state.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getCustomers, getLotes, getItems, addVenta, addDetalleVenta, addCuentaCobrar, getAlmacenes, getUbicaciones, getStockUbicaciones, getVentas } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=25'
+import { getTerminosConCuotas, generarCronograma, cronogramaDesdeTexto } from '../cronograma.js?v=25'
+import { _guardarCuotasDeCxC } from './venta-nueva.js?v=25'
+import { renderVentas } from './ventas-lista.js?v=25'
 
 // ============================================================================
 // IMPORTAR VENTAS MASIVAS (desde Excel/CSV)

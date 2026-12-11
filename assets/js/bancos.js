@@ -1,4 +1,4 @@
-import { fechaDMY } from './helpers.js?v=23'
+import { fechaDMY } from './helpers.js?v=25'
 // ============================================================================
 // BANCOS.JS — Tesorería: cuentas bancarias, movimientos, transferencias,
 // conciliación, reportes y configuración.
@@ -8,18 +8,18 @@ import { fechaDMY } from './helpers.js?v=23'
 // Cuentas x Cobrar/Pagar (que ahora sí escriben en `movimientos_banco`).
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=23'
+import { getCurrentUser } from './auth-supabase.js?v=25'
 import {
   getBancos, addBanco, updateBanco, deleteBanco,
   getMovimientosBanco, addMovimientoBanco, updateMovimientoBanco, deleteMovimientoBanco,
   getCuentasCobrar, getCuentasPagar, getAccounts
-} from './supabase-data.js?v=23'
-import { showToast, formatNumber } from './helpers.js?v=23'
-import { initModuleNavDropdowns, initSubtabs } from './main.js?v=23'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=23'
-import { cacheado, invalidarVarios } from './data-cache.js?v=23'
-import { crearReporte, nombreMes, descargarCSV } from './reportes.js?v=23'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=23'
+} from './supabase-data.js?v=25'
+import { showToast, formatNumber } from './helpers.js?v=25'
+import { initModuleNavDropdowns, initSubtabs } from './main.js?v=25'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=25'
+import { cacheado, invalidarVarios } from './data-cache.js?v=25'
+import { crearReporte, nombreMes, descargarCSV } from './reportes.js?v=25'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=25'
 
 const MODULO = 'bancos'
 

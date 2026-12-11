@@ -2,18 +2,18 @@
 // ventas/importar-guias-despacho.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { serieDeNumeroGuia, registrarUsoGuia } from '../series.js?v=23'
-import { getLotes, getLoteById, updateLote, getItems, getVentas, getDetalleVentas, getAlmacenes, getUbicaciones, getStockUbicaciones, getStockUbicacionesByLote, updateStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, addGuiaDespachoVenta, getDetalleGuiasDespachoVenta, addDetalleGuiaDespachoVenta } from '../supabase-data.js?v=23'
-import { showToast, formatQty } from '../helpers.js?v=23'
-import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=23'
-import { estaAnulado } from '../anulacion.js?v=23'
-import { _invalidarCacheVentas } from './anulacion.js?v=23'
-import { _recalcularEstadoDespachoVenta, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=23'
-import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=23'
-import { _esc } from './init.js?v=23'
-import { _guiaEstaVigente } from './ventas-editar.js?v=23'
-import { renderVentas } from './ventas-lista.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { serieDeNumeroGuia, registrarUsoGuia } from '../series.js?v=25'
+import { getLotes, getLoteById, updateLote, getItems, getVentas, getDetalleVentas, getAlmacenes, getUbicaciones, getStockUbicaciones, getStockUbicacionesByLote, updateStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, addGuiaDespachoVenta, getDetalleGuiasDespachoVenta, addDetalleGuiaDespachoVenta } from '../supabase-data.js?v=25'
+import { showToast, formatQty } from '../helpers.js?v=25'
+import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=25'
+import { estaAnulado } from '../anulacion.js?v=25'
+import { _invalidarCacheVentas } from './anulacion.js?v=25'
+import { _recalcularEstadoDespachoVenta, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=25'
+import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=25'
+import { _esc } from './init.js?v=25'
+import { _guiaEstaVigente } from './ventas-editar.js?v=25'
+import { renderVentas } from './ventas-lista.js?v=25'
 
 // ============================================================================
 // IMPORTACIÓN MASIVA DE GUÍAS DE DESPACHO
@@ -39,7 +39,7 @@ window.abrirModalImportarGuiasDespacho = function () {
 }
 
 window.descargarPlantillaGuiasDespacho = async function () {
-  const { descargarCSV } = await import('../reportes.js?v=23')
+  const { descargarCSV } = await import('../reportes.js?v=25')
   descargarCSV('plantilla_guias_despacho.csv', [
     ['numero_guia', 'fecha_guia', 'venta_numero', 'sku', 'cantidad', 'numero_unidades',
      'numero_lote', 'almacen', 'zona', 'observaciones'],

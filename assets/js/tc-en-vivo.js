@@ -1,4 +1,4 @@
-import { fechaDMY } from './helpers.js?v=23'
+import { fechaDMY } from './helpers.js?v=25'
 // ============================================================================
 // TC-EN-VIVO.JS — T.C. que se llena solo según la fecha (2026-10-02)
 // ============================================================================
@@ -11,7 +11,7 @@ import { fechaDMY } from './helpers.js?v=23'
 //   const tc = vincularTCEnVivo({ idFecha, idMoneda, idTC, idAviso, tipo: 'venta'|'compra', onCambio })
 //   tc.reiniciar()   // al abrir el modal (candado cerrado + recálculo)
 // ============================================================================
-import { getTCVenta, getTCCompra, textoAvisoTC } from './sunat-api.js?v=23'
+import { getTCVenta, getTCCompra, textoAvisoTC } from './sunat-api.js?v=25'
 
 const _vinculos = new Map()
 

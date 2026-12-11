@@ -5,8 +5,8 @@
 //  · Cada fila = una consulta: gastó crédito (api) o se resolvió gratis (caché / contacto existente).
 //  · Sincronizar: si Decolecta muestra otro número, se ajusta el contador del ciclo.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
-import { showToast } from '../helpers.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
+import { showToast } from '../helpers.js?v=25'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const _fh = iso => new Date(iso).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })

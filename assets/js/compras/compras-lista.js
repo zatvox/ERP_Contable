@@ -1,22 +1,22 @@
-import { fechaDMY } from '../helpers.js?v=23'
-import { declararEmpresaModal, badgeEmpresa, textoEmpresa } from '../empresa.js?v=23'
+import { fechaDMY } from '../helpers.js?v=25'
+import { declararEmpresaModal, badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
 // ============================================================================
 // compras/compras-lista.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=23'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=23'
-import { getCompras, getCompraById, updateOrderCompra, deleteCompra, getCompraDetalles, getLotesByCompraId, deleteLote, getItems, getItemById, getGuiasIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getKardexByCompra, deleteKardexMovimiento, getTipoDocumentosMap, getNombreTipoDocumentoSync, getCuentasPagarByCompra, deleteCuentaPagar, getTodosComprasAnticiposAplicados, getPagosProveedoresByCompra, getPagosProveedoresByCxP, deletePagoProveedor, ultimoErrorDelete } from '../supabase-data.js?v=23'
-import { showToast, formatNumber } from '../helpers.js?v=23'
-import { menuAccionesFila } from '../main.js?v=23'
-import { badgeDetraccion, abrirModalDetraccion } from '../shared/detraccion.js?v=23'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=23'
-import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=23'
-import { getModuloConfig } from '../config-modulo.js?v=23'
-import { _invalidarCacheCompras } from './anulacion.js?v=23'
-import { _aplicarModoVistaEdicionCompra, _pintarLineasEdicionCompra } from './compras-editar.js?v=23'
-import { _cargarComprasConGuia } from './guias-ingreso-lista.js?v=23'
-import { montarConexiones } from '../shared/detalle-conectado.js?v=23'
+import { S } from './state.js?v=25'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
+import { getCompras, getCompraById, updateOrderCompra, deleteCompra, getCompraDetalles, getLotesByCompraId, deleteLote, getItems, getItemById, getGuiasIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getKardexByCompra, deleteKardexMovimiento, getTipoDocumentosMap, getNombreTipoDocumentoSync, getCuentasPagarByCompra, deleteCuentaPagar, getTodosComprasAnticiposAplicados, getPagosProveedoresByCompra, getPagosProveedoresByCxP, deletePagoProveedor, ultimoErrorDelete } from '../supabase-data.js?v=25'
+import { showToast, formatNumber } from '../helpers.js?v=25'
+import { menuAccionesFila } from '../main.js?v=25'
+import { badgeDetraccion, abrirModalDetraccion } from '../shared/detraccion.js?v=25'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=25'
+import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=25'
+import { getModuloConfig } from '../config-modulo.js?v=25'
+import { _invalidarCacheCompras } from './anulacion.js?v=25'
+import { _aplicarModoVistaEdicionCompra, _pintarLineasEdicionCompra } from './compras-editar.js?v=25'
+import { _cargarComprasConGuia } from './guias-ingreso-lista.js?v=25'
+import { montarConexiones } from '../shared/detalle-conectado.js?v=25'
 
 // ============================================================================
 // COMPRAS - Obteniendo desde Journal Entries (Asientos Contables) filtrando tipo_movimiento 'Compra' para mostrar en la pestaña de Compras
@@ -326,7 +326,7 @@ window.filtrarCompras = async function () {
 
 window.editarCompra = async function (id) {
   try {
-    const { getById } = await import('../supabase-client.js?v=23')
+    const { getById } = await import('../supabase-client.js?v=25')
     const [c, detalles, cxps, guiasTodas, todasCompras, items] = await Promise.all([
       getById('compras', id),
       getCompraDetalles(id),
@@ -396,7 +396,7 @@ window.editarCompra = async function (id) {
 //      luego la compra (detalle_compras se borra solo por ON DELETE CASCADE).
 window.eliminarCompra = async function (id) {
   try {
-    { const { bloqueoEliminarCompra } = await import('./os-logica.js?v=23'); const blo = await bloqueoEliminarCompra(id); if (blo) { showToast(blo, 'warning', 8000); return } }
+    { const { bloqueoEliminarCompra } = await import('./os-logica.js?v=25'); const blo = await bloqueoEliminarCompra(id); if (blo) { showToast(blo, 'warning', 8000); return } }
     const compraOC = (await getCompraById(id))?.orden_compra_id || null   // para devolver la OC a borrador
     const [detalles, lotes, todasLasGuias] = await Promise.all([
       getCompraDetalles(id),
@@ -554,7 +554,7 @@ window.eliminarCompra = async function (id) {
       return
     }
 
-    if (compraOC) { try { await (await import('./oc-facturacion.js?v=23')).recalcularEstadoOC(compraOC) } catch (e) { console.warn('OC no recalculada:', e) } }   // su cantidad vuelve a pendiente
+    if (compraOC) { try { await (await import('./oc-facturacion.js?v=25')).recalcularEstadoOC(compraOC) } catch (e) { console.warn('OC no recalculada:', e) } }   // su cantidad vuelve a pendiente
     _invalidarCacheCompras()
     showToast('Compra eliminada correctamente', 'success')
     await _cargarComprasConGuia(true)

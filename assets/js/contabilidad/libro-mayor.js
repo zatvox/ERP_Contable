@@ -17,10 +17,10 @@
 // · Solo asientos confirmados (los reversados y sus reversiones se ocultan);
 //   hay casilla para incluirlos cuando se está auditando.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=23'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=25'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -309,7 +309,7 @@ export async function exportarLibroMayorExcel() {
   if (!_ultimo?.secciones?.length) { showToast('Primero genera el libro', 'warning'); return }
   const { desde, hasta, secciones } = _ultimo
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=23')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=25')
     const columnas = [
       { h: 'Código', w: 12 }, { h: 'Nombre de la cuenta', w: 34 }, { h: 'Asiento', w: 14 },
       { h: 'Fecha', w: 11 }, { h: 'Comunicación', w: 42 }, { h: 'Contacto', w: 28 },

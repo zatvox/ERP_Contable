@@ -23,12 +23,12 @@
 //   · eliminar OS: solo sin guías ni facturas; anular OS: solo sin guías vigentes.
 //   · factura vinculada a líneas de ingreso: no se puede eliminar (FK RESTRICT + aviso en compras-lista).
 // ============================================================================
-import { supabase, insert, update, query, empresaTrabajoCtx, ultimoErrorInsert, ultimoErrorUpdate } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getLoteById, addLote, addLoteBulto, updateLoteBulto, recalcularLoteDesdeBultos, getUbicaciones, getAlmacenes, eliminarAdjuntosDe } from '../supabase-data.js?v=23'
-import { nombreEmpresa } from '../empresa.js?v=23'
-import { estaAnulado } from '../anulacion.js?v=23'
-import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js?v=23'
+import { supabase, insert, update, query, empresaTrabajoCtx, ultimoErrorInsert, ultimoErrorUpdate } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getLoteById, addLote, addLoteBulto, updateLoteBulto, recalcularLoteDesdeBultos, getUbicaciones, getAlmacenes, eliminarAdjuntosDe } from '../supabase-data.js?v=25'
+import { nombreEmpresa } from '../empresa.js?v=25'
+import { estaAnulado } from '../anulacion.js?v=25'
+import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js?v=25'
 
 export const ESTADOS_OS = {
   abierta:          ['Abierta', 'badge-secondary'],

@@ -21,15 +21,15 @@
 // los confirmes con «Registrar en Bancos» (busca antes un egreso igual).
 // ============================================================================
 
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
-import { declararEmpresaModal } from '../empresa.js?v=23'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from '../shared/adj-preview.js?v=23'
-import { getBancos, ADJ_CONCEPTOS, subirAdjuntos, getAdjuntos, eliminarAdjuntosDe, validarArchivoAdjunto, addMovimientoBanco, deleteMovimientoBanco } from '../supabase-data.js?v=23'
-import { getTipoCambioDia } from '../sunat-api.js?v=23'
-import { crearLineaCosto } from './costos-ledger.js?v=23'
-import { anticipoDeCI } from './ci-multi.js?v=23'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
+import { declararEmpresaModal } from '../empresa.js?v=25'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from '../shared/adj-preview.js?v=25'
+import { getBancos, ADJ_CONCEPTOS, subirAdjuntos, getAdjuntos, eliminarAdjuntosDe, validarArchivoAdjunto, addMovimientoBanco, deleteMovimientoBanco } from '../supabase-data.js?v=25'
+import { getTipoCambioDia } from '../sunat-api.js?v=25'
+import { crearLineaCosto } from './costos-ledger.js?v=25'
+import { anticipoDeCI } from './ci-multi.js?v=25'
 
 const num = x => parseFloat(x) || 0
 const n2 = x => formatNumber(num(x), 2)
@@ -113,7 +113,7 @@ async function _cargar() {
   _ctx.ajustes = _ctx.dams.length ? (await Promise.all(_ctx.dams.map(x => query('dam_autoliquidaciones', { dam_id: x.id })))).flat().filter(a => a && a.estado !== 'desestimada') : []
   // Si la tabla no existe, query() devuelve [] sin avisar: lo detectamos con una lectura directa
   try {
-    const { supabase } = await import('../supabase-client.js?v=23')
+    const { supabase } = await import('../supabase-client.js?v=25')
     const { error } = await supabase.from('importacion_pago_aplicaciones').select('id').limit(1)
     if (error) _ctx.sinSQL = true
   } catch { /* ignorar */ }

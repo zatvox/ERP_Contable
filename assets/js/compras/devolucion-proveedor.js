@@ -1,18 +1,18 @@
-import { fechaDMY } from '../helpers.js?v=23'
+import { fechaDMY } from '../helpers.js?v=25'
 // ============================================================================
 // compras/devolucion-proveedor.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getCompras, getCompraById, updateCompra, getLoteById, updateLote, getItemById, getUbicaciones, getUbicacionVendors, addKardexMovimiento, getKardexByCompra, deleteKardexMovimiento, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, recalcularLoteDesdeBultos, getLoteBultosByLote, updateLoteBulto, revertirBultosDeDetalleGuiaDevolucion, getLoteBultosPorDetalleGuiaDevolucion, getNotaCreditoCompraDetalleByNota, getNotaCreditoCompraDetalleByCompraOrigen, getGuiasDevolucionCompra, getGuiaDevolucionCompraById, addGuiaDevolucionCompra, updateGuiaDevolucionCompra, deleteGuiaDevolucionCompra, getDetalleGuiasDevolucionCompra, getDetalleGuiasDevolucionCompraByNotaDetalle, getTodosDetalleGuiasDevolucionCompra, addDetalleGuiaDevolucionCompra } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=23'
-import { menuAccionesFila } from '../main.js?v=23'
-import { estaAnulado } from '../anulacion.js?v=23'
-import { TIPO_NC } from '../notas.js?v=23'
-import { _invalidarCacheCompras } from './anulacion.js?v=23'
-import { renderCompras } from './compras-lista.js?v=23'
-import { renderGuias } from './guias-ingreso-lista.js?v=23'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getCompras, getCompraById, updateCompra, getLoteById, updateLote, getItemById, getUbicaciones, getUbicacionVendors, addKardexMovimiento, getKardexByCompra, deleteKardexMovimiento, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, recalcularLoteDesdeBultos, getLoteBultosByLote, updateLoteBulto, revertirBultosDeDetalleGuiaDevolucion, getLoteBultosPorDetalleGuiaDevolucion, getNotaCreditoCompraDetalleByNota, getNotaCreditoCompraDetalleByCompraOrigen, getGuiasDevolucionCompra, getGuiaDevolucionCompraById, addGuiaDevolucionCompra, updateGuiaDevolucionCompra, deleteGuiaDevolucionCompra, getDetalleGuiasDevolucionCompra, getDetalleGuiasDevolucionCompraByNotaDetalle, getTodosDetalleGuiasDevolucionCompra, addDetalleGuiaDevolucionCompra } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=25'
+import { menuAccionesFila } from '../main.js?v=25'
+import { estaAnulado } from '../anulacion.js?v=25'
+import { TIPO_NC } from '../notas.js?v=25'
+import { _invalidarCacheCompras } from './anulacion.js?v=25'
+import { renderCompras } from './compras-lista.js?v=25'
+import { renderGuias } from './guias-ingreso-lista.js?v=25'
 
 // ============================================================================
 // GUÍA DE DEVOLUCIÓN A PROVEEDOR — segundo paso del flujo de devolución.

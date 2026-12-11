@@ -8,13 +8,13 @@
 // Datos: los mismos del reporte de Compras «Historial por carpeta» (kardex + detalle de ventas del lote, US$).
 // Vínculo lote → CI/contenedor: el lote no lo guarda, se deduce por producto (detalle del CI) → líneas del contenedor.
 // ============================================================================
-import { cargarDatosCarpeta, calcularCarpeta, limpiarCacheHistorial, detalleDeLinea } from '../compras/historial-carpeta.js?v=23'
-import { query, supabase, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=23'
-import { colMenuHtml, columnasAuto } from '../col-menu.js?v=23'
-import { emisorPDF, _esc as esc, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=23'
-import { temaPDF, excelDesdeModelo } from '../shared/reporte-estilo.js?v=23'
-import { empresaTrabajo } from '../empresa.js?v=23'
+import { cargarDatosCarpeta, calcularCarpeta, limpiarCacheHistorial, detalleDeLinea } from '../compras/historial-carpeta.js?v=25'
+import { query, supabase, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
+import { colMenuHtml, columnasAuto } from '../col-menu.js?v=25'
+import { emisorPDF, _esc as esc, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=25'
+import { temaPDF, excelDesdeModelo } from '../shared/reporte-estilo.js?v=25'
+import { empresaTrabajo } from '../empresa.js?v=25'
 
 const num = v => parseFloat(v) || 0
 const n0 = v => formatNumber(num(v), 0)
@@ -142,11 +142,19 @@ function _css() {
   .aud-tbl td{padding:4px 8px !important;border-bottom:1px solid var(--border-color);white-space:nowrap;height:auto !important;line-height:1.2}.aud-tbl .n{text-align:right}
   .aud-tbl tr.grp td{background:var(--bg-tertiary,rgba(127,127,127,.12));font-weight:600}
   .aud-tbl tr.det td{font-size:.75rem}
-  .aud-tbl tfoot td{font-weight:700;border-top:2px solid var(--border-color);background:rgba(59,130,246,.12);padding:6px 8px !important}.aud-tbl tr.det td:first-child{padding-left:26px}
-  .aud-t{display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap}
+  .aud-tbl tfoot td{font-weight:700;border-top:2px solid var(--border-color);background:rgba(59,130,246,.12);padding:6px 8px !important}
+  .aud-w{display:inline-block;white-space:normal;max-width:320px;vertical-align:top}
+  .aud-tbl tr.grp2 td{background:rgba(59,130,246,.08);font-weight:600}.aud-tbl tr.grp2 td:first-child{padding-left:22px !important}
+  .aud-tbl tr.det td:first-child{padding-left:42px !important}
   .aud-arr{display:inline-block;width:16px;height:16px;line-height:14px;padding:0;margin:0 6px 0 0;border:0;background:none;color:var(--text-secondary);cursor:pointer;font-size:.8rem;vertical-align:middle;transition:transform .15s}
   .aud-arr.open{transform:rotate(90deg);color:var(--color-primary,#3b82f6)}
   .aud-todo{margin-left:auto;font-size:.72rem;padding:2px 8px}.aud-h .aud-todo+.col-menu{margin-left:0}
+  .aud-ms{position:relative;margin-left:auto}.aud-ms+.aud-todo{margin-left:0}
+  .aud-ms-pan{position:absolute;right:0;top:100%;z-index:50;width:280px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .aud-ms-act{display:flex;justify-content:space-between;margin:6px 2px;font-size:.75rem}
+  .aud-ms-lst{max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+  .aud-ms-lst label{display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;margin:0;gap:6px;font-size:.78rem;font-weight:400;padding:3px 4px;border-radius:6px;cursor:pointer;white-space:nowrap}.aud-ms-lst label:hover{background:rgba(127,127,127,.15)}
+  .aud-ms-lst small{margin-left:auto;color:var(--text-secondary)}
   .aud-pos{color:#10b981}.aud-neg{color:#ef4444}.aud-warn{color:#f59e0b}
   .aud-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}`
   document.head.appendChild(s)
@@ -159,11 +167,11 @@ const mg = v => `<span class="${v >= 0 ? 'aud-pos' : 'aud-neg'}">${usd(v)}</span
 
 export async function renderAuditoria() {
   const host = document.getElementById('contenido-auditoria'); if (!host) return
-  _css()
+  _css(); limpiarCacheHistorial()   // cada vez que se abre el tab se leen datos frescos
   await esperarContextoEmpresa()
   host.innerHTML = '<p style="text-align:center;padding:24px;color:var(--text-secondary);">Calculando auditoría…</p>'
   try {
-    _carpetas = ((await query('carpetas_importacion', {})) || []).sort((a, b) => b.id - a.id)
+    _carpetas = ((await query('carpetas_importacion', {})) || []).sort((a, b) => (parseFloat(b.numero_carpeta) || 0) - (parseFloat(a.numero_carpeta) || 0) || b.id - a.id)
     if (!_carpetas.length) { host.innerHTML = '<p style="padding:20px;text-align:center;color:var(--text-secondary);">No hay carpetas de importación en la(s) empresa(s) activa(s).</p>'; return }
     const act = window.carpetaActual?.id
     _sel = _sel && _carpetas.some(c => c.id === _sel) ? _sel : (act && _carpetas.some(c => c.id === act) ? act : _carpetas[0].id)
@@ -172,37 +180,53 @@ export async function renderAuditoria() {
 }
 
 const pl = (n, u, p) => `${n} ${n === 1 ? u : p}`
-const tx = (s, w = 220) => `<span class="aud-t" style="max-width:${w}px" title="${esc(s)}">${esc(s)}</span>`
+const tx = (s, min = 110) => `<span class="aud-w" style="min-width:${min}px">${esc(s)}</span>`
 const arr = id => `<button type="button" class="aud-arr" data-g="${id}" title="Ver / ocultar el detalle">▸</button>`
-let _gid = 0
-// Agrupa para pantalla: cada grupo = fila resumen (con flecha) + filas de detalle ocultas
+let _gid = 0, _G = null
+let _pkSel = new Set(), _pkCarpeta = null   // filtro multiselect de Packing (vacío = todos)
+// Agrupa para pantalla (y exportación): cada grupo = fila resumen con flecha + detalle oculto
 function _gruposPantalla(M) {
   const ing = agrupar(M.lotes, l => l.ci).map(([ci, xs]) => ({ id: 'i' + (++_gid), ci, xs, kg: sumar(xs, 'kgIni'), u: sumar(xs, 'uIni'), costo: sumar(xs, 'costo'), conts: [...new Set(xs.map(l => l.cont))] }))
-  const ven = agrupar(M.vts, v => v.pk).map(([pk, xs]) => ({ id: 'v' + (++_gid), pk, xs, kg: sumar(xs, 'kg'), u: sumar(xs, 'u'), imp: sumar(xs, 'imp'), costo: sumar(xs, 'costo'), margen: sumar(xs, 'margen'),
-    docs: [...new Set(xs.map(v => v.doc))], clientes: [...new Set(xs.map(v => v.cliente))], prods: new Set(xs.map(v => v.prod)).size, lotes: new Set(xs.map(v => v.lote)).size, fecha: xs[0].fecha }))
+  const sm = xs => ({ kg: sumar(xs, 'kg'), u: sumar(xs, 'u'), imp: sumar(xs, 'imp'), costo: sumar(xs, 'costo'), margen: sumar(xs, 'margen'), prods: new Set(xs.map(v => v.prod)).size, lotes: new Set(xs.map(v => v.lote)).size })
+  const ven = agrupar(M.vts, v => v.pk).map(([pk, xs]) => ({
+    id: 'v' + (++_gid), pk, xs, ...sm(xs), fecha: xs[0].fecha, clientes: [...new Set(xs.map(v => v.cliente))],
+    docs: agrupar(xs, v => v.doc).map(([doc, ys]) => ({ id: 'd' + (++_gid), doc, xs: ys, ...sm(ys), fecha: ys[0].fecha, cliente: ys[0].cliente }))
+  }))
   const sal = agrupar(M.lotes, l => l.fam).sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([fam, xs]) => ({ id: 's' + (++_gid), fam, xs, kg: sumar(xs, 'kgIni'), kv: sumar(xs, 'kgV'), ks: sumar(xs, 'kgSaldo'), ui: sumar(xs, 'uIni'), uv: sumar(xs, 'uV'), us: sumar(xs, 'uSaldo'), val: xs.reduce((a, l) => a + l.kgSaldo * l.cu, 0) }))
   return { ing, ven, sal }
 }
+const docsTxt = g => g.docs.length === 1 ? g.docs[0].doc : pl(g.docs.length, 'documento', 'documentos')
 
 async function _pintar(host) {
   const carpeta = _carpetas.find(c => c.id === _sel)
   const M = _M = await modeloAuditoria(carpeta)
-  const G = _gruposPantalla(M), T = M.T
+  const G = _G = _gruposPantalla(M), T = M.T
+  if (_pkCarpeta !== _sel) { _pkSel = new Set(); _pkCarpeta = _sel }   // el filtro es por carpeta
+  G.venTodos = G.ven
+  if (_pkSel.size) G.ven = G.ven.filter(g => _pkSel.has(g.pk))
+  const TV = { kg: sumar(G.ven, 'kg'), u: sumar(G.ven, 'u'), imp: sumar(G.ven, 'imp'), costo: sumar(G.ven, 'costo'), margen: sumar(G.ven, 'margen') }   // totales de la sección 2 (según filtro)
   const kpi = (t, v, s) => `<div class="aud-kpi"><small>${t}</small><b>${v}</b>${s ? `<i>${s}</i>` : ''}</div>`
   const N = (v, d = 2) => `<td class="n">${formatNumber(num(v), d)}</td>`
+  const MG = v => `<td class="n ${v >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(v)}</td>`
   // 1 · Ingreso (por CI)
-  const filasIng = G.ing.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}<b>${esc(g.ci)}</b></td><td>${g.conts.length === 1 ? tx(g.conts[0], 150) : g.conts.length + ' contenedores'}</td><td>${pl(new Set(g.xs.map(l => l.prod)).size, 'producto', 'productos')}</td><td>${pl(g.xs.length, 'lote', 'lotes')}</td><td></td>${N(g.kg)}${N(g.u, 0)}${N(g.kg ? g.costo / g.kg : 0, 4)}${N(g.costo)}</tr>`
-    + g.xs.map(l => `<tr class="det" data-p="${g.id}" hidden><td></td><td>${tx(l.cont, 150)}</td><td>${tx(l.prod)}</td><td>${tx(l.lote, 200)}</td><td>${fechaDMY(l.fecha)}</td>${N(l.kgIni)}${N(l.uIni, 0)}${N(l.cu, 4)}${N(l.costo)}</tr>`).join('')).join('')
-  // 2 · Ventas (por Packing)
-  const filasVen = G.ven.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}${fechaDMY(g.fecha)}</td><td>${tx(g.docs[0] + (g.docs.length > 1 ? ` +${g.docs.length - 1}` : ''), 170)}</td><td><b>${esc(g.pk)}</b></td><td>${g.clientes.length === 1 ? tx(g.clientes[0], 170) : g.clientes.length + ' clientes'}</td><td>${pl(g.prods, 'producto', 'productos')}</td><td>${pl(g.lotes, 'lote', 'lotes')}</td>${N(g.kg)}${N(g.u, 0)}${N(g.kg ? g.imp / g.kg : 0, 4)}${N(g.imp)}${N(g.costo)}<td class="n ${g.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(g.margen)}</td><td class="n">${pct(g.margen, g.imp)}</td></tr>`
-    + g.xs.map(v => `<tr class="det" data-p="${g.id}" hidden><td>${fechaDMY(v.fecha)}</td><td>${esc(v.doc)}${v.dev ? ' <small class="aud-neg">(NC)</small>' : ''}</td><td>${esc(v.pk)}</td><td>${tx(v.cliente, 170)}</td><td>${tx(v.prod)}</td><td>${tx(v.lote, 200)}</td>${N(v.kg)}${N(v.u, 0)}${N(v.pu, 4)}${N(v.imp)}${N(v.costo)}<td class="n ${v.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(v.margen)}</td><td class="n">${pct(v.margen, v.imp)}</td></tr>`).join('')).join('')
+  const filasIng = G.ing.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}<b>${esc(g.ci)}</b></td><td>${g.conts.length === 1 ? tx(g.conts[0], 90) : pl(g.conts.length, 'contenedor', 'contenedores')}</td><td>${pl(new Set(g.xs.map(l => l.prod)).size, 'producto', 'productos')}</td><td>${pl(g.xs.length, 'lote', 'lotes')}</td><td></td>${N(g.kg)}${N(g.u, 0)}${N(g.kg ? g.costo / g.kg : 0, 4)}${N(g.costo)}</tr>`
+    + g.xs.map(l => `<tr class="det" data-p="${g.id}" hidden><td></td><td>${tx(l.cont, 90)}</td><td>${tx(l.prod, 250)}</td><td>${tx(l.lote, 110)}</td><td>${fechaDMY(l.fecha)}</td>${N(l.kgIni)}${N(l.uIni, 0)}${N(l.cu, 4)}${N(l.costo)}</tr>`).join('')).join('')
+  // 2 · Ventas (Packing → Nro de factura → lote)
+  const lineaV = (v, p) => `<tr class="det" data-p="${p}" hidden><td>${fechaDMY(v.fecha)}</td><td>${esc(v.doc)}${v.dev ? ' <small class="aud-neg">(NC)</small>' : ''}</td><td>${esc(v.pk)}</td><td>${tx(v.cliente, 200)}</td><td>${tx(v.prod, 250)}</td><td>${tx(v.lote, 110)}</td>${N(v.kg)}${N(v.u, 0)}${N(v.pu, 4)}${N(v.imp)}${N(v.costo)}${MG(v.margen)}<td class="n">${pct(v.margen, v.imp)}</td></tr>`
+  const filasVen = G.ven.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}${fechaDMY(g.fecha)}</td><td>${esc(docsTxt(g))}</td><td><b>${esc(g.pk)}</b></td><td>${g.clientes.length === 1 ? tx(g.clientes[0], 200) : pl(g.clientes.length, 'cliente', 'clientes')}</td><td>${pl(g.prods, 'producto', 'productos')}</td><td>${pl(g.lotes, 'lote', 'lotes')}</td>${N(g.kg)}${N(g.u, 0)}${N(g.kg ? g.imp / g.kg : 0, 4)}${N(g.imp)}${N(g.costo)}${MG(g.margen)}<td class="n">${pct(g.margen, g.imp)}</td></tr>`
+    + g.docs.map(d => `<tr class="grp2" data-p="${g.id}" data-g="${d.id}" hidden><td>${arr(d.id)}${fechaDMY(d.fecha)}</td><td><b>${esc(d.doc)}</b></td><td>${esc(g.pk)}</td><td>${tx(d.cliente, 200)}</td><td>${pl(d.prods, 'producto', 'productos')}</td><td>${pl(d.lotes, 'lote', 'lotes')}</td>${N(d.kg)}${N(d.u, 0)}${N(d.kg ? d.imp / d.kg : 0, 4)}${N(d.imp)}${N(d.costo)}${MG(d.margen)}<td class="n">${pct(d.margen, d.imp)}</td></tr>`
+      + d.xs.map(v => lineaV(v, d.id)).join('')).join('')).join('')
   // 3 · Saldos (por familia, o plano)
   const filaLote = (l, p) => { const dif = Math.abs(l.kgSaldo - l.stockSis) > 0.01
-    return `<tr class="${p ? 'det' : ''}" ${p ? `data-p="${p}" hidden` : ''}><td>${tx(l.prod)}</td><td>${tx(l.lote, 200)}</td>${N(l.kgIni)}${N(l.kgV)}<td class="n"><b>${n2(l.kgSaldo)}</b></td>${N(l.uIni, 0)}${N(l.uV, 0)}<td class="n"><b>${n0(l.uSaldo)}</b></td>${N(l.kgSaldo * l.cu)}<td class="n ${dif ? 'aud-warn' : ''}" title="Stock que marca el sistema (kardex)">${n2(l.stockSis)}${dif ? ' ⚠' : ''}</td></tr>` }
+    return `<tr class="${p ? 'det' : ''}" ${p ? `data-p="${p}" hidden` : ''}><td>${tx(l.prod, 250)}</td><td>${tx(l.lote, 110)}</td>${N(l.kgIni)}${N(l.kgV)}<td class="n"><b>${n2(l.kgSaldo)}</b></td>${N(l.uIni, 0)}${N(l.uV, 0)}<td class="n"><b>${n0(l.uSaldo)}</b></td>${N(l.kgSaldo * l.cu)}<td class="n ${dif ? 'aud-warn' : ''}" title="Stock que marca el sistema (kardex)">${n2(l.stockSis)}${dif ? ' ⚠' : ''}</td></tr>` }
   const filasSal = _agrFam
     ? G.sal.map(g => `<tr class="grp" data-g="${g.id}"><td>${arr(g.id)}<b>${esc(g.fam)}</b></td><td>${pl(g.xs.length, 'lote', 'lotes')}</td>${N(g.kg)}${N(g.kv)}<td class="n"><b>${n2(g.ks)}</b></td>${N(g.ui, 0)}${N(g.uv, 0)}<td class="n"><b>${n0(g.us)}</b></td>${N(g.val)}<td></td></tr>` + g.xs.map(l => filaLote(l, g.id)).join('')).join('')
     : M.lotes.map(l => filaLote(l, null)).join('')
   const empty = '<p style="padding:14px;color:var(--text-secondary);">Sin registros.</p>'
+  const filtroPk = todos => `<div class="aud-ms" id="audPkMs"><button type="button" class="btn btn-secondary btn-small" id="audPkBtn">Packing: ${_pkSel.size ? pl(_pkSel.size, 'seleccionado', 'seleccionados') : 'Todos'} ▾</button>
+      <div class="aud-ms-pan" id="audPkPan" hidden><input type="search" id="audPkQ" class="form-control" placeholder="Buscar packing…" autocomplete="off">
+        <div class="aud-ms-act"><a href="#" id="audPkAll">Marcar todos</a><a href="#" id="audPkNone">Quitar todos</a></div>
+        <div class="aud-ms-lst">${todos.map(g => `<label data-n="${esc(g.pk.toLowerCase())}"><input type="checkbox" value="${esc(g.pk)}" ${_pkSel.has(g.pk) ? 'checked' : ''}> <b>${esc(g.pk)}</b> <small>${pl(g.docs.length, 'doc', 'docs')} · ${n2(g.kg)} kg</small></label>`).join('')}</div></div></div>`
   const todo = id => `<button type="button" class="btn btn-secondary btn-small aud-todo" data-t="${id}">Expandir todo</button>`
   host.innerHTML = `
     <div class="aud-bar">
@@ -219,12 +243,12 @@ async function _pintar(host) {
     </div>
     ${M.ambiguo ? '<div class="dm-nota">Hay productos repetidos en más de un CI/contenedor: se asignaron al primero (el lote no guarda su contenedor).</div>' : ''}
     <h4 class="aud-h">⬇ 1. Ingreso de mercadería · por CI ${todo('aud-tbl-ing')}${menu('aud_ing', 'audMI')}</h4>
-    <div class="aud-wrap">${G.ing.length ? `<table class="aud-tbl" id="aud-tbl-ing">${th('CI', 'Contenedor', 'Producto', 'Lote', 'Fecha ingreso', '+Kg', '+Unid.', '+Costo US$/kg', '+Costo total US$')}<tbody>${filasIng}</tbody><tfoot><tr><td>TOTAL INGRESADO</td><td>${G.ing.reduce((a, g) => a + g.conts.length, 0)} cont.</td><td></td><td>${M.lotes.length} lotes</td><td></td>${N(T.kgIni)}${N(T.uIni, 0)}${N(T.kgIni ? T.costoIni / T.kgIni : 0, 4)}${N(T.costoIni)}</tr></tfoot></table>` : empty}</div>
-    <h4 class="aud-h">⬆ 2. Ventas · por Packing ${todo('aud-tbl-ven')}${menu('aud_ven', 'audMV')}</h4>
-    <div class="aud-wrap">${G.ven.length ? `<table class="aud-tbl" id="aud-tbl-ven">${th('Fecha', 'Nro doc.', 'Packing', 'Cliente', 'Producto', 'Lote', '+Kg', '+Unid.', '+P.U. US$/kg', '+Importe US$', '+Costo US$', '+Margen US$', '+Margen %')}<tbody>${filasVen}</tbody><tfoot><tr><td>TOTAL VENTAS</td><td></td><td>${G.ven.length} packing</td><td></td><td></td><td></td>${N(T.kgV)}${N(T.uV, 0)}${N(T.kgV ? T.imp / T.kgV : 0, 4)}${N(T.imp)}${N(T.costoV)}<td class="n ${T.margen >= 0 ? 'aud-pos' : 'aud-neg'}">${n2(T.margen)}</td><td class="n">${pct(T.margen, T.imp)}</td></tr></tfoot></table>` : empty}</div>
+    <div class="aud-wrap">${G.ing.length ? `<table class="aud-tbl" id="aud-tbl-ing">${th('CI', 'Contenedor', 'Producto', 'Lote', 'Fecha ingreso', '+Kg', '+Unid.', '+Costo US$/kg', '+Costo total US$')}<tbody>${filasIng}</tbody><tfoot><tr><td>TOTAL INGRESADO</td><td>${G.ing.reduce((a, g) => a + g.conts.length, 0)} cont.</td><td></td><td>${pl(M.lotes.length, 'lote', 'lotes')}</td><td></td>${N(T.kgIni)}${N(T.uIni, 0)}${N(T.kgIni ? T.costoIni / T.kgIni : 0, 4)}${N(T.costoIni)}</tr></tfoot></table>` : empty}</div>
+    <h4 class="aud-h">⬆ 2. Ventas · por Packing y Nro de factura ${filtroPk(G.venTodos)} ${todo('aud-tbl-ven')}${menu('aud_ven', 'audMV')}</h4>
+    <div class="aud-wrap">${G.ven.length ? `<table class="aud-tbl" id="aud-tbl-ven">${th('Fecha', 'Nro doc.', 'Packing', 'Cliente', 'Producto', 'Lote', '+Kg', '+Unid.', '+P.U. US$/kg', '+Importe US$', '+Costo US$', '+Margen US$', '+Margen %')}<tbody>${filasVen}</tbody><tfoot><tr><td>TOTAL VENTAS</td><td></td><td>${G.ven.length} packing</td><td></td><td></td><td></td>${N(TV.kg)}${N(TV.u, 0)}${N(TV.kg ? TV.imp / TV.kg : 0, 4)}${N(TV.imp)}${N(TV.costo)}${MG(TV.margen)}<td class="n">${pct(TV.margen, TV.imp)}</td></tr></tfoot></table>` : empty}</div>
     <h4 class="aud-h">▣ 3. Saldos · por familia
       <label style="font-weight:400;font-size:.8rem;display:inline-flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap;"><input type="checkbox" id="audFam" ${_agrFam ? 'checked' : ''}> Agrupar por familia</label>${_agrFam ? todo('aud-tbl-sal') : ''}${menu('aud_sal', 'audMS')}</h4>
-    <div class="aud-wrap">${M.lotes.length ? `<table class="aud-tbl" id="aud-tbl-sal">${th('Producto', 'Lote', '+Ingresado kg', '+Vendido kg', '+Saldo kg', '+Ingresado unid.', '+Vendido unid.', '+Saldo unid.', '+Valor saldo US$', '+Stock sistema kg')}<tbody>${filasSal}</tbody><tfoot><tr><td>SALDO FINAL</td><td>${M.lotes.length} lotes</td>${N(T.kgIni)}${N(T.kgV)}${N(T.kgSaldo)}${N(T.uIni, 0)}${N(T.uV, 0)}${N(T.uSaldo, 0)}${N(T.valSaldo)}<td></td></tr></tfoot></table>` : empty}</div>
+    <div class="aud-wrap">${M.lotes.length ? `<table class="aud-tbl" id="aud-tbl-sal">${th('Producto', 'Lote', '+Ingresado kg', '+Vendido kg', '+Saldo kg', '+Ingresado unid.', '+Vendido unid.', '+Saldo unid.', '+Valor saldo US$', '+Stock sistema kg')}<tbody>${filasSal}</tbody><tfoot><tr><td>SALDO FINAL</td><td>${pl(M.lotes.length, 'lote', 'lotes')}</td>${N(T.kgIni)}${N(T.kgV)}${N(T.kgSaldo)}${N(T.uIni, 0)}${N(T.uV, 0)}${N(T.uSaldo, 0)}${N(T.valSaldo)}<td></td></tr></tfoot></table>` : empty}</div>
     <div class="aud-kpis" style="margin-top:16px">
       ${kpi('Saldo final', `${n2(T.kgSaldo)} kg · ${n0(T.uSaldo)} unid.`, `Valorizado ${usd(T.valSaldo)}`)}
       ${kpi('Margen de la carpeta', mg(T.margen), `Ingresos ${usd(T.imp)} − costo ${usd(T.costoV)}`)}
@@ -233,15 +257,28 @@ async function _pintar(host) {
   for (const [id, n] of [['aud-tbl-ing', 'aud_ing'], ['aud-tbl-ven', 'aud_ven'], ['aud-tbl-sal', 'aud_sal']]) {
     try { columnasAuto(document.getElementById(id), n, { card: document.createElement('div'), pieAlineado: true }) } catch (_) {}
   }
-  // Flechas: abren/cierran el detalle del grupo (la flecha vive dentro de la 1ra celda: no agrega altura)
-  const abrir = (tbl, id, on) => { tbl.querySelectorAll(`tr[data-p="${id}"]`).forEach(r => { r.hidden = !on }); tbl.querySelector(`tr[data-g="${id}"] .aud-arr`)?.classList.toggle('open', on) }
-  host.querySelectorAll('.aud-arr').forEach(b => b.onclick = () => abrir(b.closest('table'), b.dataset.g, b.classList.contains('open') ? false : true))
+  // Flechas (viven dentro de la 1ra celda: no agregan altura). Al cerrar un grupo se cierran también sus subgrupos.
+  const abrir = (tbl, id, on) => {
+    tbl.querySelectorAll(`tr[data-p="${id}"]`).forEach(r => { r.hidden = !on; if (!on && r.dataset.g) abrir(tbl, r.dataset.g, false) })
+    tbl.querySelector(`tr[data-g="${id}"] .aud-arr`)?.classList.toggle('open', on)
+  }
+  host.querySelectorAll('.aud-arr').forEach(b => b.onclick = () => abrir(b.closest('table'), b.dataset.g, !b.classList.contains('open')))
   host.querySelectorAll('.aud-todo').forEach(b => b.onclick = () => {
-    const tbl = document.getElementById(b.dataset.t), abrirTodo = b.dataset.on !== '1'
-    tbl.querySelectorAll('tr.grp').forEach(r => abrir(tbl, r.dataset.g, abrirTodo))
-    b.dataset.on = abrirTodo ? '1' : '0'; b.textContent = abrirTodo ? 'Contraer todo' : 'Expandir todo'
+    const tbl = document.getElementById(b.dataset.t), on = b.dataset.on !== '1'
+    tbl.querySelectorAll('tr[data-p]').forEach(r => { r.hidden = !on })
+    tbl.querySelectorAll('.aud-arr').forEach(a => a.classList.toggle('open', on))
+    b.dataset.on = on ? '1' : '0'; b.textContent = on ? 'Contraer todo' : 'Expandir todo'
   })
-  document.getElementById('audCarpeta').onchange = async e => { _sel = +e.target.value; await _pintar(host) }
+  { const pan = document.getElementById('audPkPan'), q = document.getElementById('audPkQ')
+    const aplicar = async () => { _pkSel = new Set([...pan.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value)); await _pintar(host); document.getElementById('audPkPan').hidden = false }
+    document.getElementById('audPkBtn').onclick = e => { e.stopPropagation(); pan.hidden = !pan.hidden; if (!pan.hidden) q.focus() }
+    pan.onclick = e => e.stopPropagation()
+    pan.querySelectorAll('input[type=checkbox]').forEach(i => i.onchange = aplicar)
+    q.oninput = () => { const t = q.value.trim().toLowerCase(); pan.querySelectorAll('.aud-ms-lst label').forEach(l => { l.hidden = !!t && !l.dataset.n.includes(t) }) }
+    document.getElementById('audPkAll').onclick = e => { e.preventDefault(); pan.querySelectorAll('.aud-ms-lst label:not([hidden]) input').forEach(i => { i.checked = true }); aplicar() }
+    document.getElementById('audPkNone').onclick = e => { e.preventDefault(); pan.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = false }); aplicar() }
+    if (!window._audPkCierre) { window._audPkCierre = true; document.addEventListener('click', () => { const p = document.getElementById('audPkPan'); if (p) p.hidden = true }) } }
+  document.getElementById('audCarpeta').onchange = async e => { _sel = +e.target.value; limpiarCacheHistorial(); await _pintar(host) }   // al elegir carpeta se recalcula solo, con datos frescos
   const top = document.querySelector('.costeo-header-controls'); if (top) top.style.display = 'none'   // el selector de esta pantalla reemplaza al grande de arriba
   document.getElementById('audRec').onclick = async () => { limpiarCacheHistorial(); await _pintar(host) }
   document.getElementById('audFam').onchange = async e => { _agrFam = e.target.checked; try { localStorage.setItem(LS_FAM, _agrFam ? '1' : '0') } catch (_) {}; await _pintar(host) }
@@ -249,31 +286,57 @@ async function _pintar(host) {
   document.getElementById('audXls').onclick = () => imprimir('xls').catch(er => { console.error(er); showToast('No se pudo generar el Excel', 'danger') })
 }
 
+// ─── Exportación: respeta la agrupación y lo que está desplegado en pantalla ───
+// Cada fila = { k:'g1'|'g2'|'d'|'t', c:[celdas] }; f = formato por columna.
+const COLS_ING = [['CI', 't', 16], ['Contenedor', 't', 18], ['Producto', 't', 38], ['Lote', 't', 16], ['Fecha ingreso', 't', 13], ['Kg', 'qty', 12], ['Unid.', 'int', 10], ['Costo US$/kg', 'money4', 13], ['Costo total US$', 'money', 15]]
+const COLS_VEN = [['Fecha', 't', 12], ['Nro doc.', 't', 18], ['Packing', 't', 14], ['Cliente', 't', 30], ['Producto', 't', 36], ['Lote', 't', 16], ['Kg', 'qty', 11], ['Unid.', 'int', 9], ['P.U. US$/kg', 'money4', 12], ['Importe US$', 'money', 13], ['Costo US$', 'money', 13], ['Margen US$', 'money', 13], ['Margen %', 'pct', 10]]
+const COLS_SAL = [['Producto', 't', 38], ['Lote', 't', 16], ['Ingresado kg', 'qty', 13], ['Vendido kg', 'qty', 13], ['Saldo kg', 'qty', 13], ['Ingresado unid.', 'int', 12], ['Vendido unid.', 'int', 12], ['Saldo unid.', 'int', 12], ['Valor saldo US$', 'money', 14]]
+function filasExport(M, abiertos) {
+  const G = _G, T = M.T, ab = id => abiertos.has(id), ratio = (m, i) => i ? m / i : 0
+  const ing = [], ven = [], sal = []
+  for (const g of G.ing) {
+    ing.push({ k: 'g1', c: [g.ci, g.conts.length === 1 ? g.conts[0] : pl(g.conts.length, 'contenedor', 'contenedores'), pl(new Set(g.xs.map(l => l.prod)).size, 'producto', 'productos'), pl(g.xs.length, 'lote', 'lotes'), '', g.kg, g.u, g.kg ? g.costo / g.kg : 0, g.costo] })
+    if (ab(g.id)) g.xs.forEach(l => ing.push({ k: 'd', c: ['', l.cont, l.prod, l.lote, fechaDMY(l.fecha), l.kgIni, l.uIni, l.cu, l.costo] }))
+  }
+  ing.push({ k: 't', c: ['TOTAL INGRESADO', '', '', M.lotes.length + ' lotes', '', T.kgIni, T.uIni, T.kgIni ? T.costoIni / T.kgIni : 0, T.costoIni] })
+  const lineaV = v => ({ k: 'd', c: [fechaDMY(v.fecha), v.doc + (v.dev ? ' (NC)' : ''), v.pk, v.cliente, v.prod, v.lote, v.kg, v.u, v.pu, v.imp, v.costo, v.margen, ratio(v.margen, v.imp)] })
+  for (const g of G.ven) {
+    ven.push({ k: 'g1', c: [fechaDMY(g.fecha), docsTxt(g), g.pk, g.clientes.length === 1 ? g.clientes[0] : pl(g.clientes.length, 'cliente', 'clientes'), pl(g.prods, 'producto', 'productos'), pl(g.lotes, 'lote', 'lotes'), g.kg, g.u, g.kg ? g.imp / g.kg : 0, g.imp, g.costo, g.margen, ratio(g.margen, g.imp)] })
+    if (!ab(g.id)) continue
+    for (const d of g.docs) {
+      ven.push({ k: 'g2', c: [fechaDMY(d.fecha), d.doc, g.pk, d.cliente, pl(d.prods, 'producto', 'productos'), pl(d.lotes, 'lote', 'lotes'), d.kg, d.u, d.kg ? d.imp / d.kg : 0, d.imp, d.costo, d.margen, ratio(d.margen, d.imp)] })
+      if (ab(d.id)) d.xs.forEach(v => ven.push(lineaV(v)))
+    }
+  }
+  const tv = { kg: sumar(G.ven, 'kg'), u: sumar(G.ven, 'u'), imp: sumar(G.ven, 'imp'), costo: sumar(G.ven, 'costo'), margen: sumar(G.ven, 'margen') }
+  ven.push({ k: 't', c: ['TOTAL VENTAS' + (_pkSel.size ? ' (packing filtrados)' : ''), '', G.ven.length + ' packing', '', '', '', tv.kg, tv.u, tv.kg ? tv.imp / tv.kg : 0, tv.imp, tv.costo, tv.margen, ratio(tv.margen, tv.imp)] })
+  const lineaS = l => ({ k: 'd', c: [l.prod, l.lote, l.kgIni, l.kgV, l.kgSaldo, l.uIni, l.uV, l.uSaldo, l.kgSaldo * l.cu] })
+  if (_agrFam) for (const g of G.sal) {
+    sal.push({ k: 'g1', c: [g.fam, pl(g.xs.length, 'lote', 'lotes'), g.kg, g.kv, g.ks, g.ui, g.uv, g.us, g.val] })
+    if (ab(g.id)) g.xs.forEach(l => sal.push(lineaS(l)))
+  } else M.lotes.forEach(l => sal.push(lineaS(l)))
+  sal.push({ k: 't', c: ['SALDO FINAL', M.lotes.length + ' lotes', T.kgIni, T.kgV, T.kgSaldo, T.uIni, T.uV, T.uSaldo, T.valSaldo] })
+  return { ing, ven, sal }
+}
+
 // ─── Impresión (sin info extra de la carpeta: solo empresa + título + tablas + cierre) ───
 async function imprimir(fmt) {
-  const M = _M; if (!M) return
+  const M = _M; if (!M || !_G) return
   const empId = M.carpeta.empresa_id ?? empresaTrabajo()?.id
   const nCar = M.carpeta.numero_carpeta ?? M.carpeta.id
-  const { ing, ven, sal } = estructuras(M), T = M.T
-  const hoy = new Date().toLocaleDateString('es-PE')
+  const T = M.T, hoy = new Date().toLocaleDateString('es-PE')
+  const abiertos = new Set([...document.querySelectorAll('#contenido-auditoria .aud-arr.open')].map(b => b.dataset.g))
+  const F = filasExport(M, abiertos)
   if (fmt === 'xls') {
-    const s = (txt, ...v) => ({ tipo: 'subtotal', texto: txt, v: [txt, ...v] })
+    const hoja = (nombre, sub, cols, filas, extra = []) => ({ nombre, titulo: `Auditoría de ventas — Carpeta ${nCar}`, subtitulo: sub, empresaId: empId,
+      columnas: cols.map(([h, f, w]) => ({ h, w, fmt: f === 't' ? undefined : f })),
+      filas: [...filas.map(r => ({ tipo: r.k === 'd' ? 'dato' : r.k === 't' ? 'total' : 'subtotal', v: r.k === 'g2' ? ['   ' + r.c[0], ...r.c.slice(1)] : r.c })), ...extra] })
     await excelDesdeModelo({
       archivo: `Auditoria_ventas_carpeta_${nCar}.xlsx`, empresaId: empId,
       hojas: [
-        { nombre: 'Ingresos', titulo: `Auditoría de ventas — Carpeta ${nCar}`, subtitulo: '1. Ingreso de mercadería (CI → contenedor → lote)', empresaId: empId,
-          columnas: [{ h: 'CI', w: 16 }, { h: 'Contenedor', w: 18 }, { h: 'Producto', w: 36 }, { h: 'Lote', w: 16 }, { h: 'Fecha ingreso', w: 13 }, { h: 'Kg', w: 12, fmt: 'qty' }, { h: 'Unid.', w: 10, fmt: 'int' }, { h: 'Costo US$/kg', w: 13, fmt: 'money4' }, { h: 'Costo total US$', w: 15, fmt: 'money' }],
-          filas: [...ing.map(x => x.t === 'lote' ? { tipo: 'dato', v: [x.ci, x.cont, x.l.prod, x.l.lote, fechaDMY(x.l.fecha), x.l.kgIni, x.l.uIni, x.l.cu, x.l.costo] } : { tipo: x.t === 'subci' ? 'total' : 'subtotal', v: [x.txt, '', '', '', '', x.kg, x.u, x.kg ? x.costo / x.kg : 0, x.costo] }),
-            { tipo: 'total', v: ['TOTAL CARPETA', '', '', '', '', T.kgIni, T.uIni, T.kgIni ? T.costoIni / T.kgIni : 0, T.costoIni] }] },
-        { nombre: 'Ventas por packing', titulo: `Auditoría de ventas — Carpeta ${nCar}`, subtitulo: '2. Ventas por Packing, desglosadas por lote (facturas, boletas y notas de venta; NC restan)', empresaId: empId,
-          columnas: [{ h: 'Fecha', w: 12 }, { h: 'Nro doc.', w: 18 }, { h: 'Packing', w: 14 }, { h: 'Cliente', w: 30 }, { h: 'Producto', w: 34 }, { h: 'Lote', w: 16 }, { h: 'Kg', w: 11, fmt: 'qty' }, { h: 'Unid.', w: 9, fmt: 'int' }, { h: 'P.U. US$/kg', w: 12, fmt: 'money4' }, { h: 'Importe US$', w: 13, fmt: 'money' }, { h: 'Costo US$', w: 13, fmt: 'money' }, { h: 'Margen US$', w: 13, fmt: 'money' }, { h: 'Margen %', w: 10, fmt: 'pct' }],
-          filas: [...ven.map(x => x.t === 'v' ? { tipo: 'dato', v: [fechaDMY(x.v.fecha), x.v.doc, x.v.pk, x.v.cliente, x.v.prod, x.v.lote, x.v.kg, x.v.u, x.v.pu, x.v.imp, x.v.costo, x.v.margen, x.v.imp ? x.v.margen / x.v.imp : 0] } : { tipo: 'subtotal', v: [x.txt, '', '', '', '', '', x.kg, x.u, x.kg ? x.imp / x.kg : 0, x.imp, x.costo, x.margen, x.imp ? x.margen / x.imp : 0] }),
-            { tipo: 'total', v: ['TOTAL VENTAS', '', '', '', '', '', T.kgV, T.uV, T.kgV ? T.imp / T.kgV : 0, T.imp, T.costoV, T.margen, T.imp ? T.margen / T.imp : 0] }] },
-        { nombre: 'Saldos', titulo: `Auditoría de ventas — Carpeta ${nCar}`, subtitulo: `3. Saldos por lote${_agrFam ? ' (agrupado por familia)' : ''}`, empresaId: empId,
-          columnas: [{ h: 'Producto', w: 38 }, { h: 'Lote', w: 16 }, { h: 'Ingresado kg', w: 13, fmt: 'qty' }, { h: 'Vendido kg', w: 13, fmt: 'qty' }, { h: 'Saldo kg', w: 13, fmt: 'qty' }, { h: 'Ingresado unid.', w: 12, fmt: 'int' }, { h: 'Vendido unid.', w: 12, fmt: 'int' }, { h: 'Saldo unid.', w: 12, fmt: 'int' }, { h: 'Valor saldo US$', w: 14, fmt: 'money' }],
-          filas: [...sal.map(x => x.t === 'l' ? { tipo: 'dato', v: [x.l.prod, x.l.lote, x.l.kgIni, x.l.kgV, x.l.kgSaldo, x.l.uIni, x.l.uV, x.l.uSaldo, x.l.kgSaldo * x.l.cu] } : { tipo: 'subtotal', v: [x.txt, '', x.kg, x.kv, x.ks, x.ui, x.uv, x.us, x.val] }),
-            { tipo: 'total', v: ['SALDO FINAL', '', T.kgIni, T.kgV, T.kgSaldo, T.uIni, T.uV, T.uSaldo, T.valSaldo] },
-            { tipo: 'total', v: ['MARGEN / UTILIDAD DE LA CARPETA (US$)', '', '', '', '', '', '', '', T.margen] }] }
+        hoja('Ingresos', '1. Ingreso de mercadería · por CI', COLS_ING, F.ing),
+        hoja('Ventas por packing', '2. Ventas · por Packing y Nro de factura (facturas, boletas y notas de venta; NC restan)', COLS_VEN, F.ven),
+        hoja('Saldos', `3. Saldos${_agrFam ? ' · por familia' : ' por lote'}`, COLS_SAL, F.sal, [{ tipo: 'total', v: ['MARGEN / UTILIDAD DE LA CARPETA (US$)', '', '', '', '', '', '', '', T.margen] }])
       ]
     })
     showToast('Excel descargado ✅', 'success'); return
@@ -281,8 +344,8 @@ async function imprimir(fmt) {
   const { P } = await temaPDF(empId)
   const E = await emisorPDF({ empresa_id: empId })
   const C = P.cabBg, CT = P.cabTx
-  const tabla = (cab, filas, ancho) => `<table class="t"><thead><tr>${cab.map((c, i) => `<th class="${ancho[i] || ''}">${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>`
-  const R = (v, d = 2) => `<td class="n">${formatNumber(num(v), d)}</td>`
+  const fm = { qty: v => formatNumber(num(v), 2), int: v => formatNumber(num(v), 0), money: v => formatNumber(num(v), 2), money4: v => formatNumber(num(v), 4), pct: v => formatNumber(num(v) * 100, 1) + '%' }
+  const tabla = (cols, filas) => `<table class="t"><thead><tr>${cols.map(([h, f]) => `<th class="${f === 't' ? '' : 'n'}">${h}</th>`).join('')}</tr></thead><tbody>${filas.map(r => `<tr class="${r.k === 'g1' ? 'sub' : r.k === 'g2' ? 'sub2' : r.k === 't' ? 'tot' : ''}">${r.c.map((v, i) => cols[i][1] === 't' ? `<td>${esc(v)}</td>` : `<td class="n">${v === '' ? '' : fm[cols[i][1]](v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   const html = `<html><head><meta charset="utf-8"><style>
     body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:9.5px;margin:0}
     ${cssCabeceraPDF(C, CT)}
@@ -290,24 +353,15 @@ async function imprimir(fmt) {
     table.t{width:100%;border-collapse:collapse;margin-bottom:6px}
     .t th{background:${P.cabBg};color:${P.cabTx};padding:4px 5px;font-size:8.5px;text-align:left;text-transform:uppercase}
     .t td{padding:3px 5px;border-bottom:1px solid #e5e7eb}.t .n,.t th.n{text-align:right;white-space:nowrap}
-    .t tr.sub td{background:${P.subBg};font-weight:bold}.t tr.subci td{background:${P.grupoBg};font-weight:bold}.t tr.tot td{background:${P.totBg};color:${P.totTx};font-weight:bold}
+    .t tr.sub td{background:${P.grupoBg};font-weight:bold}.t tr.sub2 td{background:${P.subBg};font-weight:600}.t tr.tot td{background:${P.totBg};color:${P.totTx};font-weight:bold}
     .cierre{display:flex;gap:10px;margin-top:10px}.cierre div{flex:1;border:1.5px solid ${P.cabBg};border-radius:8px;padding:8px 12px}.cierre small{display:block;color:#6b7280;font-size:8px;text-transform:uppercase}.cierre b{font-size:13px}
     .neg{color:#dc2626}.pos{color:#059669}
   </style></head><body>
     ${htmlCabeceraPDF(E, { colorTitulo: P.titulo, titulo: 'AUDITORÍA DE VENTAS', numero: `Carpeta ${nCar}` })}
     <div style="margin:8px 0 0;color:#6b7280;font-size:9px;">Emitido el ${hoy} · cifras en US$ · facturas, boletas y notas de venta (NC restan)</div>
-    <h2>1. Ingreso de mercadería</h2>
-    ${tabla(['CI', 'Contenedor', 'Producto', 'Lote', 'Fecha ing.', 'Kg', 'Unid.', 'Costo US$/kg', 'Costo total'], ing.map(x => x.t === 'lote'
-      ? `<tr><td>${esc(x.ci)}</td><td>${esc(x.cont)}</td><td>${esc(x.l.prod)}</td><td>${esc(x.l.lote)}</td><td>${fechaDMY(x.l.fecha)}</td>${R(x.l.kgIni)}${R(x.l.uIni, 0)}${R(x.l.cu, 4)}${R(x.l.costo)}</tr>`
-      : `<tr class="${x.t}"><td colspan="5">${esc(x.txt)}</td>${R(x.kg)}${R(x.u, 0)}${R(x.kg ? x.costo / x.kg : 0, 4)}${R(x.costo)}</tr>`).concat(`<tr class="tot"><td colspan="5">TOTAL INGRESADO</td>${R(T.kgIni)}${R(T.uIni, 0)}${R(T.kgIni ? T.costoIni / T.kgIni : 0, 4)}${R(T.costoIni)}</tr>`), ['', '', '', '', '', 'n', 'n', 'n', 'n'])}
-    <h2>2. Ventas por Packing (desglose por lote)</h2>
-    ${tabla(['Fecha', 'Nro doc.', 'Packing', 'Cliente', 'Producto', 'Lote', 'Kg', 'Unid.', 'P.U.', 'Importe', 'Costo', 'Margen', '%'], ven.map(x => x.t === 'v'
-      ? `<tr><td>${fechaDMY(x.v.fecha)}</td><td>${esc(x.v.doc)}${x.v.dev ? ' (NC)' : ''}</td><td>${esc(x.v.pk)}</td><td>${esc(x.v.cliente)}</td><td>${esc(x.v.prod)}</td><td>${esc(x.v.lote)}</td>${R(x.v.kg)}${R(x.v.u, 0)}${R(x.v.pu, 4)}${R(x.v.imp)}${R(x.v.costo)}${R(x.v.margen)}<td class="n">${pct(x.v.margen, x.v.imp)}</td></tr>`
-      : `<tr class="sub"><td colspan="6">${esc(x.txt)}</td>${R(x.kg)}${R(x.u, 0)}${R(x.kg ? x.imp / x.kg : 0, 4)}${R(x.imp)}${R(x.costo)}${R(x.margen)}<td class="n">${pct(x.margen, x.imp)}</td></tr>`).concat(`<tr class="tot"><td colspan="6">TOTAL VENTAS</td>${R(T.kgV)}${R(T.uV, 0)}${R(T.kgV ? T.imp / T.kgV : 0, 4)}${R(T.imp)}${R(T.costoV)}${R(T.margen)}<td class="n">${pct(T.margen, T.imp)}</td></tr>`), ['', '', '', '', '', '', 'n', 'n', 'n', 'n', 'n', 'n', 'n'])}
-    <h2>3. Saldos por lote${_agrFam ? ' (por familia)' : ''}</h2>
-    ${tabla(['Producto', 'Lote', 'Ingresado kg', 'Vendido kg', 'Saldo kg', 'Ingr. unid.', 'Vend. unid.', 'Saldo unid.', 'Valor saldo'], sal.map(x => x.t === 'l'
-      ? `<tr><td>${esc(x.l.prod)}</td><td>${esc(x.l.lote)}</td>${R(x.l.kgIni)}${R(x.l.kgV)}${R(x.l.kgSaldo)}${R(x.l.uIni, 0)}${R(x.l.uV, 0)}${R(x.l.uSaldo, 0)}${R(x.l.kgSaldo * x.l.cu)}</tr>`
-      : `<tr class="sub"><td colspan="2">${esc(x.txt)}</td>${R(x.kg)}${R(x.kv)}${R(x.ks)}${R(x.ui, 0)}${R(x.uv, 0)}${R(x.us, 0)}${R(x.val)}</tr>`).concat(`<tr class="tot"><td colspan="2">SALDO FINAL</td>${R(T.kgIni)}${R(T.kgV)}${R(T.kgSaldo)}${R(T.uIni, 0)}${R(T.uV, 0)}${R(T.uSaldo, 0)}${R(T.valSaldo)}</tr>`), ['', '', 'n', 'n', 'n', 'n', 'n', 'n', 'n'])}
+    <h2>1. Ingreso de mercadería · por CI</h2>${tabla(COLS_ING, F.ing)}
+    <h2>2. Ventas · por Packing y Nro de factura</h2>${tabla(COLS_VEN, F.ven)}
+    <h2>3. Saldos${_agrFam ? ' · por familia' : ' por lote'}</h2>${tabla(COLS_SAL, F.sal)}
     <div class="cierre">
       <div><small>Saldo final</small><b>${n2(T.kgSaldo)} kg · ${n0(T.uSaldo)} unid.</b></div>
       <div><small>Margen / utilidad de la carpeta</small><b class="${T.margen >= 0 ? 'pos' : 'neg'}">${usd(T.margen)}</b></div>

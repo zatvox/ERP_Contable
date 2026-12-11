@@ -13,10 +13,10 @@
 // Todo lo de la cabecera de la vista previa es editable antes de descargar.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=23'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=23'
-import { emisorPDF, numeroALetras, descargarPDFDesdeHTML } from './shared/pdf-documento.js?v=23'
-import './shared/contacto-modal.js?v=23'   // registra window.abrirModalContacto (ficha del cliente → Aval)
+import { supabase } from './supabase-client.js?v=25'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=25'
+import { emisorPDF, numeroALetras, descargarPDFDesdeHTML } from './shared/pdf-documento.js?v=25'
+import './shared/contacto-modal.js?v=25'   // registra window.abrirModalContacto (ficha del cliente → Aval)
 
 const $ = id => document.getElementById(id)
 const _e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

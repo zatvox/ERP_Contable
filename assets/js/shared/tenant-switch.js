@@ -3,7 +3,7 @@
 // Solo aparece si tu cuenta tiene acceso a 2+ tenants (contador, superadmin).
 // Un tenant a la vez: al cambiar se limpia el contexto local y se recarga el ERP.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
 
 const CLAVES_LS = ['jhiro_empresas_activas', 'jhiro_empresa_trabajo', 'jhiro_ambito_familiar']
 

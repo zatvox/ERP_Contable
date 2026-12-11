@@ -2,9 +2,9 @@
 // inventario/almacenes-zonas.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getAlmacenes, getAlmacenById, addAlmacen, updateAlmacen, deleteAlmacen, getUbicaciones, getUbicacionesByAlmacen, getUbicacionById, addUbicacion, updateUbicacion, deleteUbicacion, getStockUbicacionesByUbicacion } from '../supabase-data.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import '../shared/almacen-ubicacion.js?v=23'
+import { getAlmacenes, getAlmacenById, addAlmacen, updateAlmacen, deleteAlmacen, getUbicaciones, getUbicacionesByAlmacen, getUbicacionById, addUbicacion, updateUbicacion, deleteUbicacion, getStockUbicacionesByUbicacion } from '../supabase-data.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import '../shared/almacen-ubicacion.js?v=25'
 
 // ============================================================================
 // ALMACENES Y ZONAS

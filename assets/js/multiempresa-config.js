@@ -16,11 +16,11 @@
 // footer Cancelar + 💾 Guardar). Ver [[estandar-diseno-tablas]] y
 // [[estandar-diseno-modales]].
 // ============================================================================
-import { supabase, insert, update, fromSinFiltro } from './supabase-client.js?v=23'
-import { getCurrentUser } from './auth-supabase.js?v=23'
-import { showToast } from './helpers.js?v=23'
-import { empresasActivas, empresaTrabajo } from './empresa.js?v=23'
-import { cssCabeceraPDF, htmlCabeceraPDF, ANCHO_PAPEL_PDF } from './shared/pdf-documento.js?v=23'
+import { supabase, insert, update, fromSinFiltro } from './supabase-client.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=25'
+import { showToast } from './helpers.js?v=25'
+import { empresasActivas, empresaTrabajo } from './empresa.js?v=25'
+import { cssCabeceraPDF, htmlCabeceraPDF, ANCHO_PAPEL_PDF } from './shared/pdf-documento.js?v=25'
 
 let _empresas = []
 let _usuarios = []

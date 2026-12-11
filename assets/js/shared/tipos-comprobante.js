@@ -12,7 +12,7 @@
 // respaldo de abajo — los mismos códigos que estaban escritos en el HTML.
 // Nadie se queda sin poder registrar una compra por un catálogo.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
 
 /** Respaldo mínimo: lo que el ERP ya ofrecía antes del catálogo. */
 const RESPALDO = [

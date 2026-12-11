@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js?v=23'
+import { E } from '../shared/ayuda.js?v=25'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('das.fin', T('financiero'), 'Resumen financiero', 'Lo que te deben, lo que debes, bancos, IGV y retenciones del período.', ['**Posición** = por cobrar + bancos − por pagar. Los vencimientos próximos y los top deudores te dicen dónde actuar primero.'], { q: true }),

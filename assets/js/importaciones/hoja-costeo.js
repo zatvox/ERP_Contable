@@ -19,16 +19,16 @@
 //   sin IGV, gastos financieros)  ÷  FOB.   IGV, IPM y percepción NO entran.
 // ============================================================================
 
-import { query, esperarContextoEmpresa } from '../supabase-client.js?v=23'
-import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=23'
-import { ojoBtn } from '../shared/ver-editar.js?v=23'
-import { columnasAuto, colMenuHtml } from '../col-menu.js?v=23'
-import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=23'
-import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=23'
-import { sincronizarComprasCarpeta } from './ci-compra.js?v=23'
-import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=23'
+import { query, esperarContextoEmpresa } from '../supabase-client.js?v=25'
+import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=25'
+import { ojoBtn } from '../shared/ver-editar.js?v=25'
+import { columnasAuto, colMenuHtml } from '../col-menu.js?v=25'
+import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=25'
+import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=25'
+import { sincronizarComprasCarpeta } from './ci-compra.js?v=25'
+import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=25'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)
@@ -1055,7 +1055,7 @@ window.hcPills = function (btn) {
   mas.hidden = !abierto
   btn.textContent = abierto ? 'Ver menos' : `Ver más… (+${btn.dataset.n})`
 }
-window.hcImprimir = () => import('./costeo-imprimir.js').then(m => m.abrirImprimirCosteo()).catch(e => { console.error(e); showToast('No se pudo abrir la impresión: ' + e.message, 'danger') })
+window.hcImprimir = () => import('./costeo-imprimir.js?v=25').then(m => m.abrirImprimirCosteo()).catch(e => { console.error(e); showToast('No se pudo abrir la impresión: ' + e.message, 'danger') })
 export default { renderHojaCosteo }
 
 // ─── Datos para IMPRIMIR la hoja de costeo (PDF / Excel): costeo-imprimir.js ─────────────────

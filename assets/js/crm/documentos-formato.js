@@ -6,11 +6,11 @@
 // Proveedor = empresa activa (Perfil → Multiempresa: logo, razón social, RUC, dirección). Cliente = contacto del ERP.
 // Cada emisión guarda N° correlativo simple (OP-0001 / SLC-0001) y una copia de los datos (SQL 155).
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
-import { showToast } from '../helpers.js?v=23'
-import { emisorPDF, textoSobre, tinte, _esc, descargarPDFDesdeHTML } from '../shared/pdf-documento.js?v=23'
-import { cargarCss } from '../shared/leaflet-carga.js?v=23'
-import { crearBuscador } from '../shared/buscador-vivo.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
+import { showToast } from '../helpers.js?v=25'
+import { emisorPDF, textoSobre, tinte, _esc, descargarPDFDesdeHTML } from '../shared/pdf-documento.js?v=25'
+import { cargarCss } from '../shared/leaflet-carga.js?v=25'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=25'
 
 const TAGLINE = 'Importación y distribución de hilos textiles industriales'
 const TIPOS = {
@@ -207,7 +207,7 @@ async function abrirEditor({ tipo, emp, contacto, registro, alGuardar }) {
 
 /* ───────────────────────── Pestaña CRM → Documentos ───────────────────────── */
 export async function renderDocumentos(cont, { emp }) {
-  await cargarCss(new URL('../../css/documentos-formato.css?v=23', import.meta.url).href)
+  await cargarCss(new URL('../../css/documentos-formato.css?v=25', import.meta.url).href)
   cont.innerHTML = '<div class="dfm-skel">Cargando…</div>'
   const [rc, rh] = await Promise.all([
     supabase.from('contacts').select('id,nombre,tipo_documento,nro_documento,direccion,distrito,email,numero,tipo_contacto').overlaps('tipo_contacto', ['cliente']).order('nombre').limit(4000),

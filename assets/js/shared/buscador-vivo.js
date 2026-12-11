@@ -5,7 +5,7 @@
 // Sin checkboxes. Enter elige la primera coincidencia, Esc cierra. Cierra al hacer clic fuera.
 //
 // Uso:
-//   import { crearBuscador } from '../shared/buscador-vivo.js?v=23'
+//   import { crearBuscador } from '../shared/buscador-vivo.js?v=25'
 //   const bv = crearBuscador(host, {
 //     opciones: [{ v: '12', l: 'ACME S.A.C.', sub: 'RUC 2060…' }],   // v = valor, l = etiqueta, sub = detalle opcional
 //     valor: '', placeholder: 'Todos (clientes)', onChange: (v, op) => {}
@@ -110,14 +110,14 @@ export function refrescarBuscador(selector) {
 // ── Buscador de CONTACTOS (proveedor / transportista / agente…) con «＋ Nuevo contacto» ─────────────
 // host: div vacío. roles: ['proveedor'] filtra; null = todos. Al crear un contacto nuevo queda elegido solo.
 export async function buscadorContacto(host, { roles = null, valor = '', placeholder = 'Buscar contacto por nombre o RUC…', onChange = null, rolNuevo = 'proveedor' } = {}) {
-  const { getContacts } = await import('../supabase-data.js?v=23')
+  const { getContacts } = await import('../supabase-data.js?v=25')
   const filtra = c => c.activo !== false && (!roles || (Array.isArray(c.tipo_contacto) ? c.tipo_contacto : [c.tipo_contacto]).some(t => roles.includes(String(t || '').toLowerCase())))
   let lista = []
   const aOps = () => lista.map(c => ({ v: c.id, l: c.nombre || c.razon_social || ('Contacto ' + c.id), sub: [c.tipo_documento, c.nro_documento, window.__asocContactos?.get(String(c.id)) ? 'Contacto: ' + window.__asocContactos.get(String(c.id)) : ''].filter(Boolean).join(' · ') }))
   const cargar = async forzar => { lista = ((await getContacts(forzar)) || []).filter(filtra).sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''))) }
   await cargar(false)
   const bv = crearBuscador(host, { opciones: aOps(), valor, placeholder, flotante: true,
-    nuevo: { label: 'Nuevo contacto', onClick: async () => { const m = await import('./contacto-modal.js?v=23'); m.abrirModalContacto({ roles: [rolNuevo] }) } },
+    nuevo: { label: 'Nuevo contacto', onClick: async () => { const m = await import('./contacto-modal.js?v=25'); m.abrirModalContacto({ roles: [rolNuevo] }) } },
     onChange: v => onChange && onChange(lista.find(c => String(c.id) === String(v)) || null) })
   host.classList.add('bv-block')
   window.addEventListener('contacto-guardado', async ev => {

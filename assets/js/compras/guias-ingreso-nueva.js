@@ -1,22 +1,22 @@
-import { fechaDMY } from '../helpers.js?v=23'
-import { query as _qImp, insert as _insImp } from '../supabase-client.js?v=23'
+import { fechaDMY } from '../helpers.js?v=25'
+import { query as _qImp, insert as _insImp } from '../supabase-client.js?v=25'
 // ============================================================================
 // compras/guias-ingreso-nueva.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { costoNetoLineaCompra } from './compra-nueva.js?v=23'
-import { S } from './state.js?v=23'
-import { getCurrentUser } from '../auth-supabase.js?v=23'
-import { getComprasPage, getCompraById, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleCompras, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, ultimoErrorInsert, updateStockUbicacion, getStockUbicacionesByLote, generarAsientoGuiaRemision, addLoteBulto, recalcularLoteDesdeBultos } from '../supabase-data.js?v=23'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js?v=23'
-import { showToast, formatQty } from '../helpers.js?v=23'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=23'
-import { buscadorContacto } from '../shared/buscador-vivo.js?v=23'
-import { _invalidarCacheCompras } from './anulacion.js?v=23'
-import { _escCompras } from './buscadores.js?v=23'
-import { renderCompras } from './compras-lista.js?v=23'
-import { _guardarEdicionGuiaIngreso } from './guias-ingreso-detalle.js?v=23'
-import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=23'
+import { costoNetoLineaCompra } from './compra-nueva.js?v=25'
+import { S } from './state.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getComprasPage, getCompraById, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleCompras, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, ultimoErrorInsert, updateStockUbicacion, getStockUbicacionesByLote, generarAsientoGuiaRemision, addLoteBulto, recalcularLoteDesdeBultos } from '../supabase-data.js?v=25'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js?v=25'
+import { showToast, formatQty } from '../helpers.js?v=25'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=25'
+import { buscadorContacto } from '../shared/buscador-vivo.js?v=25'
+import { _invalidarCacheCompras } from './anulacion.js?v=25'
+import { _escCompras } from './buscadores.js?v=25'
+import { renderCompras } from './compras-lista.js?v=25'
+import { _guardarEdicionGuiaIngreso } from './guias-ingreso-detalle.js?v=25'
+import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=25'
 
 window.abrirModalNuevaGuia = async function () {
   try {
@@ -1006,7 +1006,7 @@ window.guardarGuiaIngresoCompra = async function () {
     // Detrás del mismo candado de desarrollo que la factura de compra.
     if (true) {
       // Motor C1: el asiento de valuación lo arma el modelo 'guia_ingreso'.
-      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=23')
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=25')
       const r = await contabilizarDocumento({
         origenTipo: 'guia_ingreso', origenId: guia.id,
         doc: { ...guia, valor_total: totalValorGuia },

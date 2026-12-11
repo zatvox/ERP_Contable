@@ -8,8 +8,8 @@
 //   2. La dirección registrada del cliente (Contactos).
 // Siempre editable. Con ubigeo/distrito: confirmar con el contador si tu emisor lo valida.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=23'
-import { coordsDeMaps, coordsDeTexto } from '../shared/maps-coords.js?v=23'
+import { supabase } from '../supabase-client.js?v=25'
+import { coordsDeMaps, coordsDeTexto } from '../shared/maps-coords.js?v=25'
 
 const _$ = id => document.getElementById(id)
 /** ISO → valor de <input type=datetime-local> en hora local */

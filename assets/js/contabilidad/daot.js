@@ -23,9 +23,9 @@
 //   · importación de bienes
 // Por eso se descartan los comprobantes 50, 52, 91, 97 y 98.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=23'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=23'
-import { showToast } from '../helpers.js?v=23'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=25'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=25'
+import { showToast } from '../helpers.js?v=25'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -250,7 +250,7 @@ export async function renderDAOT(host) {
     }
   }
 
-  const { filtrosVivos, cssFiltrosVivos } = await import('./filtros-vivos.js?v=23')
+  const { filtrosVivos, cssFiltrosVivos } = await import('./filtros-vivos.js?v=25')
   cssFiltrosVivos()
   filtrosVivos(host.querySelector('.lt-filtros'), (motivo) => motivo === 'vista' ? pintar() : ver())
   $('daot-excel').addEventListener('click', exportarDAOTExcel)
@@ -260,7 +260,7 @@ export async function renderDAOT(host) {
 export async function exportarDAOTExcel() {
   if (!_ultimo?.secciones?.length) { showToast('Primero genera el reporte', 'warning'); return }
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=23')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=25')
     const columnas = [
       { h: 'RUC / Documento', w: 15 }, { h: 'Tercero', w: 44 },
       { h: 'Ventas del año', w: 16, fmt: 'money', align: 'right' },
