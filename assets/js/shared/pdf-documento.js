@@ -80,9 +80,15 @@ export function numeroALetras(monto, moneda = 'PEN') {
  *  ventana ni diálogo de impresión). html2canvas + jsPDF, mismas librerías
  *  que el estado de cuenta. Si el contenido pasa de una hoja, se corta en
  *  varias páginas y la firma "by: ZatVox" se repite en cada una. */
-export async function descargarPDFDesdeHTML(html, nombreArchivo, opts = {}) {   // opts.numerar = texto de pie → «texto · Página X de Y»
+// opts.numerar     = texto de pie → «texto · Página X de Y»
+// opts.orientacion = 'landscape' para A4 horizontal (reportes anchos). Por
+//                    defecto 'portrait', como siempre.
+export async function descargarPDFDesdeHTML(html, nombreArchivo, opts = {}) {
+  const horizontal = opts.orientacion === 'landscape'
+  const ANCHO_PX = horizontal ? 1123 : 794      // A4 a 96 dpi
+  const ALTO_PX  = horizontal ? 794 : 1123
   const ifr = document.createElement('iframe')
-  ifr.style.cssText = 'position:fixed; left:-10000px; top:0; width:794px; height:1123px; border:0; visibility:hidden;'
+  ifr.style.cssText = `position:fixed; left:-10000px; top:0; width:${ANCHO_PX}px; height:${ALTO_PX}px; border:0; visibility:hidden;`
   document.body.appendChild(ifr)
   try {
     const doc = ifr.contentDocument
@@ -99,26 +105,30 @@ export async function descargarPDFDesdeHTML(html, nombreArchivo, opts = {}) {   
     const zv = doc.querySelector('.zv'); if (zv) zv.style.position = 'absolute'   // en canvas va en la 1ra hoja; luego se repite con jsPDF
     // Alto REAL del contenido (no el del iframe): evita una 2da hoja en blanco
     const alto = Math.ceil(Math.max(...[...doc.body.children].map(el => el.getBoundingClientRect().bottom + (doc.defaultView.scrollY || 0)))) + 38
-    const canvas = await html2canvas(doc.body, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 794, height: alto, windowHeight: alto })
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-    const W = 210, H = 297
+    const canvas = await html2canvas(doc.body, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: ANCHO_PX, height: alto, windowHeight: alto })
+    const pdf = new jsPDF({ orientation: horizontal ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' })
+    const W = horizontal ? 297 : 210, H = horizontal ? 210 : 297
     const mm = canvas.width / W                      // px de canvas por mm
     const hPag = Math.floor(H * mm), mTop = Math.round(12 * mm), mBot = Math.round(10 * mm)
     // Saltos de página LIMPIOS: solo se corta entre filas (tr) o entre bloques, nunca a mitad de una fila.
-    const S = canvas.width / 794                     // escala real del canvas (px css → px canvas)
+    const S = canvas.width / ANCHO_PX                // escala real del canvas (px css → px canvas)
     const pos = el => { const r = el.getBoundingClientRect(); return { t: Math.round(r.top * S), b: Math.round(r.bottom * S) } }
     const cortes = new Set()
     doc.querySelectorAll('tr').forEach(tr => cortes.add(pos(tr).b))
     ;[...doc.body.children].forEach(el => cortes.add(pos(el).b))
     const thead = doc.querySelector('thead'), tbl = thead?.closest('table')
     const th = thead ? pos(thead) : null, tbEnd = tbl ? pos(tbl).b : 0
+    // Fin REAL del contenido: canvas.height trae el relleno del alto pedido, y
+    // cortar contra él generaba una última hoja con solo el encabezado repetido.
+    const bottomReal = Math.max(0, ...[...doc.body.children].map(el => pos(el).b))
+    const limite = Math.min(canvas.height, bottomReal + Math.round(8 * mm))
     let y = 0, pag = 0
-    while (canvas.height - y > 24) {   // ignora restos de pocos px (redondeo)
+    while (limite - y > Math.max(24, hPag * 0.04)) {   // ignora restos de blanco
       const conCab = pag > 0 && th && y > th.b && y < tbEnd          // la hoja empieza dentro de la tabla → repite el encabezado
       const offTop = pag === 0 ? 0 : mTop + (conCab ? th.b - th.t : 0)
       const util = hPag - offTop - mBot
       let fin = y + util
-      if (fin >= canvas.height) fin = canvas.height
+      if (fin >= limite) fin = limite
       else { const cand = [...cortes].filter(c => c > y + util * 0.3 && c <= fin); if (cand.length) fin = Math.max(...cand) }
       const alto = fin - y
       const trozo = document.createElement('canvas')

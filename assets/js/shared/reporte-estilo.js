@@ -127,7 +127,8 @@ async function _hojaConTema(wb, hoja, est) {
   const nCol = hoja.columnas.length
   const ws = wb.addWorksheet(String(hoja.nombre || 'Reporte').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31), {
     views: [{ showGridLines: est.tema === 'minimal' ? false : true }],
-    pageSetup: { orientation: nCol > 9 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 }
+    // hoja.orientacion manda; si no viene, se decide por el nº de columnas.
+    pageSetup: { orientation: hoja.orientacion || (nCol > 9 ? 'landscape' : 'portrait'), fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 }
   })
   const fuente = { name: est.fuente || 'Calibri', size: parseInt(est.tamano) || 10 }
   ws.columns = hoja.columnas.map(c => ({ width: c.w || Math.min(60, Math.max(10, (c.h || '').length + 4)) }))

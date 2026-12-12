@@ -1042,6 +1042,7 @@ window.filtrarCobrosRecientes = function() {
   window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
 }
 
+import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=25'
 import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=25'
 
 // ── Selección y borrado masivo de cobros (2026-12-11) ───────────────────────
@@ -1759,7 +1760,10 @@ function construirReporte(panelId) {
     })
     return
   }
-  if (panelId === 'rep-antiguedad-cxc') { construirAntiguedadCxC(); return }
+  // 2026-12-11: el tab «Cuentas x Cobrar Saldos» abre directo en el formato de
+  // cartera (dos secciones, incobrables, PKs y observaciones). La vista pivote
+  // de antigüedad sigue en construirAntiguedadCxC() por si hace falta volver.
+  if (panelId === 'rep-antiguedad-cxc') { construirCarteraCxC('rep-antiguedad-cxc'); return }
   if (panelId === '__rep-antiguedad-cxc-viejo') {
     const datos = _cxcList
       .filter(c => c.estado !== 'anulado')
