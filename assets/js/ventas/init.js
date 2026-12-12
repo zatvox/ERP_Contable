@@ -120,6 +120,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     // const inputFecha = document.getElementById('ventaFechaEmision')
     // if (selMoneda) selMoneda.addEventListener('change', () => _actualizarTCVenta())
     // if (inputFecha) inputFecha.addEventListener('change', () => _actualizarTCVenta())
+    // ¿Venimos de Cobranzas con documentos elegidos para refacturar? Entonces
+    // se abre Nueva Venta precargada con esas NV01/letras (2026-12-12).
+    try {
+      const { iniciarRefacturacionPendiente } = await import('./refacturacion.js?v=25')
+      await iniciarRefacturacionPendiente()
+    } catch (eRf) { console.warn('refacturación pendiente:', eRf.message) }
   } catch (error) {
     console.error('DOMContentLoaded ventas:', error)
     showToast('Error al cargar el módulo de ventas', 'danger')

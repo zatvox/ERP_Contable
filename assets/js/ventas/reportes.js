@@ -100,6 +100,13 @@ export async function construirReporteVentas(panelId) {
       if (id) return pkNum[id] || `PK #${id}`
       return pkDeVenta(v)   // PK escrito a mano · NC/ND: el PK de la factura/NV que modifica
     }
+    // Fecha de emisión del PK de esa línea (2026-12-12): para filtrar el
+    // reporte Por vendedor por cuándo se armó el packing, no por la fecha del
+    // comprobante — un PK de noviembre puede facturarse en diciembre.
+    const _pkFechaDe = (v, d) => {
+      const id = (d?.detalle_packing_id && dpAPk[d.detalle_packing_id]) || v.packing_id
+      return (id && pkFecha[id]) || fechaPackingDe(v) || ''
+    }
 
     // Packing de la VENTA (2026-11-25, Evolución/Clientes/Despacho): PK de cabecera; si la factura
     // juntó varios PK por línea → todos; si el PK no está en el ERP → packing_ref escrito. Sin PK → '-'.
@@ -608,6 +615,7 @@ export async function construirReporteVentas(panelId) {
             ...comun,
             producto: d ? (it.nombre || `Item ${d.item_id}`) : '(sin detalle)',
             packing: _pkDe(v, d),
+            fecha_pk: _pkFechaDe(v, d),
             lote: d ? (lote?.numero_lote || (d.lote_id ? `Lote ${d.lote_id}` : '(sin lote)')) : '(sin detalle)',
             base_orig: baseLineaDoc,
             tc: tcV,
@@ -639,7 +647,8 @@ export async function construirReporteVentas(panelId) {
         descripcion: 'Por comprobante, en USD y listo para COMISIÓN: Base imp. (ventas en soles ÷ su T.C.) − Costo (kg × precio de factura de compra del lote) = Margen. Las NC restan. Agrupa por Producto / Lote / Cliente para el detalle.',
         datos: filasVend,
         dimensiones: [
-          _dimVendedor, _dimFecha, { key: 'cliente', label: 'Cliente' },
+          _dimVendedor, _dimFecha, { ..._dimFecha, key: 'fecha_pk', label: 'Fecha PK' },
+          { key: 'cliente', label: 'Cliente' },
           _dimComprobante, _dimTipo, _dimMoneda,
           { key: 'producto', label: 'Producto' }, { key: 'lote', label: 'Lote' }, { key: 'packing', label: 'Packing (PK)' },
           { key: 'origen_costo', label: 'Origen del costo' }
@@ -668,6 +677,7 @@ export async function construirReporteVentas(panelId) {
           _filtroVendedor(filasVend),
           { key: 'rango', label: 'Emisión', tipo: 'rango', campo: 'fecha' }
         ],
+        kpisAlFinal: true,   // tarjetas debajo de la tabla, antes del gráfico
         agruparPorDefecto: ['vendedor', 'comprobante'],
         medidasPorDefecto: ['kg', 'unid', 'pu_venta_usd', 'base_usd', 'igv_usd', 'total_usd', 'tc_venta', 'cu_usd', 'costo_usd', 'cu_com_usd', 'costo_com_usd', 'margen_usd', 'margen_usd_pct', 'margen_com_usd', 'margen_com_pct', 'origen_costo'],
         kpis: (f) => {

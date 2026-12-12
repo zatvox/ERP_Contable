@@ -6,6 +6,9 @@
 // Se usa como S.nombre para que cualquier submódulo pueda reasignarlo.
 export const S = {
   _packingOrigen: null,   // { id, numero } del PK que se está facturando (2026-09-30)
+  // Refacturación en curso (2026-12-12): NV01/letras que esta factura va a
+  // saldar por canje. null = factura normal. Ver ventas/refacturacion.js.
+  _refacturacion: null,
   _clientes: [],
   _items: [],
   _lotes: [],

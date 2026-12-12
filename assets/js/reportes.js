@@ -375,6 +375,9 @@ if (typeof window !== 'undefined') window.__zvReportes = _registro
  *   orden: { key, dir },
  *   grafico: true,
  *   kpis: (filasFiltradas) => [{ label, valor, formato, color }],
+ *   kpisAlFinal: true → las tarjetas van DEBAJO de la tabla (antes del
+ *     gráfico) en vez de encima: deja la tabla arriba, a la vista.
+
  *   visual: (filasFiltradas, { grupos, estado, idBuscar }) => html | null  // gráfico propio
  * }
  */
@@ -456,8 +459,9 @@ export function crearReporte(containerId, config) {
         </div>` : ''}
       </div>
 
-      <div id="rp-kpis-${id}" class="reporte-kpis"></div>
+      ${config.kpisAlFinal ? '' : `<div id="rp-kpis-${id}" class="reporte-kpis"></div>`}
       <div id="rp-tabla-${id}" class="table-container reporte-tabla"></div>
+      ${config.kpisAlFinal ? `<div id="rp-kpis-${id}" class="reporte-kpis" style="margin-top:14px;"></div>` : ''}
       <div id="rp-grafico-${id}" class="reporte-grafico"></div>
     </div>`
 

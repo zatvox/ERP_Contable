@@ -25,6 +25,7 @@
 // ============================================================================
 
 import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=25'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=25'
 import { showToast, formatNumber, fechaDMY } from './helpers.js?v=25'
 import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=25'
 import { getTipoCambioDia } from './sunat-api.js?v=25'
@@ -69,7 +70,7 @@ function _inyectarModal() {
           <div style="display:grid; grid-template-columns:minmax(260px, 2fr) minmax(170px, 1fr) auto; gap:12px; align-items:end;">
             <div class="form-group" style="margin:0;"><label>Cliente *</label><select id="cmCliente" onchange="window._cmCambioCliente()"></select></div>
             <div class="form-group" style="margin:0;" id="cmReciboWrap"><label>N° Recibo de cobranza</label>
-              <div style="display:flex; gap:6px;"><input type="text" id="cmRecibo" style="flex:1; min-width:0;"><button type="button" class="btn btn-small btn-secondary" title="Siguiente N° del correlativo" onclick="window._sugerirRecibo('cmRecibo')">⏭</button></div></div>
+              <div style="display:flex; gap:6px;"><input type="text" id="cmRecibo" style="flex:1; min-width:0;" oninput="window._cmDup()"><button type="button" class="btn btn-small btn-secondary" title="Siguiente N° del correlativo" onclick="window._sugerirRecibo('cmRecibo')">⏭</button></div></div>
             <div style="display:flex; gap:14px; flex-wrap:wrap; padding-bottom:6px;">
               <label style="display:flex; gap:6px; align-items:center; cursor:pointer; margin:0;"><input type="checkbox" id="cmLetras" checked style="width:auto; margin:0;" onchange="window._cmPintar()"> Incluir letras</label>
               <label id="cmRetWrap" style="display:none; gap:6px; align-items:center; cursor:pointer; margin:0;"><input type="checkbox" id="cmRet" checked style="width:auto; margin:0;" onchange="window._cmRetGlobal()"> Retención IGV</label>
@@ -125,6 +126,10 @@ function _inyectarModal() {
             <div id="cmRecibosChk" style="margin-top:6px; font-size:0.82rem;"></div>
           </div>
         </div>
+        <!-- Aviso de N° de operación / recibo repetidos (2026-12-12). Va entre
+             el depósito y los documentos: es el momento en que todavía se
+             puede corregir el número antes de repartir el dinero. -->
+        <div id="cmDupAviso" style="display:none;"></div>
         <div style="padding-top:12px; border-top:1px solid var(--border-color);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             ${sec('3. Documentos pendientes (más antiguo primero)')}
@@ -184,6 +189,8 @@ window.abrirCobroMasivo = async function (contactId = null, opc = {}) {
   $('cmCliente').value = contactId || ''
   C.refrescarBuscador?.('cmCliente')
   for (const k of ['cmRecibo', 'cmObs']) $(k).value = ''
+  _cmDupHallazgos = []
+  pintarDuplicados($('cmDupAviso'), [])
   C.limpiarAdjuntos('cmas')
   _st = { contactId: null, filas: [], multi: false, modo: 'uno', vouchers: [_nuevoV()], recibos: [], saldos: [], apps: [], usarSobrante: true, sobranteRedondeo: true, faltanteRedondeo: true }
   window._cmModoMulti(!!opc.multi, true)
@@ -353,7 +360,10 @@ window._cmRSet = function (i, campo, v) {
   if (campo === 'importe') r.importe = Math.max(0, _r2(v))
   else if (campo === 'fecha') { r.fecha = v || _st.vouchers[0]?.fecha || ''; r.fechaPropia = !!v && v !== _st.vouchers[0]?.fecha }
   else r[campo] = v
-  if (campo === 'num') { document.querySelectorAll('#cmFilas select').forEach(sel => { const o = sel.options[i]; if (o) o.textContent = `R${i + 1}${v ? ' · ' + v : ''}` }) }
+  if (campo === 'num') {
+    document.querySelectorAll('#cmFilas select').forEach(sel => { const o = sel.options[i]; if (o) o.textContent = `R${i + 1}${v ? ' · ' + v : ''}` })
+    _cmDupDebounce()
+  }
   if (campo === 'fecha') _pintarRecibos()
   window._cmRecalc()
 }
@@ -446,11 +456,58 @@ function _pintarVouchers() {
   </tr>`).join('')
 }
 
+// ── Aviso de duplicados (N° operación / N° recibo) ──────────────────────────
+// Corre en los tres modos: un depósito, varios vouchers (1 recibo - N vouchers)
+// y varios recibos (1 voucher - N recibos). Mira TODAS las empresas: el error
+// típico es cargar el mismo depósito en JHIRO y en BENJI.
+let _cmDupHallazgos = []
+
+/** Empresa en la que caería este recibo: la de los documentos marcados, si no
+ *  la de la cuenta elegida, si no la empresa de trabajo. (Misma regla que usa
+ *  el guardado, pero sin bloquear: aquí solo sirve para decir "misma / otra".) */
+function _cmEmpresaActual() {
+  const docs = (_st?.filas || []).filter(f => f.aplicar > 0).map(f => f.obj?.empresa_id).filter(e => e != null)
+  if (docs.length) return Number(docs[0])
+  for (const v of (_st?.vouchers || [])) {
+    const b = C.bancos().find(x => Number(x.id) === Number(v.bancoId))
+    if (b?.empresa_id != null) return Number(b.empresa_id)
+  }
+  return empresaTrabajoCtx()
+}
+
+async function _cmChequearDup() {
+  const cont = document.getElementById('cmDupAviso')
+  if (!cont || !_st) return
+  const modoRec = _st.modo === 'recibos'
+  const ops = (_st.vouchers || []).map((v, i) => ({
+    k: (_st.vouchers.length > 1 ? `V${i + 1}` : ''), valor: v.numOp,
+    bancoId: v.bancoId, importe: v.importe, moneda: v.moneda
+  }))
+  const recibos = modoRec
+    ? (_st.recibos || []).map((r, i) => ({ k: `R${i + 1}`, valor: r.num }))
+    : [{ k: '', valor: document.getElementById('cmRecibo')?.value }]
+
+  try {
+    _cmDupHallazgos = await buscarDuplicados({
+      ops, recibos,
+      empresaId: _cmEmpresaActual(),
+      excluir: { loteIds: [_st.editLoteId, _st.loteId].filter(Boolean) }
+    })
+  } catch (e) { console.warn('_cmChequearDup:', e.message); _cmDupHallazgos = [] }
+
+  pintarDuplicados(cont, _cmDupHallazgos)
+  // Se escribe sola en Observaciones y queda editable antes de registrar.
+  sincronizarObservacion(document.getElementById('cmObs'), _cmDupHallazgos)
+}
+const _cmDupDebounce = conRetardo(_cmChequearDup, 500)
+window._cmDup = _cmDupDebounce
+
 window._cmVSet = function (i, campo, v, soloRecalc = false) {
   const x = _st?.vouchers?.[i]; if (!x) return
   x[campo] = campo === 'importe' ? Math.max(0, _r2(v)) : (campo === 'tc' ? (parseFloat(v) || '') : v)
   if (campo === 'fecha' && i === 0 && _st.modo === 'recibos') { _st.recibos.forEach(r => { if (!r.fechaPropia) r.fecha = v }); _pintarRecibos() }
   if (!soloRecalc) _pintarVouchers()
+  if (campo === 'numOp' || campo === 'bancoId' || campo === 'importe') _cmDupDebounce()
   window._cmRecalc()
 }
 
@@ -873,7 +930,11 @@ window.confirmarCobroMasivo = async function () {
             empresa_id: f.obj.empresa_id ?? empresaRec,
             numero_recibo: recDe(f), cxc_id: f.obj.id, contact_id: f.obj.contact_id, fecha: fechaDe(f, v.fecha), monto: a.montoDoc,
             moneda: f.moneda, tipo_cambio: tcDoc, medio_pago: v.medio, referencia: (v.numOp || '').trim() || `Recibo L${lote.id}`,
-            banco_id: parseInt(v.bancoId), numero_operacion: (v.numOp || '').trim() || null, monto_retencion: ret, lote_id: lote.id
+            banco_id: parseInt(v.bancoId), numero_operacion: (v.numOp || '').trim() || null, monto_retencion: ret, lote_id: lote.id,
+            // Mismas observaciones del voucher en cada cobro: así el aviso de
+            // N° duplicado se ve en la columna Obs. de Cobros Registrados, que
+            // lista cobros, no lotes (2026-12-12).
+            observaciones: obs
           })
           // insert() devuelve null y se traga el error de la BD; ultimoErrorInsert()
           // guarda el motivo real (constraint, RLS, NOT NULL…). Sin esto el usuario

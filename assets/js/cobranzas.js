@@ -127,7 +127,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     })
 
     await Promise.all([
-      cargarCxC(), cargarCxP(), cargarCobrosRecientes(), cargarPagosRecientes(), cargarRetenciones()
+      cargarCxC(), cargarCxP(), cargarCobrosRecientes(), cargarPagosRecientes(), cargarRetenciones(),
+      precargarRefacturables()   // Sets para el ⋮ 'Refacturar' (2026-12-12)
     ])
     // Columnas ordenables asc/desc en todos los listados del módulo
     document.querySelectorAll('.tab-content:not(#tab-reportes) table').forEach(hacerTablaOrdenable)
@@ -573,7 +574,7 @@ window.abrirRegistrarCobro = function(cxcId = null) {
   if (sel) { sel.value = cxcId || ''; refrescarBuscador('cobroSelectCxC'); window.onSelectCxC() }
   const f = document.getElementById('cobroFecha'); if (f && !f.value) f.value = new Date().toISOString().split('T')[0]
   _adjPendientes.cobro = []; _pintarAdjPendientes('cobro')
-  const av = document.getElementById('cobro-op-aviso'); if (av) { av.style.display = 'none'; av.innerHTML = '' }
+  pintarDuplicados(document.getElementById('cobroDupAviso'), [])
   _tecladoRegistrarCobro()
   window.openModal('modal-registrar-cobro')
   // Foco inicial: con factura elegida → al importe (ya lleno y seleccionado); si no → al buscador
@@ -627,44 +628,32 @@ function _tecladoRegistrarCobro() {
 }
 
 /**
- * Aviso EN VIVO del N° de operación (al salir del campo), antes de grabar.
- * Rojo: ya está en esta misma factura (mismo depósito dos veces).
- * Ámbar: ya se usó en otra factura / cobro masivo de esa cuenta.
- * Al grabar se mantiene la validación completa (_validarDuplicadoOperacion).
+ * Aviso EN VIVO de N° de operación / N° de recibo ya registrados (2026-12-12).
+ * Mira TODAS las empresas a propósito: el error que más cuesta encontrar es el
+ * mismo depósito cargado en JHIRO y en BENJI. No bloquea; la advertencia se
+ * escribe sola en Observaciones y queda editable antes de registrar.
+ * Al grabar sigue corriendo _validarDuplicadoOperacion (esa sí puede frenar).
  */
-window._cobroAvisoOp = async function () {
+window._cobroDup = conRetardo(async function () {
   const $ = id => document.getElementById(id)
-  const av = $('cobro-op-aviso'); if (!av) return
-  const op = ($('cobroReferencia')?.value || '').trim()
-  const bancoId = parseInt($('cobroBanco')?.value || 0) || null
-  const cxcId = parseInt($('cobroSelectCxC')?.value || 0) || null
-  const ocultar = () => { av.style.display = 'none'; av.innerHTML = '' }
-  if (!op) return ocultar()
-  const norm = v => String(v || '').trim().replace(/^0+(?=\d)/, '').toLowerCase()
-  const n = norm(op).replace(/["*,()]/g, '')
+  const cont = $('cobroDupAviso'); if (!cont) return
+  const cxc = _cxcList.find(x => x.id === parseInt($('cobroSelectCxC')?.value || 0))
+  let hallazgos = []
   try {
-    const [{ data: cobros }, { data: lotes }] = await Promise.all([
-      supabase.from('cobros').select('id, cxc_id, fecha, monto, moneda, banco_id, numero_operacion, referencia, lote_id')
-        .or(`numero_operacion.ilike."*${n}",referencia.ilike."*${n}"`),
-      supabase.from('cobros_lote').select('id, fecha, monto_recibido, moneda, banco_id, numero_operacion').ilike('numero_operacion', `*${n}`)
-    ])
-    if (($('cobroReferencia')?.value || '').trim() !== op) return   // el usuario ya cambió el valor
-    const mismaCuenta = x => !bancoId || !x.banco_id || Number(x.banco_id) === Number(bancoId)
-    const c = (cobros || []).filter(x => norm(x.numero_operacion || x.referencia) === norm(op) && mismaCuenta(x))
-    const l = (lotes || []).filter(x => norm(x.numero_operacion) === norm(op) && mismaCuenta(x))
-    if (!c.length && !l.length) return ocultar()
-    const enEsta = c.find(x => Number(x.cxc_id) === Number(cxcId))
-    const items = [
-      ...c.map(x => { const d = _cxcList.find(k => k.id === x.cxc_id); return `${d ? _esc(_descDocCP(d)) : 'cobro #' + x.id} · ${fechaDMY(x.fecha)} · ${_fm(x.monto, x.moneda || d?.moneda || 'PEN')}${x.lote_id ? ` (masivo L${x.lote_id})` : ''}` }),
-      ...l.filter(x => !c.some(y => y.lote_id === x.id)).map(x => `Cobro masivo L${x.id} · ${fechaDMY(x.fecha)} · ${_fm(x.monto_recibido, x.moneda)}`)
-    ]
-    av.style.display = 'block'
-    av.style.color = enEsta ? 'var(--color-danger)' : 'var(--color-warning)'
-    av.innerHTML = (enEsta ? '⛔ Esta operación ya está registrada en ESTA factura: ' : '⚠️ Operación ya usada en: ') + items.slice(0, 3).join(' · ')
-      + (items.length > 3 ? ` (+${items.length - 3})` : '')
-      + (enEsta ? '' : '<br><span style="color:var(--text-secondary);">Si es un solo voucher para varias facturas, usa 💰 Cobro masivo.</span>')
-  } catch (e) { console.warn('_cobroAvisoOp:', e.message); ocultar() }
-}
+    hallazgos = await buscarDuplicados({
+      ops: [{ k: '', valor: $('cobroReferencia')?.value, bancoId: parseInt($('cobroBanco')?.value || 0) || null,
+              importe: parseFloat($('cobroMontoRecibido')?.value || $('cobroMonto')?.value || 0) || null,
+              moneda: cxc?.moneda || 'PEN' }],
+      recibos: [{ k: '', valor: $('cobroNumeroRecibo')?.value }],
+      empresaId: cxc ? _empDoc(cxc) : null
+    })
+  } catch (e) { console.warn('_cobroDup:', e.message) }
+  pintarDuplicados(cont, hallazgos)
+  sincronizarObservacion($('cobroObservaciones'), hallazgos)
+}, 500)
+
+// Compatibilidad: el teclado del modal todavía llama a este nombre.
+window._cobroAvisoOp = () => window._cobroDup()
 
 // ============================================================================
 // RETENCIÓN EN EL COBRO
@@ -877,7 +866,9 @@ window.registrarCobro = async function() {
       medio_pago: medioPago, referencia: referencia || null,
       banco_id: bancoId ? parseInt(bancoId) : null,
       numero_operacion: referencia || null,
-      monto_retencion: montoRetencion
+      monto_retencion: montoRetencion,
+      // Incluye la advertencia de duplicado si la hubo (editable antes de guardar)
+      observaciones: document.getElementById('cobroObservaciones')?.value.trim() || null
     })
 
     if (cobro?.id) {
@@ -897,12 +888,14 @@ window.registrarCobro = async function() {
     document.getElementById('cobroMontoRecibido').value = ''
     document.getElementById('cobroReferencia').value = ''
     document.getElementById('cobroNumeroRecibo').value = ''
+    const _obs = document.getElementById('cobroObservaciones'); if (_obs) _obs.value = ''
+    pintarDuplicados(document.getElementById('cobroDupAviso'), [])
     document.getElementById('cobro-cxc-info').textContent = ''
     document.getElementById('cobro-retencion-block').style.display = 'none'
     _cobroRetencionPendiente = 0
 
     _refrescarTodo()
-    await Promise.all([cargarCxC(), cargarCobrosRecientes(), cargarRetenciones()])
+    await Promise.all([cargarCxC(), cargarCobrosRecientes(), cargarRetenciones(), precargarRefacturables()])
   } catch (e) {
     console.error('registrarCobro:', e)
     showToast('Error al registrar cobro: ' + e.message, 'danger')
@@ -993,6 +986,16 @@ window.filtrarCobrosRecientes = function() {
   let huerf = _lotesHuerfanos || []
   if (q) huerf = huerf.filter(l => `${l.numero_recibo || ''} ${_nombreContacto(l.contact_id)} ${l.numero_operacion || ''} ${l.medio_pago || ''} L${l.id}`.toLowerCase().includes(q))
 
+  // Observaciones: se recorta en la celda y el texto completo va en el title.
+  // Si trae un [DUP] (aviso de N° repetido guardado al registrar) se marca en
+  // ámbar, que es justo lo que hay que poder encontrar después.
+  const celdaObs = txt => {
+    const t = String(txt || '').trim()
+    if (!t) return '<td style="color:var(--text-secondary);">—</td>'
+    const dup = t.includes('[DUP]')
+    return `<td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;${dup ? ' color:var(--color-warning); font-weight:600;' : ''}" title="${_esc(t)}">${dup ? '⚠ ' : ''}${_esc(t)}</td>`
+  }
+
   // Una celda por columna (sin colspan): así la fila calza exacto con el
   // thead y el botón cae siempre en la columna Acciones.
   const filasHuerfanas = huerf.map(l => `<tr style="background:rgba(239,68,68,.08);">
@@ -1010,12 +1013,13 @@ window.filtrarCobrosRecientes = function() {
     <td>${l.medio_pago || '-'}</td>
     <td>${_esc(_bancosMap[l.banco_id]?.nombre || '—')}</td>
     <td>${_esc(l.numero_operacion || '-')} <span class="badge badge-danger" style="font-size:0.65rem;">📦 L${l.id} huérfano</span></td>
+    ${celdaObs(l.observaciones)}
     <td>—</td>
     <td style="white-space:nowrap;"><button class="btn btn-small btn-danger" title="Borra este voucher y su movimiento bancario para que puedas volver a registrar el cobro" onclick="window.deshacerCobroMasivo(${l.id})">✕ Eliminar</button></td>
   </tr>`).join('')
 
   if (lista.length === 0 && !filasHuerfanas) {
-    tbody.innerHTML = '<tr><td colspan="16" style="text-align:center;">Sin cobros registrados</td></tr>'
+    tbody.innerHTML = '<tr><td colspan="17" style="text-align:center;">Sin cobros registrados</td></tr>'
     return
   }
 
@@ -1035,6 +1039,7 @@ window.filtrarCobrosRecientes = function() {
     <td>${c.medio_pago || '-'}</td>
     <td>${_esc(_bancosMap[c.banco_id]?.nombre || '—')}</td>
     <td>${_esc(c.referencia || '-')}${_clipAdjunto('cobro', c.id)}${c.lote_id ? ` <span class="badge badge-info" title="Cobro masivo: un depósito aplicado a varios documentos" style="font-size:0.65rem;">📦 L${c.lote_id}</span>` : ''}</td>
+    ${celdaObs(c.observaciones)}
     <td>${c.asiento_id ? `AS-${String(c.asiento_id).padStart(6, '0')}` : '—'}</td>
     <td style="white-space:nowrap;">${_botonesCP('cobro', c.id)}</td>
   </tr>`).join('')
@@ -1042,6 +1047,8 @@ window.filtrarCobrosRecientes = function() {
   window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
 }
 
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=25'
+import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=25'
 import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=25'
 import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=25'
 
@@ -2524,7 +2531,9 @@ void deleteTerminoPago
 
 window.cargarLetras = async function () {
   try {
-    await Promise.all([_cargarCuotas(), _cargarCuotasPagar()])
+    // precargarRefacturables: el ⋮ necesita saber, sin await, qué letras
+    // nacieron de una NV01 (2026-12-12).
+    await Promise.all([_cargarCuotas(), _cargarCuotasPagar(), precargarRefacturables()])
     _letrasCache = await cacheado('letras_cambio', getLetrasCambio)
 
     const tipoF   = document.getElementById('let-filtro-tipo')?.value || ''
@@ -2547,7 +2556,7 @@ window.cargarLetras = async function () {
     const badgeEstado = {
       cartera: 'badge-secondary', banco: 'badge-info', cobranza: 'badge-warning',
       parcial: 'badge-warning', cobrada: 'badge-success', protestada: 'badge-danger',
-      refinanciada: 'badge-info', anulada: 'badge-secondary'
+      refinanciada: 'badge-info', refacturada: 'badge-info', anulada: 'badge-secondary'
     }
     // Quita de la selección las que ya no están abiertas
     for (const id of [..._letSel]) { const x = _letrasCache.find(z => z.id === id); if (!x || !_letraAbierta(x)) _letSel.delete(id) }
@@ -2660,6 +2669,8 @@ function _accionesLetra(l) {
     abierta && { icono: '💵', label: `${verbo} / abonar`, onclick: `window.abrirCancelarLetra(${l.id})` },
     abierta && { icono: '🔄', label: 'Renovar (pago parcial + nueva letra)', onclick: `window.abrirRenovarLetra(${l.id})` },
     abierta && { icono: '🔗', label: 'Unificar con otras letras…', onclick: `window.abrirRefinanciar([${l.id}], 'unificacion')` },
+    // Solo letras nacidas de una NV01 (2026-12-12)
+    abierta && esRefacturableSync({ letraId: l.id }) && { icono: '🔄', label: 'Refacturar (emitir factura que la cancela)', onclick: `window.refacturarDocumento('letra', ${l.id})` },
     { icono: '👁', label: 'Ver detalle / abonos', onclick: `window.verDetalleLetra(${l.id})` },
     l.estado !== 'refinanciada' && { icono: '✏️', label: 'Editar', onclick: `window.abrirEditarLetra(${l.id})` },
     { separador: true },
@@ -3248,7 +3259,7 @@ async function _registrarComisionBancariaLetra(letra, proveedorId, monto) {
 window.cambiarEstadoLetra = async function (id, nuevoEstado) {
   const letra = _letrasCache.find(l => l.id === id)
   if (!letra) return
-  const etiquetas = { cartera: 'Cartera', banco: 'En banco', cobranza: 'En cobranza', parcial: 'Parcial', cobrada: 'Cobrada', protestada: 'Protestada', refinanciada: 'Refinanciada', anulada: 'Anulada' }
+  const etiquetas = { cartera: 'Cartera', banco: 'En banco', cobranza: 'En cobranza', parcial: 'Parcial', cobrada: 'Cobrada', protestada: 'Protestada', refinanciada: 'Refinanciada', refacturada: 'Refacturada', anulada: 'Anulada' }
   if (!confirm(`¿Cambiar la letra ${letra.numero_letra} a "${etiquetas[nuevoEstado] || nuevoEstado}"?`)) return
 
   try {
@@ -3622,7 +3633,7 @@ async function _revertirEfectosCP(tipo, reg) {
 async function _recargarTrasCambioCP() {
   _refrescarTodo()
   invalidarVarios(['movimientos_banco', 'journal_entries'])
-  await Promise.all([cargarCxC(), cargarCxP(), cargarCobrosRecientes(), cargarPagosRecientes(), cargarRetenciones()])
+  await Promise.all([cargarCxC(), cargarCxP(), cargarCobrosRecientes(), cargarPagosRecientes(), cargarRetenciones(), precargarRefacturables()])
   calcularKPIs()
 }
 
@@ -4072,6 +4083,8 @@ function _menuDocCP(tipoDoc, doc) {
     pendiente && { label: esCxC ? 'Cobrar' : 'Pagar', icono: '💵', onclick: `window.${esCxC ? 'irARegistrarCobro' : 'irARegistrarPago'}(${doc.id})` },
     { label: 'Ver detalle', icono: '👁', onclick: `window.accionDocCP('${tipoDoc}', ${doc.id}, 'ver')` },
     pendiente && { label: 'Canjear en letras', icono: '🔁', onclick: `window.canjearDocEnLetras('${tipoDoc}', ${doc.id})` },
+    // Solo notas de venta (serie NV01) con saldo (2026-12-12)
+    pendiente && esCxC && esRefacturableSync({ cxcId: doc.id }) && { label: 'Refacturar (emitir factura que la cancela)', icono: '🔄', onclick: `window.refacturarDocumento('nv', ${doc.id})` },
     esCxC && _contactsMap[doc.contact_id]?.sujeto_retencion && { label: 'Registrar comprobante de retención', icono: '🧾', onclick: `window.abrirRegistrarCRE({ cxcId: ${doc.id} })` },
     (nMov + nLet) > 0 && { separador: true },
     (nMov + nLet) > 0 && { label: `Editar ${nombre}${nLet ? '/letra' : ''}`, icono: '✏️', onclick: `window.accionDocCP('${tipoDoc}', ${doc.id}, 'editar')` },

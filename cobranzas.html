@@ -183,6 +183,7 @@
               <div class="card-acciones">
               <button class="btn btn-secondary btn-small" onclick="window.abrirCobroMasivo()" title="Uno o varios depósitos (vouchers) del cliente aplicados a varias facturas/letras, de la más antigua a la más nueva. Con ➕ Vouchers: un recibo con varios vouchers. Con 🧾 Varios recibos: un voucher con varios recibos">💰 Cobro masivo</button>
                 <button class="btn btn-primary btn-small" onclick="window.abrirRegistrarCobro()">+ Registrar Cobro</button>
+              <button class="btn btn-secondary btn-small" onclick="window.abrirRefacturarMasivo()" title="Cancelar notas de venta (NV01) y/o letras nacidas de ellas emitiendo una factura nueva que absorbe esa deuda. No mueve stock.">🔄 Refacturar masivo</button>
               <button class="btn btn-danger btn-small" id="btnEliminarCobrosSel" style="display:none;" onclick="window.eliminarCobrosSeleccionados()" title="Elimina los cobros marcados. Un voucher de cobro masivo se deshace completo (mismo efecto que Deshacer).">🗑 Eliminar seleccionados (<span id="nCobrosSel">0</span>)</button>
               <input type="text" id="buscarCobro" placeholder="Buscar N° recibo, cliente o referencia..." style="max-width:280px;" oninput="window.filtrarCobrosRecientes()">
             </div>
@@ -190,7 +191,7 @@
             <div class="table-container">
               <table>
                 <thead>
-                  <tr><th style="width:34px; text-align:center;"><input type="checkbox" id="chkCobrosTodos" onchange="window.marcarTodosCobros(this)" title="Marcar / desmarcar todo lo visible"></th><th>Empresa</th><th title="N° del recibo de cobranza físico — clic en la celda para escribirlo">N° Recibo</th><th title="Fecha en que se recibió el pago">F. Pago</th><th>Cliente</th><th>Documento</th><th title="Fecha de emisión del comprobante">F. Doc.</th><th>Packing</th><th>Moneda</th><th style="text-align:right;">Monto</th><th style="text-align:right;">Retención</th><th>Medio</th><th>Banco</th><th>Referencia</th><th>Asiento</th><th></th></tr>
+                  <tr><th style="width:34px; text-align:center;"><input type="checkbox" id="chkCobrosTodos" onchange="window.marcarTodosCobros(this)" title="Marcar / desmarcar todo lo visible"></th><th>Empresa</th><th title="N° del recibo de cobranza físico — clic en la celda para escribirlo">N° Recibo</th><th title="Fecha en que se recibió el pago">F. Pago</th><th>Cliente</th><th>Documento</th><th title="Fecha de emisión del comprobante">F. Doc.</th><th>Packing</th><th>Moneda</th><th style="text-align:right;">Monto</th><th style="text-align:right;">Retención</th><th>Medio</th><th>Banco</th><th>Referencia</th><th title="Observaciones del cobro — incluye los avisos de N° duplicado guardados al registrar">Obs.</th><th>Asiento</th><th></th></tr>
                 </thead>
                 <tbody id="tbody-cobros-recientes">
                   <tr><td colspan="14" style="text-align:center;">Cargando...</td></tr>
@@ -421,6 +422,7 @@
                   <option value="cobrada">Cobrada</option>
                   <option value="protestada">Protestada</option>
                   <option value="refinanciada">Refinanciada</option>
+                  <option value="refacturada">Refacturada</option>
                   <option value="anulada">Anulada</option>
                 </select>
               </div>
@@ -723,10 +725,16 @@
                     <select id="cobroBanco"><option value="">-- Seleccione banco --</option></select>
                     <small id="cobro-banco-aviso" style="color:var(--text-secondary); font-size:0.72rem;"></small>
                   </div>
-                  <div class="form-group"><label>N° Operación / Referencia</label><input type="text" id="cobroReferencia" placeholder="N° transferencia o cheque" onblur="window._cobroAvisoOp()"><small id="cobro-op-aviso" style="display:none; font-size:0.74rem; line-height:1.35; margin-top:4px;"></small></div>
-                  <div class="form-group"><label>N° Recibo de cobranza</label><div style="display:flex; gap:6px;"><input type="text" id="cobroNumeroRecibo" placeholder="N° del talonario físico (opcional)" style="flex:1; min-width:0;"><button type="button" class="btn btn-small btn-secondary" tabindex="-1" title="Sugerir el siguiente N° del correlativo" onclick="window._sugerirRecibo('cobroNumeroRecibo')">⏭</button></div></div>
+                  <div class="form-group"><label>N° Operación / Referencia</label><input type="text" id="cobroReferencia" placeholder="N° transferencia o cheque" oninput="window._cobroDup()" onblur="window._cobroDup()"></div>
+                  <div class="form-group"><label>N° Recibo de cobranza</label><div style="display:flex; gap:6px;"><input type="text" id="cobroNumeroRecibo" placeholder="N° del talonario físico (opcional)" style="flex:1; min-width:0;" oninput="window._cobroDup()"><button type="button" class="btn btn-small btn-secondary" tabindex="-1" title="Sugerir el siguiente N° del correlativo" onclick="window._sugerirRecibo('cobroNumeroRecibo')">⏭</button></div></div>
                   <small style="color:var(--text-secondary); font-size:0.75rem; line-height:1.4; align-self:center;">Varios vouchers del mismo cliente pueden llevar el mismo N° de recibo.</small>
                 </div>
+                <!-- Aviso ancho de N° de operación / recibo repetidos, incluso en
+                     la OTRA empresa (2026-12-12). No bloquea: queda en Observaciones. -->
+                <div id="cobroDupAviso" style="display:none; margin-top:10px;"></div>
+                <!-- Observaciones: aquí cae sola la advertencia de duplicado (editable). -->
+                <div class="form-group" style="margin:10px 0 0;"><label>Observaciones</label>
+                  <input type="text" id="cobroObservaciones" placeholder="Opcional"></div>
               </div>
 
               <!-- 3. IMPORTES -->

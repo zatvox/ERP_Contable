@@ -48,12 +48,24 @@ let _filas = []          // filas crudas de v_cartera_cxc
 let _empresa = null      // empresa elegida (obligatoria si hay varias activas)
 let _verVencido = false  // toggle «separar vencido», apagado por defecto
 let _buscar = ''
+// Rango de fechas (2026-12-12). Vacío = TODO el historial, que es el default
+// y lo que se veía antes de existir este filtro.
+let _desde = '', _hasta = '', _campoFecha = 'emision'
 let _cont = null
 
 // ── Datos ───────────────────────────────────────────────────────────────────
 async function _cargar() {
-  const { data, error } = await supabase.from('v_cartera_cxc').select('*')
-  if (error) throw error
+  // Función en vez de vista: el rango de fechas tiene que entrar ANTES de que
+  // el SQL agregue por cliente, si no el filtro no podría aplicarse (SQL 215).
+  const { data, error } = await supabase.rpc('fn_cartera_cxc', {
+    p_desde: _desde || null, p_hasta: _hasta || null, p_campo: _campoFecha
+  })
+  if (error) {
+    if (/fn_cartera_cxc|function.*does not exist|schema cache/i.test(error.message)) {
+      throw new Error('Falta ejecutar assets/sql/215_cartera_cxc_rango_fechas.sql — ' + error.message)
+    }
+    throw error
+  }
   return data || []
 }
 
@@ -237,6 +249,22 @@ function _barra() {
         </select>
         ${varias ? '<small style="color:var(--text-secondary);">La cartera se lee de una empresa a la vez.</small>' : ''}
       </div>
+      <div class="form-group" style="margin:0;">
+        <label>Desde <small style="font-weight:400; color:var(--text-secondary);">(vacío = todo)</small></label>
+        <input type="date" id="cxcDesde" value="${_esc(_desde)}" onchange="window.cxcRango('desde', this.value)" style="min-width:150px;">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Hasta</label>
+        <input type="date" id="cxcHasta" value="${_esc(_hasta)}" onchange="window.cxcRango('hasta', this.value)" style="min-width:150px;">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label>Por fecha de</label>
+        <select id="cxcCampoFecha" onchange="window.cxcRango('campo', this.value)" style="min-width:140px;">
+          <option value="emision" ${_campoFecha === 'emision' ? 'selected' : ''}>Emisión</option>
+          <option value="vencimiento" ${_campoFecha === 'vencimiento' ? 'selected' : ''}>Vencimiento</option>
+        </select>
+      </div>
+      ${(_desde || _hasta) ? `<button class="btn btn-secondary btn-small" onclick="window.cxcRango('limpiar')" style="margin-bottom:6px;" title="Volver a todo el historial">✕ Quitar fechas</button>` : ''}
       <div class="form-group" style="margin:0; min-width:220px;">
         <label>Buscar</label>
         <input type="text" id="cxcBuscar" value="${_esc(_buscar)}" placeholder="Cliente, RUC, PK u observación…" oninput="window.cxcBuscar(this.value)">
@@ -273,6 +301,15 @@ function _pintar() {
 
 // ── Acciones ────────────────────────────────────────────────────────────────
 window.cxcCambiarEmpresa = (v) => { _empresa = v ? Number(v) : null; _pintar() }
+/** Cambiar el rango obliga a releer: el filtro se aplica dentro del SQL. */
+window.cxcRango = async (que, v = '') => {
+  if (que === 'limpiar') { _desde = ''; _hasta = '' }
+  else if (que === 'desde') _desde = v
+  else if (que === 'hasta') _hasta = v
+  else if (que === 'campo') { _campoFecha = v; if (!_desde && !_hasta) { _pintar(); return } }
+  if (_desde && _hasta && _desde > _hasta) { showToast('La fecha "Desde" es posterior a "Hasta"', 'warning'); return }
+  await window.cxcRefrescar()
+}
 window.cxcBuscar = (v) => {
   _buscar = v
   const foco = document.activeElement?.id
@@ -317,6 +354,14 @@ window.cxcMarcarIncobrable = async (el) => {
   // Afecta a las DOS secciones del cliente: la marca es del cliente, no de la fila.
   if (await _guardarMarca(id, { cxc_incobrable: el.checked }, 'la marca de incobrable')) _pintar()
 }
+/** Leyenda del rango para los títulos de PDF/Excel. */
+function _leyendaRango() {
+  if (!_desde && !_hasta) return 'todo el historial'
+  const f = v => v ? v.split('-').reverse().join('/') : '—'
+  const campo = _campoFecha === 'vencimiento' ? 'vence' : 'emitido'
+  return `${campo} ${_desde ? 'del ' + f(_desde) : ''}${_desde && _hasta ? ' al ' : (_hasta ? 'hasta el ' : '')}${_hasta ? f(_hasta) : ''}`.trim()
+}
+
 window.cxcRefrescar = async () => { await construirCarteraCxC(); showToast('Cartera actualizada', 'success', 2500) }
 
 // ── Exportar ────────────────────────────────────────────────────────────────
@@ -351,7 +396,7 @@ window.cxcExcel = async () => {
     await excelDesdeModelo({
       archivo: `Cuentas x Cobrar Saldos - ${emp} - ${new Date().toISOString().slice(0, 10)}.xlsx`,
       empresaId: _empresa,
-      hojas: [{ titulo: 'Cuentas x Cobrar — Saldos', subtitulo: `${emp} · al ${new Date().toLocaleDateString('es-PE')}`, columnas, filas, orientacion: 'landscape' }]
+      hojas: [{ titulo: 'Cuentas x Cobrar — Saldos', subtitulo: `${emp} · al ${new Date().toLocaleDateString('es-PE')} · ${_leyendaRango()}`, columnas, filas, orientacion: 'landscape' }]
     })
   } catch (e) { console.error('cxcExcel:', e); showToast('No se pudo exportar: ' + e.message, 'danger', 8000) }
 }
@@ -393,7 +438,7 @@ window.cxcPDF = async () => {
       tr.tot td{background:${P.totBg};color:${P.totTx};font-weight:bold;font-size:11px;}
     </style></head><body>
       <h1>Cuentas x Cobrar — Saldos</h1>
-      <p class="sub">${_esc(E.nombre || empresaById(_empresa)?.nombre || '')} · al ${new Date().toLocaleDateString('es-PE')}</p>
+      <p class="sub">${_esc(E.nombre || empresaById(_empresa)?.nombre || '')} · al ${new Date().toLocaleDateString('es-PE')} · ${_esc(_leyendaRango())}</p>
       <table>
         <colgroup><col class="c">${cols.slice(1).map(() => '<col class="n">').join('')}<col class="p"><col class="o"></colgroup>
         <thead><tr>${th.map((h, i) => `<th${i ? ' class="r"' : ''}>${_esc(h)}</th>`).join('')}</tr></thead>

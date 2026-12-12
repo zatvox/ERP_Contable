@@ -4,8 +4,9 @@
 // ============================================================================
 import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=25'
 import { S } from './state.js?v=25'
+import { validarRefacturacion, aplicarRefacturacion, armarContexto, ventaIdsDeOrigen, pintarAvisoRefacturacion } from './refacturacion.js?v=25'
 import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { getContactById, updateContact, tiposDeContacto, getLotes, addVenta, getVentas, addDetalleVenta, addCuentaCobrar, addCuotaCobrar, getCuotasCobrarByCxC, getCuentasCobrar, generarNumeroVenta, asegurarPeriodoAbierto, getStockUbicaciones } from '../supabase-data.js?v=25'
+import { getContactById, updateContact, tiposDeContacto, getLotes, addVenta, getVentas, addDetalleVenta, addCuentaCobrar, addCuotaCobrar, getCuotasCobrarByCxC, getCuentasCobrar, generarNumeroVenta, asegurarPeriodoAbierto, getStockUbicaciones, getDetalleVentas } from '../supabase-data.js?v=25'
 import { showToast, formatNumber, formatQty } from '../helpers.js?v=25'
 import { refrescarBuscador } from '../buscador-select.js?v=25'
 import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=25'
@@ -13,7 +14,7 @@ import { getModuloConfig } from '../config-modulo.js?v=25'
 import { _actualizarAvisoRetencionVenta, _actualizarAvisoStockLineaVenta, _poblarSelectClientes, _poblarSelectItems, _refrescarStockLoteEnVivo, _stockTotalPorItem, _sugerirUnidadesLineaVenta } from './helpers.js?v=25'
 import { calcLineaIGV, tipoIGVUI, precioUI } from './helpers.js?v=25'
 import { registrarPesaje, cargarPesaje } from './linea-pesaje.js?v=25'
-import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, despachoDePK, leerPkDespacho, validarPkDespacho, resolverPkEscrito } from './venta-pk-despacho.js?v=25'
+import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, despachoDePK, leerPkDespacho, validarPkDespacho, resolverPkEscrito, PK_OTRO } from './venta-pk-despacho.js?v=25'
 import { _aplicarAnticiposVentaSeleccionados } from './venta-anticipo.js?v=25'
 import { _setEv } from './ventas-editar.js?v=25'
 import { renderVentas } from './ventas-lista.js?v=25'
@@ -425,6 +426,8 @@ window.guardarNuevaVenta = async function() {
     const observaciones = document.getElementById('ventaObservaciones')?.value?.trim() || null
 
     if (!contactId)           { showToast('Selecciona un cliente', 'warning'); return }
+    // Refacturación: fecha no anterior a los orígenes y total dentro del tope.
+    { const eRf = validarRefacturacion(); if (eRf) { showToast(eRf, 'warning', 9000); return } }
     // Packing asociado obligatorio (PK del ERP o N° escrito) + término de despacho
     if (!S._packingOrigen?.id && !(await resolverPkEscrito('venta'))) return   // 2026-11-30: PK escrito que existe
     const pkDesp = leerPkDespacho('venta', S._packingOrigen)
@@ -609,6 +612,9 @@ window.guardarNuevaVenta = async function() {
 
     if (!venta?.id) throw new Error('No se pudo crear la venta')
     await registrarUsoSerie(tipoComp, serie, correlativo)
+    // Refacturación (2026-12-12): salda por canje las NV01/letras de origen.
+    // No mueve stock: la guía de esta factura se emite después, como siempre.
+    if (S._refacturacion) { try { await aplicarRefacturacion(venta) } catch (eRf) { console.error('refacturación:', eRf); showToast('La factura se creó pero la refacturación falló: ' + eRf.message, 'danger', 12000) } }
     if (S._packingOrigen?.id) {
       await marcarPackingFacturado(S._packingOrigen.id, venta.id)
       S._packingOrigen = null
@@ -1223,4 +1229,76 @@ window._vpdOnClienteVenta = async function () {
 window._ventaPintarSimbolo = function () {
   const sim = document.getElementById('ventaMoneda')?.value === 'USD' ? '$ ' : 'S/ '
   document.querySelectorAll('#modal-nueva-venta .vt-sim').forEach(el => { el.textContent = sim })
+}
+
+// ── Refacturación de NV01 / letras (2026-12-12) ──────────────────────────────
+// Abre Nueva Venta precargada con lo que viene de Cobranzas. Mismo molde que
+// abrirNuevaVentaDesdePacking, con tres diferencias:
+//   · El PK va como N° escrito (PK90 editable), no como PK del ERP.
+//   · Las líneas se heredan SIN lote/zona y no mueven stock: la mercadería ya
+//     salió con la guía GN01 de la NV01. Es un canje documento → documento.
+//   · Queda S._refacturacion, que guardarNuevaVenta usa para saldar el origen.
+window.abrirNuevaVentaDesdeRefacturacion = async function (docs, meta = {}) {
+  if (!docs?.length) { showToast('No hay documentos para refacturar', 'warning'); return }
+  const ctx = armarContexto(docs, meta)
+
+  await window.abrirModalNuevaVenta()
+  S._refacturacion = ctx
+
+  const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v }
+
+  // Serie propuesta por el documento del cliente: RUC → factura, DNI → boleta.
+  let tipoComp = '01'
+  try {
+    const c = await getContactById(ctx.contact_id)
+    if (c && c.tipo_documento !== 'RUC') tipoComp = '03'
+  } catch (_) {}
+  set('ventaTipoComp', tipoComp)
+  window.onCambiarTipoCompVenta()
+
+  // Fecha: hoy, salvo que algún origen sea posterior (no puede ir antes).
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
+  const fe = document.getElementById('ventaFechaEmision')
+  if (fe) {
+    fe.value = (ctx.fechaMin && ctx.fechaMin > hoy) ? ctx.fechaMin : hoy
+    const fv = document.getElementById('ventaFechaVencimiento'); if (fv) fv.value = fe.value
+    fe.dispatchEvent(new Event('change', { bubbles: true }))
+    await _sincronizarPeriodoVenta()
+  }
+
+  set('ventaContactId', ctx.contact_id)
+  _refrescarBuscadorPK('ventaContactId')
+  await window.onCambiarClienteVenta?.()
+  set('ventaMoneda', ctx.moneda)
+  document.getElementById('ventaMoneda')?.dispatchEvent(new Event('change', { bubbles: true }))
+
+  // PK: "Otro N°" con PK90 prellenado y editable.
+  const pkSel = document.getElementById('ventaPkSel')
+  if (pkSel) { pkSel.value = PK_OTRO; window._vpdPkCambio?.('venta') }
+  const pkRef = document.getElementById('ventaPkRef')
+  if (pkRef) { pkRef.style.display = ''; pkRef.value = ctx.packing_ref }
+
+  // Líneas heredadas de la(s) venta(s) NV01. Sin lote/zona a propósito.
+  const lineas = []
+  for (const vid of ventaIdsDeOrigen(docs)) {
+    for (const l of (await getDetalleVentas(vid).catch(() => [])) || []) lineas.push(l)
+  }
+  S._ventaLineas = lineas.map(l => ({
+    item_id: l.item_id, descripcion: l.descripcion || '',
+    cantidad: +l.cantidad, cantidad_unidades: +l.cantidad_unidades || 0,
+    precio_unitario: +l.precio_unitario, subtotal: +l.subtotal, tipo_base: l.tipo_base,
+    igv_porcentaje: +l.igv_porcentaje, igv_monto: +l.igv_monto, total_linea: +l.total_linea,
+    igv_incluido: !!l.igv_incluido, precio_con_igv: l.igv_incluido ? +l.precio_con_igv : null,
+    unidad_medida: l.unidad_medida,
+    ubicacion_id: null, lote_id: null, stock_ubicacion_id: null, numero_lote: null,
+    costo_unitario: +l.costo_unitario || 0, detalle_packing_id: null,
+    precio_pk: +l.precio_unitario
+  }))
+  _renderLineasVenta()
+  // La NV01 va exonerada; al pasar a FFFI el IGV se desglosa hacia adentro y el
+  // total se mantiene igual al del documento de origen (decisión de Luis).
+  await _aplicarIGVDeSerieVenta()
+  await _prepararCronogramaVenta(true, null)
+
+  pintarAvisoRefacturacion()
 }

@@ -13,7 +13,7 @@
 // Analogía: el cuadro 1 es lo que el cliente compró; el 2, cómo lo está pagando.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=25'
+import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=25'
 import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=25'
 import { getModuloConfig } from './config-modulo.js?v=25'
 
@@ -29,15 +29,54 @@ const _st = { sel: new Set(), corte: _hoy(), moneda: '', contactos: [], datos: n
 function _empresa() {
   const c = (() => { try { return getModuloConfig('cobranzas') || {} } catch (_) { return {} } })()
   return {
-    nombre: c.empresaNombre || 'JHIRO PERU S.A.C.',
-    ruc: c.empresaRuc || '20600842995',
-    direccion: c.empresaDireccion || 'Av. Santa Rosa Lt. 15 Mz. S Urb. San Gabriel — San Juan de Lurigancho, Lima',
-    email: c.empresaEmail || 'gerencia@jhiroperu.com',
-    telefono: c.empresaTelefono || '979050317',
-    web: c.empresaWeb || 'https://jhiroperu.com',
-    pie: c.textoPieEstadoCuenta || 'La línea de crédito será renovada a finales de julio y fines de diciembre de cada año, por lo tanto las cuentas deben estar en cero... ¡Gracias por su apoyo y confianza!'
+    // El pie es el único dato de cabecera que sigue viniendo de la config del
+    // módulo: es el mismo texto comercial para cualquier empresa.
+    pie: c.textoPieEstadoCuenta || 'La línea de crédito será renovada a finales de julio y fines de diciembre de cada año, por lo tanto las cuentas deben estar en cero... ¡Gracias por su apoyo y confianza!',
+    web: c.empresaWeb || ''
   }
 }
+
+// ── Empresas del encabezado (2026-12-12) ────────────────────────────────────
+// Antes el logo y los datos estaban fijos a JHIRO: con BENJI seleccionado el
+// estado de cuenta salía con membrete ajeno. Ahora se leen de empresa_config
+// según la(s) empresa(s) activas en el switch.
+//   · 1 empresa  → logo + datos completos (como siempre, pero los correctos)
+//   · N empresas → los logos juntos y solo razón social · RUC de cada una,
+//     para que todo calce en una cabecera de la misma altura.
+let _empCache = null
+async function _empresasCabecera() {
+  const activas = empresasActivasCtx()
+  const ids = (activas?.length ? activas : [empresaTrabajoCtx()]).filter(x => x != null).map(Number)
+  const clave = ids.join(',')
+  if (_empCache?.clave === clave) return _empCache.lista
+  let lista = []
+  try {
+    const { data } = await fromSinFiltro('empresa_config')
+      .select('id, codigo, ruc, razon_social, nombre_comercial, direccion, distrito, telefono, email, logo_url')
+    lista = (data || []).filter(e => !ids.length || ids.includes(Number(e.id)))
+    if (!lista.length) lista = (data || []).slice(0, 1)
+  } catch (e) { console.warn('empresa_config:', e.message) }
+  lista = lista.map(e => ({
+    id: e.id,
+    nombre: e.razon_social || e.nombre_comercial || e.codigo || '—',
+    ruc: e.ruc || '',
+    direccion: [e.direccion, e.distrito].filter(Boolean).join(' — '),
+    email: e.email || '', telefono: e.telefono || '',
+    logo: _logoDe(e)
+  }))
+  // Si la consulta falló por completo, al menos no dejar la cabecera vacía.
+  if (!lista.length) lista = [{ id: null, nombre: '', ruc: '', direccion: '', email: '', telefono: '', logo: 'assets/img/isotipo-jhiro.png' }]
+  _empCache = { clave, lista }
+  return lista
+}
+/** logo_url si está cargado; si no, el archivo por código (logo-benji.png…). */
+function _logoDe(e) {
+  if (e.logo_url) return e.logo_url
+  const cod = String(e.codigo || e.nombre_comercial || '').toLowerCase().replace(/[^a-z]/g, '')
+  return cod ? `assets/img/logo-${cod}.png` : 'assets/img/isotipo-jhiro.png'
+}
+// El cache se invalida solo: su clave son los ids de las empresas activas, así
+// que cambiar el switch ya fuerza una relectura.
 
 // ── Datos ────────────────────────────────────────────────────────────────────
 async function _q(tabla, sel, fn) {
@@ -114,6 +153,24 @@ async function _cargarDatos() {
   let lotesCobro = []
   try { lotesCobro = await _enLotes('cobros_lote', 'id, numero_recibo', 'id', cobros.map(c => c.lote_id)) } catch (_) {}
   const reciboLote = new Map(lotesCobro.map(l => [l.id, l.numero_recibo]))
+  // Notas de crédito / débito emitidas contra estas ventas (2026-12-12).
+  // Una ND no crea CxC propia: sube monto_notas_debito de la factura origen,
+  // así que sin este renglón la factura aparecía "cancelada" con un saldo
+  // suelto y sin explicación de dónde salía.
+  let notas = []
+  try {
+    notas = (await _enLotes('ventas',
+      'id, serie, correlativo, numero, tipo_comprobante, total, fecha_emision, venta_referencia_id, motivo_nota_texto, estado',
+      'venta_referencia_id', facturas.map(f => f.venta_id)))
+      .filter(x => ['07', '08'].includes(String(x.tipo_comprobante)) && x.estado !== 'anulada')
+  } catch (e) { console.warn('notas ND/NC:', e.message) }
+  const notasPorVenta = new Map()
+  for (const nt of notas) {
+    const k = Number(nt.venta_referencia_id)
+    if (!notasPorVenta.has(k)) notasPorVenta.set(k, [])
+    notasPorVenta.get(k).push(nt)
+  }
+
   let terminos = []
   try { terminos = await _q('terminos_pago', 'id, nombre') } catch (_) {}
   const terminoMap = new Map(terminos.map(t => [t.id, t.nombre]))
@@ -138,14 +195,31 @@ async function _cargarDatos() {
     // Lo cobrado que no tiene renglón (cobros antiguos/importados) se muestra como un solo abono
     const sinDetalle = _n(parseFloat(c.monto_cobrado || 0) + parseFloat(c.monto_retenido || 0) - abonos.reduce((t, a) => t + a.monto, 0))
     if (sinDetalle > 0.009) abonos.push({ fecha: null, txt: 'Abonos ant.', monto: sinDetalle })
-    if (parseFloat(c.monto_notas_credito) > 0) abonos.push({ fecha: null, txt: 'N. crédito', monto: _n(c.monto_notas_credito) })
+    // Notas reales de esta factura: la ND es un CARGO (suma) y la NC un abono.
+    const misNotas = (notasPorVenta.get(Number(c.venta_id)) || [])
+      .sort((a, b) => String(a.fecha_emision).localeCompare(String(b.fecha_emision)))
+    const cargos = misNotas.filter(nt => String(nt.tipo_comprobante) === '08').map(nt => ({
+      fecha: nt.fecha_emision, txt: docComp(nt.serie, nt.correlativo) || nt.numero || 'N. débito',
+      monto: _n(nt.total), motivo: nt.motivo_nota_texto || ''
+    }))
+    const ncDetalle = misNotas.filter(nt => String(nt.tipo_comprobante) === '07')
+    ncDetalle.forEach(nt => abonos.push({
+      fecha: nt.fecha_emision, txt: docComp(nt.serie, nt.correlativo) || nt.numero || 'N. crédito', monto: _n(nt.total)
+    }))
+    // NC sin renglón (importadas o de otra ruta): se resume en una línea.
+    const ncSuelto = _n(parseFloat(c.monto_notas_credito || 0) - ncDetalle.reduce((t, x) => t + _n(x.total), 0))
+    if (ncSuelto > 0.009) abonos.push({ fecha: null, txt: 'N. crédito', monto: ncSuelto })
+    const ndSuelto = Math.max(0, _n(parseFloat(c.monto_notas_debito || 0) - cargos.reduce((t, x) => t + x.monto, 0)))
     if (parseFloat(c.monto_anticipo_aplicado) > 0) abonos.push({ fecha: null, txt: 'Anticipo', monto: _n(c.monto_anticipo_aplicado) })
     return {
-      cond: terminoMap.get(c.termino_pago_id) || '', abonos,
+      cond: terminoMap.get(c.termino_pago_id) || '', abonos, cargos,
       id: c.id, cliente: contMap.get(c.contact_id)?.nombre || '', moneda: c.moneda || 'PEN',
       packing: packMap.get(v?.packing_id) || '—', doc: docTxt(c), emision: c.fecha_emision, venc: c.fecha_vencimiento || v?.fecha_vencimiento,
       lineas: lineas.length ? lineas : [{ articulo: '(sin detalle)', lote: '—', cajas: 0, cantidad: 0, um: '', precio: 0, total }],
-      bruto: _n(parseFloat(c.monto_total || 0) + parseFloat(c.monto_notas_debito || 0)),
+      // El bruto de la línea NO puede llevar las ND que ya salen como renglón
+      // propio, o el importe se contaría dos veces. Solo se le suma la parte
+      // de ND sin detalle (importadas o de otra ruta).
+      bruto: _n(parseFloat(c.monto_total || 0) + ndSuelto),
       total, cobrado: _n(parseFloat(c.monto_cobrado || 0) + parseFloat(c.monto_retenido || 0) + parseFloat(c.monto_anticipo_aplicado || 0)),
       canjeado: _n(c.monto_canjeado), saldo: _saldoCxC(c)
     }
@@ -221,10 +295,14 @@ function _modeloComprobantes(d) {
       dias: i ? '' : (diasE ?? '')
     }, vencido: !i && f.saldo > 0.009 && atraso > 0 }))
     // Como la hoja de siempre: fecha bajo Cantidad, N° de recibo bajo Precio, importe al costado
+    // Cargos (notas de débito): suman, así que van en + y antes de los abonos.
+    ;(f.cargos || []).forEach(x => rows.push({ tipo: 'cargo', c: {
+      cantidad: x.fecha ? fechaDMY(x.fecha) : '', precio: x.txt, articulo: x.motivo || '', [m]: `+${fm(x.monto)}`
+    } }))
     f.abonos.forEach(a => rows.push({ tipo: 'abono', masivo: a.masivo, c: {
       cantidad: a.fecha ? fechaDMY(a.fecha) : '', precio: a.txt, [m]: `-${fm(a.monto)}`
     } }))
-    if (f.abonos.length || f.canjeado > 0.009 || f.lineas.length > 1) rows.push({ tipo: 'saldo', c: { [m]: `${_SIMB(m)} ${fm(f.saldo)}` } })
+    if (f.abonos.length || f.cargos?.length || f.canjeado > 0.009 || f.lineas.length > 1) rows.push({ tipo: 'saldo', c: { [m]: `${_SIMB(m)} ${fm(f.saldo)}` } })
     else rows[rows.length - 1].saldoEnLinea = m
     tot[m] = _n(tot[m] + f.saldo)
     if (f.canjeado > 0.009) tot['letras' + m] = _n(tot['letras' + m] + f.canjeado)
@@ -234,43 +312,53 @@ function _modeloComprobantes(d) {
 
 // ── Vista previa (hoja blanca, independiente del tema) ───────────────────────
 const _CSS = `
-.ecc-paper { background:#fff; color:#1f2937; font-family: 'Segoe UI', Arial, sans-serif; font-size:11px; padding:22px 26px; border-radius:6px; max-width:1180px; margin:0 auto; box-shadow:0 4px 18px rgba(0,0,0,.25); }
+.ecc-paper { background:#fff; color:#1f2937; font-family: 'Segoe UI', Arial, sans-serif; font-size:12px; font-weight:500; padding:22px 26px; border-radius:6px; max-width:1180px; margin:0 auto; box-shadow:0 4px 18px rgba(0,0,0,.25); }
 .ecc-head { display:flex; align-items:center; gap:16px; border-bottom:2px solid #111827; padding-bottom:8px; }
-.ecc-head img { height:34px; }
-.ecc-emp { font-size:9.5px; line-height:1.35; color:#374151; flex:1; }
-.ecc-emp b { font-size:11px; color:#111827; }
-.ecc-fecha { text-align:right; font-size:10px; color:#6b7280; }
-.ecc-fecha b { display:block; font-size:15px; color:#b91c1c; }
-.ecc-tit { text-align:center; font-size:16px; font-weight:800; letter-spacing:.5px; margin:10px 0 6px; text-decoration:underline; }
-.ecc-cli { background:#fef3c7; border-left:4px solid #f59e0b; padding:6px 10px; margin-bottom:10px; font-size:11px; }
+.ecc-logos { display:flex; align-items:center; gap:12px; flex-shrink:0; }
+.ecc-head img { height:36px; }
+/* Multiempresa: los logos comparten el espacio de uno, así la cabecera
+   mantiene la misma altura con dos membretes. */
+.ecc-head.multi .ecc-logos { gap:9px; }
+.ecc-head.multi img { height:28px; }
+.ecc-head.multi .ecc-emp { font-size:10.5px; line-height:1.5; }
+.ecc-head.multi .ecc-emp b { font-size:11.5px; }
+.ecc-emp { font-size:10.5px; line-height:1.4; color:#374151; flex:1; font-weight:600; }
+.ecc-emp b { font-size:12.5px; color:#111827; font-weight:800; }
+.ecc-fecha { text-align:right; font-size:11px; color:#6b7280; font-weight:600; }
+.ecc-fecha b { display:block; font-size:16px; color:#b91c1c; }
+.ecc-tit { text-align:center; font-size:17px; font-weight:800; letter-spacing:.5px; margin:10px 0 6px; text-decoration:underline; }
+.ecc-cli { background:#fef3c7; border-left:4px solid #f59e0b; padding:7px 10px; margin-bottom:10px; font-size:12px; font-weight:600; }
 .ecc-cli div { line-height:1.5; } .ecc-cli span { color:#6b7280; display:inline-block; min-width:92px; }
-.ecc-sec { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; margin:12px 0 4px; color:#111827; }
-.ecc-t { width:100%; border-collapse:collapse; font-size:10px; }
+.ecc-sec { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; margin:12px 0 4px; color:#111827; }
+.ecc-t { width:100%; border-collapse:collapse; font-size:11px; }
 .ecc-t th { background:#111827; color:#fff; padding:4px 5px; text-align:left; font-weight:600; white-space:nowrap; }
 .ecc-t td { padding:3px 5px; border-bottom:1px solid #e5e7eb; vertical-align:top; color:#1f2937; }
 .ecc-t .r { text-align:right; white-space:nowrap; } .ecc-t .c { text-align:center; }
 .ecc-t tr.doc-ini td { border-top:1px solid #9ca3af; }
 .ecc-t tfoot td { background:#f3f4f6; font-weight:700; border-top:2px solid #111827; }
 .ecc-venc { color:#b91c1c; font-weight:700; } .ecc-ok { color:#047857; }
-.ecc-saldo { display:flex; justify-content:space-between; align-items:center; background:#fde68a; border:2px solid #f59e0b; padding:8px 12px; margin-top:12px; font-weight:800; font-size:13px; }
-.ecc-saldo small { font-weight:500; font-size:10px; color:#374151; display:block; }
-.ecc-pie { margin-top:10px; background:#fef3c7; padding:6px 10px; text-align:center; font-size:9.5px; font-weight:600; color:#374151; }
+.ecc-saldo { display:flex; justify-content:space-between; align-items:center; background:#fde68a; border:2px solid #f59e0b; padding:9px 12px; margin-top:12px; font-weight:800; font-size:14px; }
+.ecc-saldo small { font-weight:600; font-size:11px; color:#374151; display:block; }
+.ecc-pie { margin-top:10px; background:#fef3c7; padding:7px 10px; text-align:center; font-size:10.5px; font-weight:600; color:#374151; }
 .ecc-vacio { padding:30px; text-align:center; color:#6b7280; }
 /* Aislar la hoja de los estilos globales de tablas (tema oscuro) */
 .ecc-paper table.ecc-t, .ecc-paper table.ecc-t tbody, .ecc-paper table.ecc-t thead, .ecc-paper table.ecc-t tfoot { background:#fff !important; border:0 !important; box-shadow:none !important; }
 .ecc-paper table.ecc-t tr { background:#fff !important; height:auto !important; }
 .ecc-paper table.ecc-t tr:hover td { background:#f9fafb !important; }
-.ecc-paper table.ecc-t th { background:#111827 !important; color:#fff !important; padding:4px 5px !important; font-size:9.5px !important; line-height:1.25 !important; text-transform:none !important; letter-spacing:0 !important; position:static !important; border:0 !important; }
-.ecc-paper table.ecc-t td { background:#fff !important; color:#1f2937 !important; padding:3px 5px !important; font-size:9.5px !important; line-height:1.3 !important; border:0 !important; border-bottom:1px solid #e5e7eb !important; opacity:1 !important; }
-.ecc-paper table.ecc-t td small { color:#6b7280 !important; font-size:8.5px !important; }
+.ecc-paper table.ecc-t th { background:#111827 !important; color:#fff !important; padding:5px 6px !important; font-size:10.5px !important; font-weight:700 !important; line-height:1.3 !important; text-transform:none !important; letter-spacing:0 !important; position:static !important; border:0 !important; }
+.ecc-paper table.ecc-t td { background:#fff !important; color:#1f2937 !important; padding:4px 6px !important; font-size:10.5px !important; font-weight:600 !important; line-height:1.35 !important; border:0 !important; border-bottom:1px solid #e5e7eb !important; opacity:1 !important; }
+.ecc-paper table.ecc-t td small { color:#6b7280 !important; font-size:9.5px !important; font-weight:500 !important; }
 .ecc-paper table.ecc-t tr.doc-ini td { border-top:1px solid #9ca3af !important; }
 .ecc-paper table.ecc-t tfoot td { background:#f3f4f6 !important; font-weight:700 !important; border-top:2px solid #111827 !important; }
 .ecc-paper table.ecc-t td.ecc-venc { color:#b91c1c !important; font-weight:700 !important; }
 .ecc-paper table.ecc-t td.ecc-ok { color:#047857 !important; }
 .ecc-paper table.ecc-t .r { text-align:right !important; } .ecc-paper table.ecc-t .c { text-align:center !important; }
 .ecc-paper table.ecc-t td.art { min-width:170px; }
-.ecc-paper table.ecc-t1 tr.abono td { color:#b91c1c !important; font-size:9px !important; border-bottom:0 !important; padding-top:1px !important; padding-bottom:1px !important; }
+.ecc-paper table.ecc-t1 tr.abono td { color:#b91c1c !important; font-size:10px !important; border-bottom:0 !important; padding-top:1px !important; padding-bottom:1px !important; }
 .ecc-paper table.ecc-t1 tr.abono td { font-style:italic; }
+/* Nota de débito: mismo renglón chico que el abono, pero suma (va en ámbar
+   oscuro para que no se confunda con un cobro). */
+.ecc-paper table.ecc-t1 tr.cargo td { color:#92400e !important; font-size:10px !important; font-style:italic; border-bottom:0 !important; padding-top:1px !important; padding-bottom:1px !important; }
 .ecc-paper table.ecc-t1 tr.saldo td { font-weight:700 !important; border-bottom:1px solid #9ca3af !important; }
 .ecc-paper table.ecc-t1 tr.saldo td.ecc-sal { border-top:1px solid #111827 !important; }
 .ecc-paper table.ecc-t1 tr.saldo td.art { text-align:right; color:#374151 !important; }
@@ -278,11 +366,13 @@ const _CSS = `
 .ecc-paper table.ecc-t1 td.mon { min-width:84px; }
 .ecc-paper table.ecc-t1 th.r { text-align:right !important; }
 .ecc-paper table.ecc-t1 td.neg { color:#b91c1c !important; }
-.ecc-paper table.ecc-t1 tfoot tr.tot td { background:#fde68a !important; font-size:10.5px !important; font-weight:800 !important; color:#111827 !important; }
+.ecc-paper table.ecc-t1 tfoot tr.tot td { background:#fde68a !important; font-size:11.5px !important; font-weight:800 !important; color:#111827 !important; }
 `
 
 function _htmlPaper(d) {
   const e = _empresa()
+  const emps = d.empresas || []
+  const multi = emps.length > 1
   const corte = fechaDMY(_st.corte)
   const fm = v => formatNumber(v, 2)
   const totL = _porMoneda(d.filasL, ['importe', 'pagado', 'saldo'])
@@ -310,9 +400,13 @@ function _htmlPaper(d) {
   const pieL = Object.entries(totL).map(([m, t]) => `<tr><td colspan="5">Subtotal letras ${m}</td><td class="c">${m}</td><td class="r">${fm(t.importe)}</td><td class="r">${fm(t.pagado)}</td><td class="r">${_SIMB(m)} ${fm(t.saldo)}</td><td colspan="3"></td></tr>`).join('')
   const saldos = _saldoFinal(d)
   return `<div class="ecc-paper" id="ecc-paper">
-    <div class="ecc-head">
-      <img src="assets/img/logo-jhiro.png" alt="JHIRO" crossorigin="anonymous">
-      <div class="ecc-emp"><b>${_esc(e.nombre)}</b> · RUC ${_esc(e.ruc)}<br>${_esc(e.direccion)}<br>${_esc(e.email)} · Tel. ${_esc(e.telefono)} · ${_esc(e.web)}</div>
+    <div class="ecc-head${multi ? ' multi' : ''}">
+      <div class="ecc-logos">${emps.map(x => `<img src="${_esc(x.logo)}" alt="${_esc(x.nombre)}" crossorigin="anonymous" onerror="this.style.display='none'">`).join('')}</div>
+      <div class="ecc-emp">${multi
+        // Varias empresas: solo razón social · RUC, una por línea, para que la
+        // cabecera no crezca y los dos logos entren al costado.
+        ? emps.map(x => `<div><b>${_esc(x.nombre)}</b> · RUC ${_esc(x.ruc)}</div>`).join('')
+        : emps.map(x => `<b>${_esc(x.nombre)}</b> · RUC ${_esc(x.ruc)}<br>${_esc(x.direccion)}<br>${[x.email, x.telefono && 'Tel. ' + x.telefono, e.web].filter(Boolean).map(_esc).join(' · ')}`).join('')}</div>
       <div class="ecc-fecha">Saldo al<b>${corte}</b></div>
     </div>
     <div class="ecc-tit">ESTADO DE CUENTA</div>
@@ -415,6 +509,8 @@ async function _refrescar(recargar = true) {
     // solo cambió la fecha de corte: recalcula días de letras
     _st.datos.filasL.forEach(l => { l.dias = _dias(l.venc, _st.corte) })
   }
+  // La cabecera sigue al switch de empresas, no a una config fija (2026-12-12).
+  _st.datos.empresas = await _empresasCabecera()
   prev.innerHTML = _htmlPaper(_st.datos)
 }
 
@@ -441,14 +537,29 @@ async function _pdf() {
     const W = doc.internal.pageSize.getWidth(), M = 8
     const e = _empresa(), corte = fechaDMY(_st.corte), fm = v => formatNumber(v, 2)
     let logo = null
-    try { logo = await _imgDataUrl('assets/img/logo-jhiro.png') } catch (_) {}
+    // Membrete de la(s) empresa(s) activas, no uno fijo (2026-12-12).
+    const emps = d.empresas?.length ? d.empresas : await _empresasCabecera()
+    const multi = emps.length > 1
+    const logos = []
+    for (const x of emps) { try { logos.push(await _imgDataUrl(x.logo)) } catch (_) { logos.push(null) } }
     const cabecera = () => {
-      if (logo) { try { doc.addImage(logo, 'PNG', M, 6, 30, 9) } catch (_) {} }
-      doc.setFontSize(8).setFont('helvetica', 'bold').setTextColor(20)
-      doc.text(`${e.nombre}  ·  RUC ${e.ruc}`, M + 34, 8.5)
-      doc.setFont('helvetica', 'normal').setFontSize(6.8).setTextColor(70)
-      doc.text(e.direccion, M + 34, 12)
-      doc.text(`${e.email} · Tel. ${e.telefono} · ${e.web}`, M + 34, 15)
+      // Multiempresa: logos más chicos uno al lado del otro y solo razón
+      // social · RUC, para que la cabecera no crezca.
+      const anchoL = multi ? 22 : 30, altoL = multi ? 6.6 : 9, sep = multi ? 2 : 0
+      let xL = M
+      logos.forEach(l => { if (l) { try { doc.addImage(l, 'PNG', xL, 6, anchoL, altoL) } catch (_) {} } xL += anchoL + sep })
+      const xT = xL + 4
+      if (multi) {
+        doc.setFontSize(7.4).setFont('helvetica', 'bold').setTextColor(20)
+        emps.forEach((x, i) => doc.text(`${x.nombre}  ·  RUC ${x.ruc}`, xT, 9 + i * 4))
+      } else {
+        const x = emps[0] || {}
+        doc.setFontSize(8).setFont('helvetica', 'bold').setTextColor(20)
+        doc.text(`${x.nombre || ''}  ·  RUC ${x.ruc || ''}`, xT, 8.5)
+        doc.setFont('helvetica', 'normal').setFontSize(6.8).setTextColor(70)
+        doc.text(x.direccion || '', xT, 12)
+        doc.text([x.email, x.telefono && 'Tel. ' + x.telefono, e.web].filter(Boolean).join(' · '), xT, 15)
+      }
       doc.setFontSize(7).setTextColor(110).text('Saldo al', W - M, 8, { align: 'right' })
       doc.setFontSize(12).setFont('helvetica', 'bold').setTextColor(185, 28, 28).text(corte, W - M, 14, { align: 'right' })
       doc.setDrawColor(17).setLineWidth(0.5).line(M, 18, W - M, 18)
@@ -460,8 +571,8 @@ async function _pdf() {
     doc.setFontSize(8)
     d.clientes.forEach((c, i) => { doc.setFont('helvetica', 'normal').setTextColor(90).text(`RUC ${c.nro_documento || '—'}`, M + 2, y + 4.5 + i * 4.5); doc.setFont('helvetica', 'bold').setTextColor(17).text(c.nombre, M + 30, y + 4.5 + i * 4.5) })
     y += 4.5 * d.clientes.length + 6
-    const estilos = { fontSize: 6.8, cellPadding: 1.1, overflow: 'linebreak', textColor: 30, lineColor: [229, 231, 235], lineWidth: 0.1 }
-    const head = { fillColor: [17, 24, 39], textColor: 255, fontStyle: 'bold', fontSize: 6.8 }
+    const estilos = { fontSize: 7.4, fontStyle: 'bold', cellPadding: 1.25, overflow: 'linebreak', textColor: 30, lineColor: [229, 231, 235], lineWidth: 0.1 }
+    const head = { fillColor: [17, 24, 39], textColor: 255, fontStyle: 'bold', fontSize: 7.4 }
     const foot = { fillColor: [243, 244, 246], textColor: 17, fontStyle: 'bold' }
     const comun = { margin: { left: M, right: M, top: 22 }, tableWidth: W - 2 * M, styles: estilos, headStyles: head, footStyles: foot, showFoot: 'lastPage',
       didDrawPage: (data) => { if (data.pageNumber > 1) cabecera(); doc.setFontSize(6.5).setTextColor(130).text(`Página ${doc.internal.getNumberOfPages()}`, W - M, doc.internal.pageSize.getHeight() - 4, { align: 'right' }) } }
@@ -491,6 +602,7 @@ async function _pdf() {
         const r = MC.rows[c.row.index]; const col = MC.cols[c.column.index]
         if (!r || !col) return
         if (r.tipo === 'abono') { c.cell.styles.textColor = [185, 28, 28]; c.cell.styles.fontSize = 6.4; c.cell.styles.fontStyle = 'italic'; c.cell.styles.overflow = 'visible' }
+        if (r.tipo === 'cargo') { c.cell.styles.textColor = [146, 64, 14]; c.cell.styles.fontSize = 6.4; c.cell.styles.fontStyle = 'italic'; c.cell.styles.overflow = 'visible' }
         if (r.tipo === 'saldo') { c.cell.styles.fontStyle = 'bold'; if (col.k === 'articulo') c.cell.styles.halign = 'right' }
         if (r.ini) c.cell.styles.lineWidth = { top: 0.25, bottom: 0.1, left: 0, right: 0 }
         if ((r.saldoEnLinea === col.k || (r.tipo === 'saldo' && col.mon)) && c.cell.raw) { c.cell.styles.fillColor = [253, 230, 138]; c.cell.styles.fontStyle = 'bold' }
