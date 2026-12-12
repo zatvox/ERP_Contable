@@ -183,7 +183,7 @@ function _tablaSeccion(sec) {
   const t = _totales(filas)
   const nCols = cols.length + 3
   return `
-  <div class="card" style="margin-bottom:18px;">
+  <div class="card" style="margin-bottom:26px;">
     <h4 style="margin:0 0 2px;">${_esc(sec.titulo)}</h4>
     <p style="margin:0 0 10px; color:var(--text-secondary); font-size:0.82rem;">${_esc(sec.ref)}</p>
     <div style="overflow-x:auto;">
@@ -331,8 +331,9 @@ function _modeloExport() {
     { h: 'Observaciones', fmt: 'text', w: 32 }
   ]
   const filas = []
-  for (const sec of SECCIONES) {
+  for (const [iSec, sec] of SECCIONES.entries()) {
     const vis = _visibles(sec.id)
+    if (iSec > 0) filas.push({ tipo: 'dato', v: [] })   // aire entre secciones
     filas.push({ tipo: 'grupo', texto: `${sec.titulo.toUpperCase()} — ${sec.ref}` })
     for (const f of vis) filas.push({ tipo: 'dato', v: [f.cliente, ...cols.slice(1).map(c => n(f[c.k]) || null), f.pks || '', f.observacion || ''] })
     const t = _totales(vis)
@@ -361,10 +362,11 @@ window.cxcPDF = async () => {
     const E = await emisorPDF({ empresa_id: _empresa }).catch(() => ({}))
     const cols = _cols()
     const th = [...cols.map(c => c.h), 'PK asociados', 'Observaciones']
-    const cuerpo = SECCIONES.map(sec => {
+    const cuerpo = SECCIONES.map((sec, iSec) => {
       const vis = _visibles(sec.id)
       const t = _totales(vis)
       return `
+        ${iSec > 0 ? `<tr class="esp"><td colspan="${th.length}"></td></tr>` : ''}
         <tr class="g"><td colspan="${th.length}">${_esc(sec.titulo)} — ${_esc(sec.ref)}</td></tr>
         ${vis.map(f => `<tr${f.color ? ` style="background:${_esc(f.color)};"` : ''}>
           <td class="c">${_esc(f.cliente || '')}</td>
@@ -385,7 +387,8 @@ window.cxcPDF = async () => {
       th{background:${P.cabBg};color:${P.cabTx};padding:5px 4px;text-align:left;font-size:9px;}
       td{padding:4px;border-bottom:1px solid ${P.borde};}
       .r{text-align:right;white-space:nowrap;} .s{font-size:8px;}
-      tr.g td{background:${P.grupoBg};color:${P.grupoTx};font-weight:bold;padding:6px 4px;}
+      tr.g td{background:${P.grupoBg};color:${P.grupoTx};font-weight:bold;padding:8px 4px;font-size:10.5px;border-top:2px solid ${P.grupoTx};}
+      tr.esp td{height:18px;border:none;background:transparent;}
       tr.st td{background:${P.subBg};font-weight:bold;}
       tr.tot td{background:${P.totBg};color:${P.totTx};font-weight:bold;font-size:11px;}
     </style></head><body>

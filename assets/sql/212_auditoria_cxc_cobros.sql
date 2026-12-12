@@ -163,4 +163,19 @@ SELECT '🟡', 'L · Cuotas descuadradas vs su CxC', d.empresa_id, d.id,
  WHERE d.estado <> 'anulado'
    AND ABS(q.suma - (COALESCE(d.monto_total,0)+COALESCE(d.monto_notas_debito,0)-COALESCE(d.monto_notas_credito,0))) > 0.02
 
+UNION ALL
+-- M · EL QUE DECIDE si hay plata duplicada: dos o más INGRESOS al banco con
+--     el mismo N° de operación en la misma cuenta. 🔴
+SELECT '🔴', 'M · Ingreso al banco duplicado (mismo N° de operación)', MIN(v.empresa_id), MIN(v.id),
+       format('cuenta %s · op. %s · %s ingresos por %s (movs #%s)',
+              v.banco_id, MIN(v.numero_operacion), COUNT(*),
+              string_agg(to_char(v.monto,'FM999G999G990D00'), ' + ' ORDER BY v.id),
+              string_agg(v.id::text, ', #' ORDER BY v.id))
+  FROM movimientos_banco v
+ WHERE v.tipo = 'ingreso'
+   AND v.banco_id IS NOT NULL
+   AND NULLIF(TRIM(v.numero_operacion),'') IS NOT NULL
+ GROUP BY v.banco_id, LTRIM(TRIM(v.numero_operacion),'0')
+HAVING COUNT(*) > 1
+
 ORDER BY 1, 2, 3, 4;
