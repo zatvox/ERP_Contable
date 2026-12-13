@@ -500,13 +500,37 @@ window.despacharLineaGuia = function (idx, modo) {
   _sincronizarDespachosGuiaDesdeDOM()
   const l = S._guiaDespachoLineas[idx]
   if (!l) return
-  l.despachos.forEach((d, i) => {
-    d.cantidad = modo === 'todo' && i === 0 ? l.cantidad_pendiente : 0
+  // "Todo" REPARTE lo pendiente entre las filas, cada lote hasta donde da
+  // (2026-12-12). Antes volcaba todo en la primera fila y dejaba las demás en
+  // 0: con varios lotes eso pedía más de lo que ese lote tenía y había que
+  // teclear cada cantidad a mano.
+  let resta = modo === 'todo' ? (parseFloat(l.cantidad_pendiente) || 0) : 0
+  l.despachos.forEach(d => {
+    let toma = 0
+    if (resta > 0.0001) {
+      const disp = _dispDeFila(l, d)
+      // Sin lote elegido todavía no hay tope: se le deja el resto, como antes.
+      toma = disp == null ? resta : Math.min(resta, disp)
+      toma = Math.max(0, parseFloat(toma.toFixed(4)))
+      resta = parseFloat((resta - toma).toFixed(4))
+    }
+    d.cantidad = toma
     const lote = d.lote_id ? S._lotesMap[d.lote_id] : null
     const ppu = parseFloat(lote?.peso_por_unidad) || 0
     d.cantidad_unidades = d.cantidad > 0 && ppu > 0 ? parseFloat((d.cantidad / ppu).toFixed(2)) : (d.cantidad > 0 ? d.cantidad_unidades : null)
   })
+  if (modo === 'todo' && resta > 0.0001) {
+    showToast(`Faltan ${formatQty(resta)} ${l.unidad_medida || ''} por asignar: los lotes elegidos no alcanzan. Agrega otra fila con otro lote.`, 'warning', 8000)
+  }
   _renderTablaDetalleGuiaDespacho()
+}
+
+/** Tope de una fila: lo disponible de su lote en su zona (ya incluye lo que
+ *  esta misma guía tiene reservado ahí). null = sin lote/zona aún, sin tope. */
+function _dispDeFila(l, d) {
+  if (!d.lote_id || !d.ubicacion_id) return null
+  const lo = _lotesConStockZona(l.item_id, d.ubicacion_id).find(x => String(x.lote_id) === String(d.lote_id))
+  return lo ? (parseFloat(lo.disponible) || 0) : (parseFloat(d.cantidad) || 0)
 }
 
 /** Al cambiar la cantidad de una fila de despacho: re-sugiere N° de Unidades si el lote elegido trackea peso por unidad. No aplica a peso variable (el input es readonly ahí). */

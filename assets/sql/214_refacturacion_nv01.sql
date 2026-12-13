@@ -73,21 +73,34 @@ COMMENT ON COLUMN public.ventas.refacturacion_id IS 'Si la venta nació de una r
 -- Una letra refacturada no está cobrada (no entró plata) ni refinanciada (no
 -- nació otra letra): se canceló contra una factura. Necesita nombre propio
 -- para que los reportes no la cuenten como cobranza.
+--
+-- La lista del CHECK NO se escribe a mano: se arma con los estados que la
+-- tabla ya usa + los conocidos + 'refacturada'. Escribirla a mano hacía
+-- fallar el ALTER por un estado olvidado ('parcial', que sí está en uso).
 DO $$
-DECLARE v_con text;
+DECLARE v_con text; v_lista text;
 BEGIN
   SELECT conname INTO v_con
     FROM pg_constraint
    WHERE conrelid = 'public.letras_cambio'::regclass
      AND contype = 'c'
      AND pg_get_constraintdef(oid) ILIKE '%estado%refinanciada%';
+
+  SELECT string_agg(quote_literal(e), ', ' ORDER BY e) INTO v_lista
+    FROM (
+      SELECT unnest(ARRAY['cartera','banco','cobranza','parcial','cobrada',
+                          'protestada','refinanciada','refacturada','anulada']) AS e
+      UNION
+      SELECT DISTINCT estado FROM public.letras_cambio WHERE estado IS NOT NULL
+    ) t;
+
   IF v_con IS NOT NULL THEN
     EXECUTE format('ALTER TABLE public.letras_cambio DROP CONSTRAINT %I', v_con);
   END IF;
-  ALTER TABLE public.letras_cambio
-    ADD CONSTRAINT letras_cambio_estado_check
-    CHECK (estado IN ('cartera','banco','cobranza','cobrada','protestada','refinanciada','refacturada','anulada'));
-EXCEPTION WHEN duplicate_object THEN NULL;
+  EXECUTE format(
+    'ALTER TABLE public.letras_cambio ADD CONSTRAINT letras_cambio_estado_check CHECK (estado IN (%s))',
+    v_lista);
+  RAISE NOTICE 'letras_cambio.estado admite: %', v_lista;
 END $$;
 
 -- ── 4 · Vista de documentos refacturables ──────────────────────────────────
@@ -140,7 +153,7 @@ CREATE OR REPLACE VIEW public.v_refacturaciones_detalle AS
 SELECT r.id, r.empresa_id, r.contact_id, c.nombre AS cliente,
        r.fecha, r.moneda, r.total_origen, r.total_refacturado,
        r.venta_id,
-       (v.serie || '-' || v.numero_comprobante) AS documento_nuevo,
+       v.numero                                   AS documento_nuevo,   -- ventas usa numero/correlativo, no numero_comprobante
        (SELECT string_agg(
                  CASE WHEN o.tipo = 'nv'
                       THEN (SELECT d.serie || '-' || d.numero_comprobante FROM public.cuentas_cobrar d WHERE d.id = o.cxc_id)
