@@ -484,14 +484,16 @@ window.onCambiarLoteDespachoGuia = async function (idx, subIdx) {
   _renderTablaDetalleGuiaDespacho()
 }
 
-/** N° de unidades → cantidad (kg) con el peso por unidad del lote (2026-10-31). */
+/**
+ * N° de unidades: campo INDEPENDIENTE de la cantidad (2026-12-17).
+ * Antes recalculaba la cantidad (unidades × peso por unidad) y viceversa, así
+ * que al corregir uno se pisaba el otro y no se podía guardar una guía con el
+ * descuadre de decimales que trae el peso real. Ahora cada campo guarda lo que
+ * se escribe; el peso por unidad solo SUGIERE el valor al elegir el lote o al
+ * usar "Todo". El descuadre se ajusta después en Kardex.
+ */
 window.onCambiarUnidadesDespachoGuia = function (idx, subIdx) {
   _sincronizarDespachosGuiaDesdeDOM()
-  const desp = S._guiaDespachoLineas[idx]?.despachos[subIdx]
-  if (!desp || desp.esPesoVariable) return
-  const lote = desp.lote_id ? S._lotesMap[desp.lote_id] : null
-  const ppu = parseFloat(lote?.peso_por_unidad) || 0
-  if (ppu > 0 && desp.cantidad_unidades > 0) desp.cantidad = parseFloat((desp.cantidad_unidades * ppu).toFixed(3))
   _renderTablaDetalleGuiaDespacho()
 }
 
@@ -533,17 +535,12 @@ function _dispDeFila(l, d) {
   return lo ? (parseFloat(lo.disponible) || 0) : (parseFloat(d.cantidad) || 0)
 }
 
-/** Al cambiar la cantidad de una fila de despacho: re-sugiere N° de Unidades si el lote elegido trackea peso por unidad. No aplica a peso variable (el input es readonly ahí). */
+/**
+ * Cantidad: tampoco toca el N° de unidades (ver nota arriba, 2026-12-17).
+ * Los dos campos son independientes a propósito.
+ */
 window.onCambiarCantidadDespachoGuia = function (idx, subIdx) {
   _sincronizarDespachosGuiaDesdeDOM()
-  const l = S._guiaDespachoLineas[idx]
-  const desp = l?.despachos[subIdx]
-  if (desp && !desp.esPesoVariable) {
-    const lote = desp.lote_id ? S._lotesMap[desp.lote_id] : null
-    if (lote?.peso_por_unidad && lote.peso_por_unidad > 0) {
-      desp.cantidad_unidades = parseFloat(((desp.cantidad || 0) / lote.peso_por_unidad).toFixed(2))
-    }
-  }
   _renderTablaDetalleGuiaDespacho()
 }
 
@@ -653,7 +650,7 @@ export function _renderTablaDetalleGuiaDespacho() {
           <td><input type="number" id="gd-${idx}-${subIdx}-cantidad" value="${desp.cantidad}" step="0.01" min="0" style="width:100px;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarCantidadDespachoGuia(${idx}, ${subIdx})"></td>
           <td><input type="text" id="gd-${idx}-${subIdx}-unidadmedida" value="${l.unidad_medida || ''}" readonly size="4" style="width:auto; max-width:60px; background:var(--bg-primary); color:var(--text-secondary);"></td>
           <td><input type="text" id="gd-${idx}-${subIdx}-pesounidad" value="${pesoPorUnidad ? formatQty(pesoPorUnidad) : ''}" readonly size="6" style="width:auto; max-width:80px; background:var(--bg-primary); color:var(--text-secondary);"></td>
-          <td><input type="number" id="gd-${idx}-${subIdx}-unidades" value="${desp.cantidad_unidades ?? ''}" placeholder="Ej: 10" step="1" min="0" style="width:90px;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarUnidadesDespachoGuia(${idx}, ${subIdx})" title="Con el lote elegido, la cantidad (kg) se calcula = unidades × peso por unidad"></td>
+          <td><input type="number" id="gd-${idx}-${subIdx}-unidades" value="${desp.cantidad_unidades ?? ''}" placeholder="Ej: 10" step="1" min="0" style="width:90px;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarUnidadesDespachoGuia(${idx}, ${subIdx})" title="Independiente de la cantidad: se sugiere al elegir el lote, pero puedes corregirlo sin que cambie la cantidad"></td>
           <td><select id="gd-${idx}-${subIdx}-zona" style="min-width:160px;" onchange="window.onCambiarZonaDespachoGuia(${idx}, ${subIdx})">
                 <option value="">-- Selecciona --</option>${zonaOptions}
               </select></td>

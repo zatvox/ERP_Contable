@@ -819,6 +819,15 @@ export async function deleteOrderCompraDetalle(id) {
 // COMPRAS
 // ============================================================================
 
+// ── TIPOS DE CAMBIO SUNAT ────────────────────────────────────────────────────
+// Tabla GLOBAL (SQL 186): un solo T.C. para todos los tenants — no lleva
+// empresa_id, así que `getAll` no le aplica el filtro de empresa. Se usa para
+// convertir a USD importes guardados en soles tomando el T.C. de la FECHA del
+// documento (ley del sistema 2026-11-09, ver shared/tc-fecha.js).
+export async function getTiposCambio() {
+  return await getAll('tipos_cambio')
+}
+
 export async function getCompras() {
   return await getAll('compras')
 }

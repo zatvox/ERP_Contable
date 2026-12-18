@@ -6336,11 +6336,11 @@ window._cpRecalc = function (tipo, origen) {
 // ============================================================================
 // ARCHIVOS ADJUNTOS (voucher / recibo / otro) — tabla `adjuntos` (script 60)
 // ============================================================================
-// Hasta 3 archivos por vez, cada uno con su concepto. Se eligen en el modal
+// Hasta 7 archivos por vez, cada uno con su concepto. Se eligen en el modal
 // (quedan "pendientes" en memoria) y se suben al guardar el cobro/pago.
 const _adjPendientes = { cobro: [], pago: [], ecp: [], clet: [], rlet: [], rfin: [], cmas: [], cre: [] }
 const _adjConteo = { cobro: {}, pago: {} }
-const _ADJ_MAX_VEZ = 3
+const _ADJ_MAX_VEZ = 7   // 2026-12-17: era 3; cubre todo CxC (cobro simple, masivo, letras, CRE)
 
 window._adjSeleccionar = function (pref) {
   const input = document.getElementById(`${pref}Archivo`)

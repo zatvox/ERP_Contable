@@ -4,7 +4,8 @@
 // ============================================================================
 import { colStyle } from '../col-menu.js?v=25'
 import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
-import { getItems, getLotes, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getCategorias, getFamilias, getFamiliaLotes, getCompras } from '../supabase-data.js?v=25'
+import { getItems, getLotes, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getCategorias, getFamilias, getFamiliaLotes, getCompras, getTiposCambio } from '../supabase-data.js?v=25'
+import { empresasActivasCtx } from '../supabase-client.js?v=25'
 import { showToast, pdfTablaUnaLinea } from '../helpers.js?v=25'
 import { _fechaDDMMAAAA } from './kardex.js?v=25'
 import { _aplicarOrdenFilas, _flechaOrden, _thOrden } from './resumen-stock.js?v=25'
@@ -16,6 +17,69 @@ import { _aplicarOrdenFilas, _flechaOrden, _thOrden } from './resumen-stock.js?v
 // cada zona". Un traslado interno mueve cantidad entre dos filas (mismo
 // lote_id, distinto ubicacion_id) sin tocar lotes.cantidad ni el costeo, y
 // deja rastro en kardex con tipo_movimiento='traslado_interno'.
+
+// ============================================================================
+// SUBTOTALES POR ZONA (2026-12-17) — cachés de apoyo
+// ============================================================================
+// renderStockZonas() se vuelve a ejecutar con CADA tecla del buscador, así que
+// las tablas que no cambian entre teclazos se memorizan por 60 s. Sin esto,
+// pedir compras + tipos_cambio en cada render haría 2 viajes de red por letra.
+const _TTL_CACHE = 60_000
+const _memo = (fn) => {
+  let clave = null, promesa = null, t = 0
+  return () => {
+    const k = JSON.stringify(empresasActivasCtx?.() ?? null)
+    if (clave !== k || !promesa || Date.now() - t > _TTL_CACHE) { clave = k; t = Date.now(); promesa = fn().catch(() => []) }
+    return promesa
+  }
+}
+// Compras completas: antes solo se bajaban en modo "comercial". Ahora también
+// se usan para saber la FECHA DE LA FACTURA de cada lote (conversión a USD).
+const _comprasCache = _memo(getCompras)
+
+// Buscador de T.C. de VENTA por fecha. Regla de Luis (2026-12-17): el subtotal
+// de "Costo Total Orig." va siempre en USD porque la mercadería se compra en
+// USD; lo que se compró en soles se convierte con el T.C. de venta de la fecha
+// de la factura (no el del día). SUNAT no publica T.C. los domingos ni
+// feriados, así que se toma el último día publicado <= a esa fecha.
+const _tcTablaCache = _memo(getTiposCambio)
+async function _tcVentaBuscador() {
+  const filas = await _tcTablaCache()
+  const pares = (filas || [])
+    .map(r => [String(r.fecha || '').slice(0, 10), parseFloat(r.venta) || 0])
+    .filter(([f, v]) => f && v > 0)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+  const fechas = pares.map(x => x[0]), ventas = pares.map(x => x[1])
+  return (fecha) => {
+    const f = String(fecha || '').slice(0, 10)
+    if (!f || !fechas.length) return 0
+    let lo = 0, hi = fechas.length - 1, r = -1
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (fechas[m] <= f) { r = m; lo = m + 1 } else hi = m - 1 }
+    return r >= 0 ? ventas[r] : 0
+  }
+}
+
+// Estado de plegado de las zonas. Vive en window (no en el DOM) porque el
+// tbody se reconstruye entero en cada filtro y hay que recordar qué zonas
+// dejó abiertas el usuario.
+window._stockZonaPlegadas = window._stockZonaPlegadas instanceof Set ? window._stockZonaPlegadas : new Set()
+window._stockZonaVistas   = window._stockZonaVistas   instanceof Set ? window._stockZonaVistas   : new Set()
+window._stockZonaTocadas  = window._stockZonaTocadas  instanceof Set ? window._stockZonaTocadas  : new Set()
+
+// Plegar/desplegar una zona SIN re-render: solo cambia el display de sus
+// filas, así no se pierden los checkboxes ya marcados ni se vuelve a
+// consultar nada.
+window._stockZonaTogglePliegue = function (idx) {
+  const z = (window._stockZonaZonas || [])[idx]
+  if (z == null) return
+  const plegadas = window._stockZonaPlegadas
+  const ahoraPlegada = !plegadas.has(z)
+  if (ahoraPlegada) plegadas.add(z); else plegadas.delete(z)
+  window._stockZonaTocadas.add(z)
+  document.querySelectorAll(`#tabla-resumen tr[data-zgrupo="${idx}"]`).forEach(tr => { tr.style.display = ahoraPlegada ? 'none' : '' })
+  const caret = document.getElementById(`zcaret-${idx}`)
+  if (caret) caret.textContent = ahoraPlegada ? '\u25b8' : '\u25be'
+}
 
 export async function renderStockZonas() {
   try {
@@ -37,8 +101,9 @@ export async function renderStockZonas() {
       getCategorias(),
       agruparFamilia ? getFamilias().catch(() => []) : [],
       agruparFamilia ? getFamiliaLotes().catch(() => []) : [],
-      modoCosto === 'comercial' ? getCompras().catch(() => []) : []
+      _comprasCache()
     ])
+    const tcVenta = await _tcVentaBuscador()
     const compraMap = {}
     for (const c of (compras || [])) compraMap[c.id] = c
     // Comercial (definido con Luis 2026-11-30): importación con carpeta → lotes.costo_comercial (USD/kg × T.C.);
@@ -170,6 +235,8 @@ export async function renderStockZonas() {
           valor: 0,
           costos: new Set(),
           valorOrig: 0,
+          valorOrigUSD: 0,     // subtotal por zona: todo llevado a USD
+          sinTCUSD: false,     // algún lote en soles sin T.C. publicado para su fecha
           valorTC: 0,
           costosOrig: new Set(),
           tcs: new Set(),
@@ -215,6 +282,17 @@ export async function renderStockZonas() {
       g.valorTC += cantS * tc
       g.costosOrig.add(co.toFixed(4))
       g.tcs.add(tc.toFixed(4))
+      // Importe original llevado a USD para el subtotal de zona: si el lote ya
+      // está en USD se toma tal cual; si no, se divide el costo en soles entre
+      // el T.C. de VENTA de la fecha de la factura (fecha_emision de la compra;
+      // si el lote no tiene compra enlazada, su fecha_ingreso).
+      if (mon === 'USD') {
+        g.valorOrigUSD += cantS * co
+      } else {
+        const tcV = tcVenta(compraMap[lote.compra_id]?.fecha_emision || lote.fecha_ingreso)
+        if (tcV > 0) g.valorOrigUSD += (cantS * cu) / tcV
+        else g.sinTCUSD = true
+      }
     }
     for (const g of Object.values(gruposMap)) {
       g.costo = g.cantidad > 0 ? g.valor / g.cantidad : 0
@@ -286,6 +364,85 @@ export async function renderStockZonas() {
     // Para el reporte exportable (Excel/PDF con formato de almacén)
     window._stockZonaUltimo = { filas: filasAgrupadas, txtSku, txtProducto, txtLote, nombreZona, itemMap, modoCosto, fZona }
 
+    // ── Subtotales por zona + TOTAL GENERAL (2026-12-17) ───────────────────
+    // Se calculan sobre `filasAgrupadas`, que YA pasó por todos los filtros de
+    // arriba (Buscar, Categoría, Zona, Agrupar por familia) — por eso cambiar
+    // cualquier filtro recalcula los subtotales solo, sin lógica duplicada.
+    // El orden ya deja las zonas contiguas en los 3 caminos de ordenamiento.
+    const _nuevoAcc = () => ({ cantidad: 0, unidades: 0, valor: 0, valorOrigUSD: 0, lotes: 0, sinTCUSD: false })
+    const _acumular = (acc, g) => {
+      acc.cantidad += g.cantidad; acc.unidades += g.unidades
+      acc.valor += g.valor; acc.valorOrigUSD += g.valorOrigUSD
+      acc.lotes += 1
+      if (g.sinTCUSD) acc.sinTCUSD = true
+    }
+    const totalesZona = new Map()
+    const totalGeneral = _nuevoAcc()
+    for (const g of filasAgrupadas) {
+      const z = nombreZona(g)
+      if (!totalesZona.has(z)) totalesZona.set(z, _nuevoAcc())
+      _acumular(totalesZona.get(z), g)
+      _acumular(totalGeneral, g)
+    }
+    const zonasLista = [...totalesZona.keys()]
+    window._stockZonaZonas = zonasLista
+    const zIdxDe = new Map(zonasLista.map((z, i) => [z, i]))
+    // Al entrar, las zonas arrancan PLEGADAS (pedido de Luis): primero el
+    // resumen, el detalle se abre a pedido. Excepción: si el filtro dejó una
+    // sola zona y el usuario nunca la plegó a mano, se muestra abierta — si no
+    // la tabla se vería vacía justo después de filtrar.
+    for (const z of zonasLista) {
+      if (!window._stockZonaVistas.has(z)) {
+        window._stockZonaVistas.add(z)
+        if (zonasLista.length > 1) window._stockZonaPlegadas.add(z)
+      }
+    }
+    if (zonasLista.length === 1 && !window._stockZonaTocadas.has(zonasLista[0])) window._stockZonaPlegadas.delete(zonasLista[0])
+
+    // UNA celda por columna (sin colspan): el menú "⋮" oculta columnas en vivo
+    // cambiando el display de cada [data-col], así que un colspan quedaría
+    // descuadrado al ocultar una columna. Mismo criterio que `pieAlineado`
+    // (docs/DISENO_ESTANDAR.md §1.4).
+    const _cel = (col, contenido = '', estilo = '') => {
+      const st = `${estilo}${colStyle('stock-zonas', col) !== '' ? 'display:none;' : ''}`
+      return `<td data-col-tabla="stock-zonas" data-col="${col}"${st ? ` style="${st}"` : ''}>${contenido}</td>`
+    }
+    const _n = (v, d = 2) => (v || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
+    const _filaTotales = (acc, etiqueta, zIdx) => {
+      const esTotal = zIdx == null
+      const plegada = !esTotal && window._stockZonaPlegadas.has(etiqueta)
+      const base = `background:var(--bg-secondary); font-weight:${esTotal ? '800' : '700'}; padding:6px 10px;${esTotal ? ' border-top:2px solid var(--border-color, #444);' : ''}`
+      const der = base + 'text-align:right;'
+      const caret = esTotal ? '' : `<span id="zcaret-${zIdx}" style="display:inline-block; width:14px;">${plegada ? '\u25b8' : '\u25be'}</span>`
+      const pesoU = acc.unidades > 0 ? acc.cantidad / acc.unidades : 0
+      const tipUSD = acc.sinTCUSD
+        ? 'Suma en USD. \u26a0 Algún lote en soles no tiene T.C. publicado para la fecha de su factura: ese importe no está sumado.'
+        : 'Suma en USD: los lotes en soles se convierten con el T.C. de venta de la fecha de su factura'
+      const attrs = esTotal
+        ? ' class="stock-zona-total"'
+        : ` class="stock-zona-subtotal" onclick="window._stockZonaTogglePliegue(${zIdx})" style="cursor:pointer;" title="Click para mostrar u ocultar el detalle de esta zona"`
+      return `<tr${attrs}>` +
+        _cel('sel', '', base) +
+        _cel('empresa', '', base) +
+        _cel('codigo', '', base) +
+        _cel('producto', `${caret} ${esTotal ? 'TOTAL GENERAL' : etiqueta}`, base) +
+        _cel('categoria', '', base) +
+        _cel('lote', `${acc.lotes} lote${acc.lotes === 1 ? '' : 's'}`, base + 'color:var(--text-secondary); font-weight:600;') +
+        _cel('marca', '', base) +
+        _cel('zona', esTotal ? `${zonasLista.length} zona${zonasLista.length === 1 ? '' : 's'}` : etiqueta, base) +
+        _cel('cantidad', _n(acc.cantidad), der) +
+        _cel('unidades', acc.unidades > 0 ? _n(acc.unidades, 0) : '-', der) +
+        _cel('peso_unidad', pesoU > 0 ? _n(pesoU, 2) : '-', der) +
+        _cel('moneda', '', base) +
+        _cel('tc', '', base) +
+        _cel('costo_orig', '', base) +
+        _cel('costo', '', base) +
+        `<td data-col-tabla="stock-zonas" data-col="total_orig" title="${tipUSD}" style="${der}${colStyle('stock-zonas', 'total_orig') !== '' ? 'display:none;' : ''}">${acc.sinTCUSD ? '\u26a0 ' : ''}$ ${_n(acc.valorOrigUSD)}</td>` +
+        _cel('total_soles', `S/. ${_n(acc.valor)}`, der) +
+        _cel('acciones', '', base) +
+        '</tr>'
+    }
+
     let html = `
       <table>
         <thead>
@@ -320,15 +477,17 @@ export async function renderStockZonas() {
         ? ' title="' + [...g.numerosLote].join(', ').replace(/"/g, '&quot;') + '"'
         : ''
 
-      // Fila separadora por zona, solo cuando se ven todas juntas (sin
-      // filtro) — puramente visual, no cambia los datos.
-      if (!fZona && etiquetaZona !== zonaAnterior) {
-        html += `<tr><td colspan="18" style="background:var(--bg-secondary); font-weight:bold; padding:6px 10px;">${etiquetaZona}</td></tr>`
+      // Cabecera de zona: ahora trae los SUBTOTALES del grupo y pliega/despliega
+      // su detalle al hacer click. Se muestra siempre (también con el filtro de
+      // zona puesto), porque es la fila que lleva el subtotal.
+      if (etiquetaZona !== zonaAnterior) {
+        html += _filaTotales(totalesZona.get(etiquetaZona), etiquetaZona, zIdxDe.get(etiquetaZona))
         zonaAnterior = etiquetaZona
       }
 
+      const _zi = zIdxDe.get(etiquetaZona)
       html += `
-        <tr>
+        <tr data-zgrupo="${_zi}"${window._stockZonaPlegadas.has(etiquetaZona) ? ' style="display:none;"' : ''}>
           <td data-col-tabla="stock-zonas" data-col="sel"${colStyle('stock-zonas','sel')}><input type="checkbox" class="stock-zona-sel" data-gidx="${filasAgrupadas.indexOf(g)}"></td>
           <td data-col-tabla="stock-zonas" data-col="empresa"${colStyle('stock-zonas','empresa')}>${[...g.empresaIds].map(badgeEmpresa).join(' ') || badgeEmpresa(null)}</td>
           <td data-col-tabla="stock-zonas" data-col="codigo"${colStyle('stock-zonas','codigo')}>${txtSku(g)}</td>
@@ -350,6 +509,7 @@ export async function renderStockZonas() {
         </tr>
       `
     }
+    html += _filaTotales(totalGeneral, null, null)
     html += '</tbody></table>'
     container.innerHTML = html
   } catch (error) {

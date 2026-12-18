@@ -122,6 +122,12 @@
                 <option value="todos">Vigentes y anulados</option>
                 <option value="anulados">Solo anulados</option>
               </select>
+              <!-- Moneda: las opciones las llena renderCompras() con las monedas que existen en la data -->
+              <select id="filtroMonedaCompras" onchange="window.filtrarCompras()" style="max-width:190px;" title="Filtrar por la moneda del comprobante">
+                <option value="">-- Todas las monedas --</option>
+              </select>
+              <!-- Filtro multiselect de la columna Stock (shared/filtro-multi.js) -->
+              <span id="filtroStockComprasWrap"></span>
             </div>
             <div id="tabla-compras" class="table-container">
               <p style="text-align: center; color: var(--text-secondary);">Cargando...</p>

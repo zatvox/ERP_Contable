@@ -17,6 +17,7 @@ import { _invalidarCacheCompras } from './anulacion.js?v=25'
 import { _aplicarModoVistaEdicionCompra, _pintarLineasEdicionCompra } from './compras-editar.js?v=25'
 import { _cargarComprasConGuia } from './guias-ingreso-lista.js?v=25'
 import { montarConexiones } from '../shared/detalle-conectado.js?v=25'
+import { registrarFiltroMulti, htmlFiltroMulti, aplicaFiltroMulti } from '../shared/filtro-multi.js?v=25'
 
 // ============================================================================
 // COMPRAS - Obteniendo desde Journal Entries (Asientos Contables) filtrando tipo_movimiento 'Compra' para mostrar en la pestaña de Compras
@@ -42,6 +43,7 @@ registrarColumnas('compras', [
   { key: 'descripcion',  label: 'Descripción' },
   { key: 'periodo',      label: 'Periodo' },
   { key: 'tipo',         label: 'Tipo Documento' },
+  { key: 'moneda',       label: 'Moneda' },
   { key: 'total',        label: 'Total' },
   { key: 'estado_pago',  label: 'Estado Pago' },
   { key: 'stock',        label: 'Stock' },
@@ -93,6 +95,37 @@ export function _thOrdenable(label, campo, sortState, funcOrdenar, tabla, colKey
   return `<th${attrsCol} style="${style}" onclick="window.${funcOrdenar}('${campo}')" title="Ordenar por ${label}">${label}${_flechaOrden(sortState, campo)}</th>`
 }
 
+// ─── Columna Stock: estado calculado (2026-12-17) ───────────────────────────
+// El badge de Stock no sale de un campo de `compras`: se deduce de si la
+// compra mueve stock, si ya tiene guía de ingreso y, en los anticipos, de
+// cuánto se aplicó. Antes eso se calculaba suelto dentro del render, por eso
+// la columna no se podía ordenar ni filtrar. Ahora el estado se calcula una
+// vez por compra, se guarda en `_compEstadoStock` y de ahí lo leen el
+// comparador de orden, el filtro multiselect y el render del badge.
+const ESTADOS_STOCK = [
+  { k: 'pendiente',      label: '⏳ Pendiente Guía' },
+  { k: 'con_guia',       label: '✓ Con Guía' },
+  { k: 'anticipo_saldo', label: '💰 Anticipo — con saldo' },
+  { k: 'anticipo_ok',    label: '💰 Anticipo — aplicado íntegramente' },
+  { k: 'servicio',       label: 'N/A (servicio)' },
+  { k: 'anulada',        label: '— (anulado)' }
+]
+const _labelEstadoStock = k => ESTADOS_STOCK.find(e => e.k === k)?.label || ''
+let _compEstadoStock = new Map()   // compra_id → clave de ESTADOS_STOCK
+
+function _calcularEstadoStock(c, comprasConGuia, aplicadoPorAnticipoCompra) {
+  if (estaAnulado(c)) return 'anulada'
+  if (c.tipo_compra === 'anticipo') {
+    const aplicado = aplicadoPorAnticipoCompra.get(c.id) || 0
+    const saldo = parseFloat(((parseFloat(c.total) || 0) - aplicado).toFixed(2))
+    return saldo <= 0.01 ? 'anticipo_ok' : 'anticipo_saldo'
+  }
+  // 'importacion' (compra del exterior, tipo 91) también mueve stock.
+  const afectaStock = c.tipo_compra === 'mercaderia' || c.tipo_compra === 'importacion'
+  if (!afectaStock) return 'servicio'
+  return comprasConGuia.has(c.id) ? 'con_guia' : 'pendiente'
+}
+
 function _valorOrdenCompra(c, campo) {
   switch (campo) {
     case 'empresa':        return textoEmpresa(c.empresa_id)
@@ -105,7 +138,10 @@ function _valorOrdenCompra(c, campo) {
     case 'periodo':        return `${c.periodo_ano}-${String(c.periodo_mes).padStart(2, '0')}`
     case 'tipo_comprobante': return c.tipo_comprobante || ''
     case 'total':           return parseFloat(c.total) || 0
+    case 'moneda':          return c.currency || 'PEN'
     case 'estado_pago':     return c.estado_pago || ''
+    // Opción elegida por Luis: alfabético por el texto del badge que se ve.
+    case 'stock':           return _labelEstadoStock(_compEstadoStock.get(c.id))
     default: return ''
   }
 }
@@ -144,14 +180,47 @@ export async function renderCompras(forzar = false) {
       _compPagina = 1
     }
 
+    // Estado de Stock de TODAS las compras (no solo la página): lo necesitan el
+    // orden por columna y el filtro, que corren antes de paginar.
+    _compEstadoStock = new Map((_compLista || []).map(c => [c.id, _calcularEstadoStock(c, comprasConGuia, aplicadoPorAnticipoCompra)]))
+
+    // Filtro de moneda: las opciones salen de la data real (no hay lista fija
+    // que mantener). Se repuebla en cada render conservando lo elegido.
+    const selMon = document.getElementById('filtroMonedaCompras')
+    if (selMon) {
+      const monedas = [...new Set((_compLista || []).map(c => c.currency || 'PEN'))].sort()
+      const firma = monedas.join('|')
+      if (selMon.dataset.firma !== firma) {
+        const previo = selMon.value
+        selMon.dataset.firma = firma
+        selMon.innerHTML = '<option value="">-- Todas las monedas --</option>' + monedas.map(m => `<option value="${m}">${m}</option>`).join('')
+        selMon.value = monedas.includes(previo) ? previo : ''
+      }
+    }
+    // Filtro multiselect de la columna Stock, con el conteo de cada estado.
+    const contStock = new Map()
+    for (const k of _compEstadoStock.values()) contStock.set(k, (contStock.get(k) || 0) + 1)
+    const wrapStock = document.getElementById('filtroStockComprasWrap')
+    if (wrapStock) {
+      registrarFiltroMulti('stockCompras', {
+        etiqueta: 'Stock',
+        opciones: ESTADOS_STOCK.filter(e => contStock.has(e.k)).map(e => ({ ...e, conteo: contStock.get(e.k) })),
+        onCambio: () => window.filtrarCompras()
+      })
+      wrapStock.innerHTML = htmlFiltroMulti('stockCompras')
+    }
+
     // Búsqueda en vivo (contiene, sobre la lista ya cacheada — sin red)
     const busqueda = (document.getElementById('buscarCompra')?.value || '').trim().toLowerCase()
     const modoAnul = document.getElementById('filtroAnuladasCompras')?.value || 'activos'
+    const fMoneda = selMon?.value || ''
 
     const porEstado = _compLista.filter(c => {
       const anul = estaAnulado(c)
-      if (modoAnul === 'activos')  return !anul
-      if (modoAnul === 'anulados') return anul
+      if (modoAnul === 'activos'  && anul)  return false
+      if (modoAnul === 'anulados' && !anul) return false
+      if (fMoneda && (c.currency || 'PEN') !== fMoneda) return false
+      if (!aplicaFiltroMulti('stockCompras', _compEstadoStock.get(c.id))) return false
       return true
     })
 
@@ -164,7 +233,7 @@ export async function renderCompras(forzar = false) {
       : porEstado
 
     if (!listaFiltrada || listaFiltrada.length === 0) {
-      container.innerHTML = `<p style="text-align: center; color: var(--text-secondary); padding: 20px;">${busqueda ? 'Sin resultados para la búsqueda' : 'Sin compras registradas'}</p>`
+      container.innerHTML = `<p style="text-align: center; color: var(--text-secondary); padding: 20px;">${busqueda || fMoneda || !aplicaFiltroMulti('stockCompras', '__ninguno__') ? 'Sin resultados con los filtros actuales' : 'Sin compras registradas'}</p>`
       return
     }
 
@@ -209,9 +278,10 @@ export async function renderCompras(forzar = false) {
             ${_thOrdenable('Descripcion', 'descripcion', _compSort, 'ordenarCompras', 'compras')}
             ${_thOrdenable('Periodo', 'periodo', _compSort, 'ordenarCompras', 'compras')}
             ${_thOrdenable('Tipo Documento', 'tipo_comprobante', _compSort, 'ordenarCompras', 'compras', 'tipo')}
+            ${_thOrdenable('Moneda', 'moneda', _compSort, 'ordenarCompras', 'compras')}
             ${_thOrdenable('Total', 'total', _compSort, 'ordenarCompras', 'compras')}
             ${_thOrdenable('Estado Pago', 'estado_pago', _compSort, 'ordenarCompras', 'compras')}
-            <th data-col-tabla="compras" data-col="stock"${colStyle('compras','stock')}>Stock</th>
+            ${_thOrdenable('Stock', 'stock', _compSort, 'ordenarCompras', 'compras')}
             <th data-col-tabla="compras" data-col="acciones"${colStyle('compras','acciones')}>Acciones</th>
           </tr>
         </thead>
@@ -223,23 +293,21 @@ export async function renderCompras(forzar = false) {
       const comprobante = c.serie ? `${c.serie}-${c.numero}` : (c.numero || '-')
       const periodo = `${c.periodo_ano}-${String(c.periodo_mes).padStart(2, '0')}`
       const badgePago = c.estado_pago === 'pagado' ? 'success' : (c.estado_pago === 'parcial' ? 'warning' : 'pending')
-      // 'importacion' (compra del exterior, tipo 91) también mueve stock, igual que 'mercaderia'.
-      const afectaStock = c.tipo_compra === 'mercaderia' || c.tipo_compra === 'importacion'
-      const tieneGuia = !afectaStock || comprasConGuia.has(c.id)
-      const badgeStock = c.tipo_compra === 'anticipo'
-        ? (() => {
-            const aplicado = aplicadoPorAnticipoCompra.get(c.id) || 0
-            const total = parseFloat(c.total || 0)
-            const saldo = parseFloat((total - aplicado).toFixed(2))
-            return saldo <= 0.01
-              ? '<span class="badge badge-success">💰 Aplicado íntegramente</span>'
-              : `<span class="badge badge-warning" title="Aplicado ${aplicado.toFixed(2)} de ${total.toFixed(2)}">💰 Anticipo — saldo ${saldo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`
-          })()
-        : !afectaStock
-        ? '<span class="badge badge-secondary">N/A (servicio)</span>'
-        : (tieneGuia
-            ? '<span class="badge badge-success">✓ Con Guía</span>'
-            : '<span class="badge badge-warning">⏳ Pendiente Guía</span>')
+      // El badge se pinta desde el estado ya calculado en `_compEstadoStock`
+      // (misma fuente que usan el orden y el filtro, así los tres no se pueden
+      // desincronizar). El saldo del anticipo se sigue mostrando al detalle.
+      const estadoStock = _compEstadoStock.get(c.id)
+      const badgeStock = (() => {
+        if (estadoStock === 'servicio') return '<span class="badge badge-secondary">N/A (servicio)</span>'
+        if (estadoStock === 'con_guia') return '<span class="badge badge-success">✓ Con Guía</span>'
+        if (estadoStock === 'pendiente') return '<span class="badge badge-warning">⏳ Pendiente Guía</span>'
+        const aplicado = aplicadoPorAnticipoCompra.get(c.id) || 0
+        const totalAnt = parseFloat(c.total || 0)
+        const saldo = parseFloat((totalAnt - aplicado).toFixed(2))
+        return estadoStock === 'anticipo_ok'
+          ? '<span class="badge badge-success">💰 Aplicado íntegramente</span>'
+          : `<span class="badge badge-warning" title="Aplicado ${aplicado.toFixed(2)} de ${totalAnt.toFixed(2)}">💰 Anticipo — saldo ${saldo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`
+      })()
 
       const anulada = estaAnulado(c)
 
@@ -259,7 +327,8 @@ export async function renderCompras(forzar = false) {
           <td data-col-tabla="compras" data-col="tipo"${colStyle('compras','tipo')}>${esNota(c.tipo_comprobante)
                 ? `${badgeTipoDocumento(c.tipo_comprobante)}${c.compra_referencia_id ? `<br><small style="color:var(--text-secondary);">ref. ${c.doc_referencia_serie || ''}-${c.doc_referencia_numero || ''}</small>` : ''}`
                 : (c.tipo_comprobante ? `${c.tipo_comprobante} - ${getNombreTipoDocumentoSync(c.tipo_comprobante)}` : '-')}</td>
-          <td data-col-tabla="compras" data-col="total"${colStyle('compras','total')}><strong style="${signoDocumento(c.tipo_comprobante) < 0 ? 'color:var(--color-danger);' : ''}">${formatNumber((parseFloat(c.total) || 0) * signoDocumento(c.tipo_comprobante))} ${c.currency || 'PEN'}</strong></td>
+          <td data-col-tabla="compras" data-col="moneda"${colStyle('compras','moneda')}><span class="badge badge-secondary" title="Moneda del comprobante">${c.currency || 'PEN'}</span></td>
+          <td data-col-tabla="compras" data-col="total" data-valor="${(parseFloat(c.total) || 0) * signoDocumento(c.tipo_comprobante)}"${colStyle('compras','total')}><strong style="${signoDocumento(c.tipo_comprobante) < 0 ? 'color:var(--color-danger);' : ''}">${formatNumber((parseFloat(c.total) || 0) * signoDocumento(c.tipo_comprobante))}</strong></td>
           <td data-col-tabla="compras" data-col="estado_pago"${colStyle('compras','estado_pago')}>${anulada ? badgeAnulado(c) : `<span class="badge badge-${badgePago}">${c.estado_pago || 'pendiente'}</span>${badgeDetraccion(c) ? '<br>' + badgeDetraccion(c) : ''}`}</td>
           <td data-col-tabla="compras" data-col="stock"${colStyle('compras','stock')}>${anulada ? '<span class="badge badge-secondary">—</span>' : badgeStock}${c.adjunto_url ? ' <span title="Tiene documento adjunto">📎</span>' : ''}</td>
           <td data-col-tabla="compras" data-col="acciones" class="col-acciones" style="text-decoration:none; opacity:1;${colStyle('compras','acciones') ? ' display:none;' : ''}">
