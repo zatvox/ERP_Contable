@@ -9,12 +9,12 @@
 // Solo es una capa de vista: no toca kardex, costeo ni contabilidad.
 // En Resumen de Stock › Por Ubicación el checkbox "Agrupar por familia"
 // junta los lotes de cada familia en una sola fila (stock-zona.js).
-import { getCurrentUser } from '../auth-supabase.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
 import {
   getItems, getLotes, getMarcas, getCategorias, getStockUbicaciones,
   getFamilias, getFamiliaLotes, addFamilia, updateFamilia, deleteFamilia, setLotesFamilia
-} from '../supabase-data.js?v=25'
-import { showToast, hacerTablaOrdenable } from '../helpers.js?v=25'
+} from '../supabase-data.js?v=34'
+import { showToast, hacerTablaOrdenable } from '../helpers.js?v=34'
 
 const _fmt = (n, d = 2) => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 const _clave = (itemId, numeroLote) => `${itemId}|${String(numeroLote || '').trim().toLowerCase()}`

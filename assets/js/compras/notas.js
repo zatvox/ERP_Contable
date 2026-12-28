@@ -1,17 +1,17 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // compras/notas.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCompras, getCompraById, addCompra, updateCompra, getLoteById, getLotesByCompraId, getItemById, getCuentasPagarByCompra, updateCuentaPagar, getNotaCreditoCompraDetalleByNota, addNotaCreditoCompraDetalle } from '../supabase-data.js?v=25'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=25'
-import { camposAnulacion, estaAnulado } from '../anulacion.js?v=25'
-import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=25'
-import { getModuloConfig } from '../config-modulo.js?v=25'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=25'
-import { _invalidarCacheCompras } from './anulacion.js?v=25'
-import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=25'
-import { renderCompras } from './compras-lista.js?v=25'
+import { getCompras, getCompraById, addCompra, updateCompra, getLoteById, getLotesByCompraId, getItemById, getCuentasPagarByCompra, updateCuentaPagar, getNotaCreditoCompraDetalleByNota, addNotaCreditoCompraDetalle, deleteNotaCreditoCompraDetalle, getDetalleGuiasDevolucionCompraByNotaDetalle, deleteCompra, ultimoErrorDelete } from '../supabase-data.js?v=34'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=34'
+import { camposAnulacion, estaAnulado } from '../anulacion.js?v=34'
+import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=34'
+import { getModuloConfig } from '../config-modulo.js?v=34'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=34'
+import { _invalidarCacheCompras } from './anulacion.js?v=34'
+import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=34'
+import { renderCompras } from './compras-lista.js?v=34'
 
 // ============================================================================
 // NOTAS DE CRÉDITO Y DÉBITO — RECIBIDAS DEL PROVEEDOR
@@ -483,5 +483,148 @@ async function _abrirNotaCompra(compraId, tipoNota) {
   } catch (e) {
     console.error('_abrirNotaCompra:', e)
     showToast('Error al preparar la nota: ' + e.message, 'danger')
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// ELIMINAR NOTA DE CRÉDITO / DÉBITO DE COMPRA (2026-12-25)
+// ────────────────────────────────────────────────────────────────────────────
+// Antes las notas se borraban con `eliminarCompra`, que no sabe que son notas:
+// borraba la fila y dejaba el `monto_notas_credito` de la CxP ORIGINAL tal
+// cual. Resultado: la deuda al proveedor quedaba rebajada para siempre sin
+// ninguna nota que lo justificara, y si la NC había anulado la compra, esa
+// compra seguía anulada sin su causa.
+//
+// Criterio (el mismo para eliminar / editar / crear): TODAS las validaciones
+// van ANTES de tocar nada, el usuario ve el plan exacto de lo que va a pasar,
+// y cada paso se verifica antes de seguir con el siguiente.
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Todo lo que cuelga de una nota, para decidir si se puede borrar. */
+async function _planEliminarNota(id) {
+  const nota = await getCompraById(id)
+  if (!nota) return { error: 'La nota ya no existe.' }
+  if (!esNota(nota.tipo_comprobante)) return { error: 'Este comprobante no es una nota de crédito ni de débito.' }
+
+  const esNC = nota.tipo_comprobante === TIPO_NC
+  const bloqueos = []
+
+  // 1) Anulada: el rastro fiscal se conserva, no se borra.
+  if (estaAnulado(nota)) bloqueos.push('la nota está anulada: el documento anulado se conserva como rastro, no se elimina')
+
+  // 2) Asiento contable ya generado.
+  if (nota.asiento_id) bloqueos.push(`ya tiene asiento contable (AS-${String(nota.asiento_id).padStart(6, '0')}): primero hay que reversarlo en Contabilidad`)
+
+  // 3) Devolución física ya hecha contra sus líneas.
+  const lineas = (await getNotaCreditoCompraDetalleByNota(id)) || []
+  let devoluciones = []
+  for (const l of lineas) {
+    const dg = (await getDetalleGuiasDevolucionCompraByNotaDetalle(l.id)) || []
+    if (dg.length) devoluciones = devoluciones.concat(dg)
+  }
+  if (devoluciones.length) {
+    bloqueos.push(`${devoluciones.length} línea(s) ya salieron en una guía de devolución al proveedor: anula primero esa guía (la mercadería ya se movió)`)
+  }
+
+  // 4) La compra original y su CxP.
+  const original = nota.compra_referencia_id ? await getCompraById(nota.compra_referencia_id) : null
+  const cxps = original ? await getCuentasPagarByCompra(original.id) : []
+  const cxp = (cxps || [])[0] || null
+  const tot = parseFloat(nota.total) || 0
+
+  // 5) ¿La CxP puede absorber la reversión sin quedar negativa?
+  let avisoCxp = null
+  if (cxp) {
+    const campo = esNC ? 'monto_notas_credito' : 'monto_notas_debito'
+    const actual = parseFloat(cxp[campo] || 0)
+    if (actual + 0.009 < tot) {
+      bloqueos.push(`la CxP original tiene ${actual.toFixed(2)} en ${esNC ? 'notas de crédito' : 'notas de débito'} y esta nota es de ${tot.toFixed(2)}: los números no cuadran, revísalo antes de borrar`)
+    }
+    // Al devolver la deuda, ¿el saldo vuelve a ser positivo? Entonces la CxP
+    // no puede seguir marcada como pagada.
+    const saldoTrasRevertir = parseFloat(cxp.monto_total || 0)
+      + parseFloat(cxp.monto_notas_debito || 0) - (esNC ? 0 : tot)
+      - parseFloat(cxp.monto_notas_credito || 0) + (esNC ? tot : 0)
+      - parseFloat(cxp.monto_pagado || 0) - parseFloat(cxp.monto_anticipo_aplicado || 0)
+      - parseFloat(cxp.monto_canjeado || 0)
+    avisoCxp = { campo, actual, nuevo: parseFloat((actual - tot).toFixed(2)), saldoTrasRevertir: parseFloat(saldoTrasRevertir.toFixed(2)), estadoActual: cxp.estado }
+  }
+
+  // 6) ¿Esta NC anuló la compra original?
+  const anuloOriginal = !!(original && esNC && estaAnulado(original) &&
+    String(original.motivo_anulacion || '').includes(`${nota.serie || ''}-${nota.numero || ''}`))
+
+  return { nota, esNC, lineas, original, cxp, tot, bloqueos, avisoCxp, anuloOriginal }
+}
+
+/** Elimina una nota de compra revirtiendo TODO lo que hizo al emitirse. */
+window.eliminarNotaCompra = async function (id) {
+  try {
+    const p = await _planEliminarNota(id)
+    if (p.error) { showToast(p.error, 'warning', 7000); return }
+
+    const etq = `${p.esNC ? 'NC' : 'ND'} ${p.nota.serie || ''}-${p.nota.numero || ''}`
+
+    if (p.bloqueos.length) {
+      showToast(`No se puede eliminar la ${etq}: ${p.bloqueos.join(' · ')}.`, 'danger', 12000)
+      return
+    }
+
+    // ── El plan, en voz alta: qué se borra y qué se revierte ──────────
+    const pasos = [`• Se borra la ${etq} y sus ${p.lineas.length} línea(s) de detalle.`]
+    if (p.avisoCxp) {
+      pasos.push(`• La Cuenta por Pagar de la compra original vuelve a deber: ${p.esNC ? 'notas de crédito' : 'notas de débito'} de ${p.avisoCxp.actual.toFixed(2)} → ${p.avisoCxp.nuevo.toFixed(2)}.`)
+      if (p.avisoCxp.saldoTrasRevertir > 0.01 && ['pagado', 'anulado'].includes(p.avisoCxp.estadoActual)) {
+        pasos.push(`• Esa CxP está «${p.avisoCxp.estadoActual}» y volverá a quedar con saldo ${p.avisoCxp.saldoTrasRevertir.toFixed(2)}: pasa a «pendiente».`)
+      }
+    } else if (p.original) {
+      pasos.push('• La compra original no tiene Cuenta por Pagar: no hay deuda que devolver.')
+    }
+    if (p.anuloOriginal) pasos.push(`• La compra original quedó ANULADA por esta nota: se reactiva (deja de estar anulada).`)
+
+    if (!confirm(`Eliminar ${etq}\n\n${pasos.join('\n')}\n\n¿Continuar?`)) return
+    if (!confirm(`Confirmación final: esto NO se puede deshacer.\n\nSi lo que quieres es conservar el rastro del documento, anúlala en vez de eliminarla.\n\n¿Eliminar la ${etq} definitivamente?`)) return
+
+    // ── Ejecución, verificando cada paso ──────────────────────────────
+    // Orden: primero lo que depende de la nota, después la nota, y la CxP al
+    // final — si algo falla antes, la CxP no queda ya revertida contra una
+    // nota que todavía existe.
+    for (const l of p.lineas) {
+      const ok = await deleteNotaCreditoCompraDetalle(l.id)
+      if (ok === null || ok === false) {
+        const e = ultimoErrorDelete?.()
+        throw new Error(`No se pudo borrar la línea ${l.id} de la nota: ${e?.mensaje || 'motivo desconocido'}. Se detiene el borrado para no dejarla a medias.`)
+      }
+    }
+
+    const okNota = await deleteCompra(id)
+    if (!okNota) {
+      const e = ultimoErrorDelete?.()
+      throw new Error(`No se pudo borrar la ${etq}: ${e?.mensaje || 'motivo desconocido'}. La Cuenta por Pagar NO se tocó.`)
+    }
+
+    // Recién ahora se devuelve la deuda: la nota ya no existe.
+    if (p.cxp && p.avisoCxp) {
+      const campos = { [p.avisoCxp.campo]: Math.max(0, p.avisoCxp.nuevo) }
+      if (p.avisoCxp.saldoTrasRevertir > 0.01 && ['pagado', 'anulado'].includes(p.cxp.estado)) {
+        campos.estado = parseFloat(p.cxp.monto_pagado || 0) > 0.009 ? 'parcial' : 'pendiente'
+      }
+      const r = await updateCuentaPagar(p.cxp.id, campos)
+      if (!r) showToast(`⚠️ La ${etq} se eliminó pero la Cuenta por Pagar NO se ajustó: corrige ${p.avisoCxp.campo} a mano (debe quedar en ${p.avisoCxp.nuevo.toFixed(2)}).`, 'warning', 12000)
+    }
+
+    if (p.anuloOriginal) {
+      await updateCompra(p.original.id, {
+        comprobante_anulado: false, estado_comprobante: null,
+        fecha_anulacion: null, motivo_anulacion: null, anulado_por: null
+      })
+    }
+
+    showToast(`${etq} eliminada. ${p.avisoCxp ? 'Deuda devuelta a la Cuenta por Pagar.' : ''}${p.anuloOriginal ? ' La compra original se reactivó.' : ''}`, 'success', 7000)
+    const { renderCompras } = await import('./compras-lista.js?v=34')
+    await renderCompras(true)
+  } catch (e) {
+    console.error('eliminarNotaCompra:', e)
+    showToast('Error al eliminar la nota: ' + e.message, 'danger', 10000)
   }
 }

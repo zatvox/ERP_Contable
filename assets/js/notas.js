@@ -15,8 +15,9 @@
 //   o mostrará una NC como si hubieras vendido más.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=25'
-import { getCurrentUser } from './auth-supabase.js?v=25'
+import { hoyLima } from './shared/fecha-lima.js?v=34'
+import { supabase } from './supabase-client.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=34'
 
 export const TIPO_NC = '07'
 export const TIPO_ND = '08'
@@ -250,7 +251,7 @@ export async function abrirModalNota(o) {
     .map(m => `<option value="${m.codigo}" data-anula="${m.anula_total ? '1' : '0'}">${m.codigo} — ${_esc(m.descripcion)}</option>`)
     .join('')
 
-  _valor('notaFecha', new Date().toISOString().split('T')[0])
+  _valor('notaFecha', hoyLima())
   // Serie: si el llamador pasa las series válidas (Ventas: series 07/08 de la
   // tabla según Factura/Boleta de origen) es un SELECTOR — no se escribe. En
   // Compras la serie es la del proveedor (documento externo) → texto libre.

@@ -7,14 +7,15 @@
 // saldo de la cuenta).
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=25'
-import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=25'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=25'
-import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=25'
-import { montarConexiones } from './shared/detalle-conectado.js?v=25'
-import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=25'
-import { getTipoCambioDia } from './sunat-api.js?v=25'
-import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=25'
+import { hoyLima } from './shared/fecha-lima.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=34'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=34'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=34'
+import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=34'
+import { montarConexiones } from './shared/detalle-conectado.js?v=34'
+import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=34'
+import { getTipoCambioDia } from './sunat-api.js?v=34'
+import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=34'
 import {
   getCuentasCobrar, updateCuentaCobrar,
   getCuotasCobrar, updateCuotaCobrar, getAntiguedadCxC,
@@ -33,23 +34,25 @@ import {
   getSuppliers, getCuentasGasto, addCompra, addCompraDetalle, addCuentaPagar,
   generarAsientoCobroCliente, generarAsientoPagoProveedor, crearAsientoCancelacionME, crearAsientoMultiME, ctaCob,
   subirAdjuntos, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjunto, eliminarAdjuntosDe, ADJ_CONCEPTOS
-} from './supabase-data.js?v=25'
-import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=25'
-import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=25'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=25'
-import { cacheado, invalidarVarios } from './data-cache.js?v=25'
-import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=25'
-import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=25'
-import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=25'
-import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=25'
+} from './supabase-data.js?v=34'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=34'
+import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=34'
+import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=34'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=34'
+import { cacheado, invalidarVarios } from './data-cache.js?v=34'
+import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=34'
+import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=34'
+import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=34'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=34'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
-import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=25'
-import { initRetencionCRE } from './retencion-cre.js?v=25'
-import { columnasAuto } from './col-menu.js?v=25'
-import { badgeEmpresa } from './empresa.js?v=25'
-import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=25'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=25'
-import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=25'
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=34'
+import { initRetencionCRE } from './retencion-cre.js?v=34'
+import { columnasAuto } from './col-menu.js?v=34'
+import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=34'
+import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=34'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=34'
+import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=34'
 
 const MODULO = 'cobranzas'
 
@@ -105,7 +108,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     _bancos = bancos
     bancos.forEach(b => { _bancosMap[b.id] = b })
 
-    const optBancos = bancos.map(b =>
+    // La caja efectivo no entra en cobros ni pagos (INC-0003): va por Tesorería.
+    const optBancos = cuentasParaCobroPago(bancos).map(b =>
       `<option value="${b.id}">${b.nombre} — ${b.numero_cuenta} (${b.moneda})</option>`
     ).join('')
     const selCobro = document.getElementById('cobroBanco')
@@ -158,9 +162,18 @@ function initTabs() {
       document.getElementById(`tab-${nombre}`)?.classList.add('active')
       if (nombre === 'terminos' || nombre === 'configuracion') renderTerminosPago()
       if (nombre === 'letras') {
-        // "Letras por Cobrar" / "Letras por Pagar" comparten la vista; el botón fija el filtro.
-        const f = document.getElementById('let-filtro-tipo')
-        if (f && btn.dataset.letraTipo !== undefined) f.value = btn.dataset.letraTipo
+        // "Letras por Cobrar" / "Letras por Pagar" comparten la vista; el botón
+        // fija el chip de tipo en el buscador (2026-12-24).
+        const t = btn.dataset.letraTipo
+        if (t !== undefined) {
+          const key = t ? `t_${t}` : ''
+          // Si aún no está montado, cargarLetras lo monta y luego reintentamos.
+          if (!fijarFiltro('letras', key, ['t_emitida', 't_recibida'])) {
+            window.cargarLetras().then(() => fijarFiltro('letras', key, ['t_emitida', 't_recibida']))
+              .then(() => window.cargarLetras())
+            return
+          }
+        }
         window.cargarLetras()
       }
       if (nombre === 'recibos') window.cargarRecibos()
@@ -170,7 +183,7 @@ function initTabs() {
       }
     })
   })
-  const hoy = new Date().toISOString().split('T')[0]
+  const hoy = hoyLima()
   const f1 = document.getElementById('cobroFecha'); if (f1) f1.value = hoy
   const f2 = document.getElementById('pagoFecha');  if (f2) f2.value = hoy
 }
@@ -198,7 +211,7 @@ function _nombreContacto(id) {
 
 function calcularKPIs() {
   try {
-    const hoy = new Date().toISOString().split('T')[0]
+    const hoy = hoyLima()
     let cxcPend = 0, cxcVenc = 0, cxcVencDocs = 0, cxpPend = 0, cxpVenc = 0
 
     _cxcList.forEach(c => {
@@ -409,35 +422,195 @@ function _saldoCxP(c) {
 // ============================================================================
 
 let _porConfirmarCxC = {}   // cxc_id → { monto, vouchers, ultima_fecha, subido_por } (vouchers de la app por confirmar)
-function _filtrarCxC() {
-  const buscar  = (document.getElementById('cxc-buscar')?.value || '').toLowerCase().trim()
-  const estado  = document.getElementById('cxc-filtro-estado')?.value || ''
-  const venc    = document.getElementById('cxc-filtro-venc')?.value || ''
-  const moneda  = document.getElementById('cxc-filtro-moneda')?.value || ''
-  const desde   = document.getElementById('cxc-filtro-desde')?.value || ''
-  const hasta   = document.getElementById('cxc-filtro-hasta')?.value || ''
-  const hoy     = new Date().toISOString().split('T')[0]
-  const diasAviso = parseInt(_cfg.diasAlertaVenc) || 7
+// ── Buscador estilo Odoo de Cuentas por Cobrar (2026-12-24) ────────────────
+// Reemplaza los 6 filtros sueltos. Por defecto, sin filtros marcados, se ven
+// SOLO las pendientes y parciales: es lo que la oficina mira a diario.
+const FILTROS_CXC = [
+  { key: 'pendiente', label: 'Pendiente',  grupo: 'estado' },
+  { key: 'parcial',   label: 'Parcial',    grupo: 'estado' },
+  { key: 'cobrado',   label: 'Cobrado',    grupo: 'estado' },
+  { key: 'anulado',   label: 'Anulado',    grupo: 'estado' },
+  { key: 'por_confirmar', label: '⏳ Por confirmar (voucher de la app)', grupo: 'estado' },
+  { key: 'vencido',     label: 'Vencidas',     grupo: 'venc', sep: true },
+  { key: 'porvencer',   label: 'Por vencer',   grupo: 'venc' },
+  { key: 'alcorriente', label: 'Al corriente', grupo: 'venc' },
+  { key: 'PEN', label: 'Soles (PEN)',  grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'con_letras',  label: 'Canjeadas en letras', grupo: 'otros', sep: true },
+  { key: 'con_retencion', label: 'Con retención',     grupo: 'otros' }
+]
 
-  return _cxcList.filter(c => {
-    if (estado === 'por_confirmar') { if (!_porConfirmarCxC[c.id] || c.estado === 'anulado') return false }
-    else if (estado && c.estado !== estado) return false
-    if (moneda && (c.moneda || 'PEN') !== moneda) return false
-    if (desde && (c.fecha_emision || '') < desde) return false
-    if (hasta && (c.fecha_emision || '') > hasta) return false
-    if (venc) {
-      const fv = c.fecha_vencimiento
+const GRUPOS_CXC = [
+  { key: 'cliente', label: 'Cliente',  valor: c => _nombreContacto(c.contact_id) || '(sin cliente)' },
+  { key: 'estado',  label: 'Estado',   valor: c => c.estado || '-' },
+  { key: 'moneda',  label: 'Moneda',   valor: c => c.moneda || 'PEN' },
+  { key: 'empresa', label: 'Empresa',  valor: c => nombreEmpresa(c.empresa_id) || '-' },
+  { key: 'mes_em',  label: 'Mes de emisión',     valor: c => String(c.fecha_emision || '').slice(0, 7) || '-' },
+  { key: 'mes_ven', label: 'Mes de vencimiento', valor: c => String(c.fecha_vencimiento || '').slice(0, 7) || '-' },
+  { key: 'serie',   label: 'Serie',    valor: c => c.serie || '-' }
+]
+
+// Campos para filtro/grupo personalizado: también los que no son columnas.
+const CAMPOS_CXC = [
+  ...GRUPOS_CXC.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'comprobante', label: 'N° de comprobante', valor: c => `${c.serie || ''}-${numComp(c.numero_comprobante)}` },
+  { key: 'packing',     label: 'Packing (PK)',   valor: c => _pkDeCxc(c) || '' },
+  { key: 'fecha_em',    label: 'Fecha de emisión',     valor: c => c.fecha_emision || '' },
+  { key: 'fecha_ven',   label: 'Fecha de vencimiento', valor: c => c.fecha_vencimiento || '' },
+  { key: 'total',       label: 'Monto total',    valor: c => String(c.monto_total ?? '') },
+  { key: 'cobrado',     label: 'Monto cobrado',  valor: c => String(c.monto_cobrado ?? '') },
+  { key: 'canjeado',    label: 'Monto canjeado en letras', valor: c => String(c.monto_canjeado ?? '') },
+  { key: 'retenido',    label: 'Monto retenido', valor: c => String(c.monto_retenido ?? '') },
+  { key: 'nc',          label: 'Notas de crédito', valor: c => String(c.monto_notas_credito ?? '') },
+  { key: 'nd',          label: 'Notas de débito',  valor: c => String(c.monto_notas_debito ?? '') },
+  { key: 'anticipo',    label: 'Anticipo aplicado', valor: c => String(c.monto_anticipo_aplicado ?? '') },
+  { key: 'tipo_comp',   label: 'Tipo de comprobante', valor: c => c.tipo_comprobante || '' },
+  { key: 'observaciones', label: 'Observaciones', valor: c => c.observaciones || '' }
+]
+
+function _testFiltroCxC(c, key) {
+  const hoy = hoyLima()
+  const fv = c.fecha_vencimiento
+  switch (key) {
+    case 'pendiente': case 'parcial': case 'cobrado': case 'anulado': return c.estado === key
+    case 'por_confirmar': return !!_porConfirmarCxC[c.id] && c.estado !== 'anulado'
+    case 'vencido':   return !!(fv && fv < hoy && c.estado !== 'cobrado')
+    case 'porvencer': {
       const dias = fv ? diasVencidos(fv) : -9999
-      if (venc === 'vencido'    && !(fv && fv < hoy && c.estado !== 'cobrado')) return false
-      if (venc === 'porvencer'  && !(fv && dias <= 0 && dias > -diasAviso - 1 && c.estado !== 'cobrado')) return false
-      if (venc === 'alcorriente'&& (fv && fv < hoy && c.estado !== 'cobrado')) return false
+      const aviso = parseInt(_cfg.diasAlertaVenc) || 7
+      return !!(fv && dias <= 0 && dias > -aviso - 1 && c.estado !== 'cobrado')
     }
-    if (buscar) {
-      const txt = `${_nombreContacto(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)}`.toLowerCase()
-      if (!txt.includes(buscar)) return false
+    case 'alcorriente': return !(fv && fv < hoy && c.estado !== 'cobrado')
+    case 'PEN': case 'USD': return (c.moneda || 'PEN') === key
+    case 'con_letras':    return parseFloat(c.monto_canjeado || 0) > 0.009
+    case 'con_retencion': return parseFloat(c.monto_retenido || 0) > 0.009
+    default: return true
+  }
+}
+
+function _textoBusquedaCxC(c) {
+  return `${_nombreContacto(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)} ${_pkDeCxc(c) || ''}`.toLowerCase()
+}
+
+/** Una fila <tr> de CxC. Separada para reusarla al agrupar (2026-12-24). */
+function _cxcFilaHTML(cxc, ctx) {
+  const { hoy, porConfirmar, retencionPendientePorCxc, acum } = ctx
+  return (cxc => {
+      const total     = parseFloat(cxc.monto_total || 0)
+      const cobrado   = parseFloat(cxc.monto_cobrado || 0)
+      const retenido  = parseFloat(cxc.monto_retenido || 0)
+      const notasCr   = parseFloat(cxc.monto_notas_credito || 0)
+      const notasDb   = parseFloat(cxc.monto_notas_debito || 0)
+      const anticipoAp = parseFloat(cxc.monto_anticipo_aplicado || 0)
+      // Anulado: la deuda deja de existir (pendiente 0, fuera de los totales)
+      const anulado   = cxc.estado === 'anulado'
+      const pendiente = anulado ? 0 : _saldoCxC(cxc)
+      const vencida   = !anulado && cxc.estado !== 'cobrado' && pendiente > 0.01 && cxc.fecha_vencimiento && cxc.fecha_vencimiento < hoy
+      const dias      = anulado || cxc.estado === 'cobrado' ? null : (cxc.fecha_vencimiento ? diasVencidos(cxc.fecha_vencimiento) : null)
+      const retPendienteSustentar = retencionPendientePorCxc[cxc.id] || 0
+      if (!anulado) acum?.add(total, cobrado + retenido, pendiente, cxc.moneda)
+
+      const badge = anulado ? 'badge-danger'
+                  : cxc.estado === 'cobrado' ? 'badge-success'
+                  : cxc.estado === 'parcial' ? 'badge-warning'
+                  : vencida ? 'badge-danger' : 'badge-secondary'
+
+      return `<tr ${anulado ? 'style="opacity:.55; text-decoration:line-through;" title="Comprobante anulado: no genera deuda"' : (vencida ? 'style="background:rgba(239,68,68,.06);"' : '')}>
+        <td>${badgeEmpresa(cxc.empresa_id)}</td>
+        <td>${_esc(_nombreContacto(cxc.contact_id))}</td>
+        <td>${_esc(`${cxc.tipo_comprobante || ''} ${cxc.serie || ''}-${numComp(cxc.numero_comprobante)}`)}${_htmlCuotas(cxc.id)}</td>
+        <td style="white-space:nowrap;">${_esc(_pkDeCxc(cxc) || '—')}</td>
+        <td>${fechaDMY(cxc.fecha_emision, '-')}</td>
+        <td>${fechaDMY(cxc.fecha_vencimiento, '—')}</td>
+        <td>${dias === null ? '—' : (dias > 0 ? `<span class="badge badge-vencido">+${dias}</span>` : `<span class="badge badge-alcorriente">${dias}</span>`)}</td>
+        <td>${cxc.moneda || 'PEN'}</td>
+        <td style="text-align:right;">${formatNumber(total)}</td>
+        <td style="text-align:right;">${formatNumber(cobrado)}${retenido > 0 ? `<br><small style="color:var(--color-warning);">+ret. ${formatNumber(retenido)}</small>` : ''}${notasCr > 0 ? `<br><small style="color:var(--color-danger);">−NC ${formatNumber(notasCr)}</small>` : ''}${notasDb > 0 ? `<br><small style="color:var(--color-success);">+ND ${formatNumber(notasDb)}</small>` : ''}${parseFloat(cxc.monto_canjeado || 0) > 0 ? `<br><small style="color:var(--color-info);" title="Canjeado en letras: la deuda sigue en las letras">⇄ letras ${formatNumber(cxc.monto_canjeado)}</small>` : ''}${retPendienteSustentar > 0 ? `<br><span class="badge badge-warning" title="Retención de ${formatNumber(retPendienteSustentar)} aplicada al cobrar, sin N° de comprobante de retención del cliente todavía">⚠ pendiente sustentar ret.</span>` : ''}</td>
+        <td style="text-align:right; font-weight:bold;">${formatNumber(pendiente)}</td>
+        <td><span class="badge ${badge}">${cxc.estado}</span>${!anulado && porConfirmar[cxc.id] ? `<br><span class="badge badge-info" style="margin-top:3px; white-space:nowrap;" title="${_esc(`${porConfirmar[cxc.id].vouchers} voucher(s) subidos desde la app por ${porConfirmar[cxc.id].subido_por || '?'} · último ${fechaDMY(porConfirmar[cxc.id].ultima_fecha)}. Aún no descuenta la deuda: se confirma en Cobranza.`)}">⏳ Por confirmar ${_esc(cxc.moneda === 'USD' ? 'US$' : 'S/')} ${formatNumber(porConfirmar[cxc.id].monto)}</span>` : ''}</td>
+        <td style="white-space:nowrap;">${_menuDocCP('cxc', cxc)}</td>
+      </tr>`
+})(cxc)
+}
+
+// ── Agrupación de CxC con subtotal de Pendiente (2026-12-24) ───────────────
+const _cxcGruposAbiertos = new Set()
+
+function _cxcHtmlAgrupado(lista, claves, ctx) {
+  const defs = claves.map(k => GRUPOS_CXC.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(c => _cxcFilaHTML(c, { ...ctx, acum: null })).join('')
+    const mapa = new Map()
+    for (const c of filas) {
+      const k = String(def.valor(c) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(c)
     }
-    return true
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _cxcGruposAbiertos.has(clave)
+      // Subtotales por moneda: una CxC en USD y otra en PEN no se suman.
+      const porMon = {}
+      for (const c of hijas) {
+        if (c.estado === 'anulado') continue
+        const m = c.moneda || 'PEN'
+        porMon[m] = (porMon[m] || 0) + _saldoCxC(c)
+      }
+      const txtPend = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="cxcg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._cxcToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="10" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right;">${txtPend}</td>
+        <td></td><td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._cxcToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _cxcGruposAbiertos.has(clave) ? _cxcGruposAbiertos.delete(clave) : _cxcGruposAbiertos.add(clave)
+  window.cargarCxC()
+}
+
+function _montarBuscadorCxC() {
+  montarBuscadorOdoo('cxcBuscadorHost', {
+    id: 'cxc',
+    placeholder: 'Buscar por cliente, comprobante o PK...',
+    filtros: FILTROS_CXC,
+    grupos: GRUPOS_CXC,
+    campos: CAMPOS_CXC,
+    valoresDe: (key) => {
+      const def = CAMPOS_CXC.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const c of (_cxcList || [])) { const v = def.valor(c); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.cargarCxC()
   })
+}
+
+function _filtrarCxC() {
+  const est = estadoBuscador('cxc')
+  const buscar = String(est.texto || '').toLowerCase().trim()
+  // Sin filtro de estado elegido: solo lo que sigue por cobrar (el default de
+  // siempre era "Pendiente", pero dejaba fuera las parciales).
+  const tocaEstado = est.filtros.some(k => ['pendiente', 'parcial', 'cobrado', 'anulado', 'por_confirmar'].includes(k))
+  let lista = _cxcList.filter(c => tocaEstado || ['pendiente', 'parcial'].includes(c.estado))
+  lista = aplicarFiltros('cxc', lista, (c, k) => _testFiltroCxC(c, k))
+  if (buscar) lista = lista.filter(c => _textoBusquedaCxC(c).includes(buscar))
+  return lista
 }
 
 window.cargarCxC = async function() {
@@ -454,8 +627,9 @@ window.cargarCxC = async function() {
       if (!ePc) for (const x of (pc || [])) _porConfirmarCxC[x.cxc_id] = x
     } catch (_) { /* sin SQL 193 */ }
     pintarBotonVouchers().catch(e => console.warn('vouchers app:', e.message))   // 📱 bandeja (con o sin facturas indicadas)
+    _montarBuscadorCxC()
     const lista = _filtrarCxC().sort((a, b) => (a.fecha_vencimiento || 'zzzz').localeCompare(b.fecha_vencimiento || 'zzzz'))
-    const hoy = new Date().toISOString().split('T')[0]
+    const hoy = hoyLima()
 
     // Retención pendiente de sustentar: mismo criterio que el reporte
     // "Retenciones IGV" (monto_retencion > 0 y sin numero_comprobante_retencion
@@ -488,42 +662,13 @@ window.cargarCxC = async function() {
 
     let tTotal = 0, tCobrado = 0, tPend = 0
     const mT = {}, mC = {}, mP = {}
-    tbody.innerHTML = lista.map(cxc => {
-      const total     = parseFloat(cxc.monto_total || 0)
-      const cobrado   = parseFloat(cxc.monto_cobrado || 0)
-      const retenido  = parseFloat(cxc.monto_retenido || 0)
-      const notasCr   = parseFloat(cxc.monto_notas_credito || 0)
-      const notasDb   = parseFloat(cxc.monto_notas_debito || 0)
-      const anticipoAp = parseFloat(cxc.monto_anticipo_aplicado || 0)
-      // Anulado: la deuda deja de existir (pendiente 0, fuera de los totales)
-      const anulado   = cxc.estado === 'anulado'
-      const pendiente = anulado ? 0 : _saldoCxC(cxc)
-      const vencida   = !anulado && cxc.estado !== 'cobrado' && pendiente > 0.01 && cxc.fecha_vencimiento && cxc.fecha_vencimiento < hoy
-      const dias      = anulado || cxc.estado === 'cobrado' ? null : (cxc.fecha_vencimiento ? diasVencidos(cxc.fecha_vencimiento) : null)
-      const retPendienteSustentar = retencionPendientePorCxc[cxc.id] || 0
-      if (!anulado) { tTotal += total; tCobrado += cobrado + retenido; tPend += pendiente; _sumaMon(mT, cxc.moneda, total); _sumaMon(mC, cxc.moneda, cobrado + retenido); _sumaMon(mP, cxc.moneda, pendiente) }
-
-      const badge = anulado ? 'badge-danger'
-                  : cxc.estado === 'cobrado' ? 'badge-success'
-                  : cxc.estado === 'parcial' ? 'badge-warning'
-                  : vencida ? 'badge-danger' : 'badge-secondary'
-
-      return `<tr ${anulado ? 'style="opacity:.55; text-decoration:line-through;" title="Comprobante anulado: no genera deuda"' : (vencida ? 'style="background:rgba(239,68,68,.06);"' : '')}>
-        <td>${badgeEmpresa(cxc.empresa_id)}</td>
-        <td>${_esc(_nombreContacto(cxc.contact_id))}</td>
-        <td>${_esc(`${cxc.tipo_comprobante || ''} ${cxc.serie || ''}-${numComp(cxc.numero_comprobante)}`)}${_htmlCuotas(cxc.id)}</td>
-        <td style="white-space:nowrap;">${_esc(_pkDeCxc(cxc) || '—')}</td>
-        <td>${fechaDMY(cxc.fecha_emision, '-')}</td>
-        <td>${fechaDMY(cxc.fecha_vencimiento, '—')}</td>
-        <td>${dias === null ? '—' : (dias > 0 ? `<span class="badge badge-vencido">+${dias}</span>` : `<span class="badge badge-alcorriente">${dias}</span>`)}</td>
-        <td>${cxc.moneda || 'PEN'}</td>
-        <td style="text-align:right;">${formatNumber(total)}</td>
-        <td style="text-align:right;">${formatNumber(cobrado)}${retenido > 0 ? `<br><small style="color:var(--color-warning);">+ret. ${formatNumber(retenido)}</small>` : ''}${notasCr > 0 ? `<br><small style="color:var(--color-danger);">−NC ${formatNumber(notasCr)}</small>` : ''}${notasDb > 0 ? `<br><small style="color:var(--color-success);">+ND ${formatNumber(notasDb)}</small>` : ''}${parseFloat(cxc.monto_canjeado || 0) > 0 ? `<br><small style="color:var(--color-info);" title="Canjeado en letras: la deuda sigue en las letras">⇄ letras ${formatNumber(cxc.monto_canjeado)}</small>` : ''}${retPendienteSustentar > 0 ? `<br><span class="badge badge-warning" title="Retención de ${formatNumber(retPendienteSustentar)} aplicada al cobrar, sin N° de comprobante de retención del cliente todavía">⚠ pendiente sustentar ret.</span>` : ''}</td>
-        <td style="text-align:right; font-weight:bold;">${formatNumber(pendiente)}</td>
-        <td><span class="badge ${badge}">${cxc.estado}</span>${!anulado && porConfirmar[cxc.id] ? `<br><span class="badge badge-info" style="margin-top:3px; white-space:nowrap;" title="${_esc(`${porConfirmar[cxc.id].vouchers} voucher(s) subidos desde la app por ${porConfirmar[cxc.id].subido_por || '?'} · último ${fechaDMY(porConfirmar[cxc.id].ultima_fecha)}. Aún no descuenta la deuda: se confirma en Cobranza.`)}">⏳ Por confirmar ${_esc(cxc.moneda === 'USD' ? 'US$' : 'S/')} ${formatNumber(porConfirmar[cxc.id].monto)}</span>` : ''}</td>
-        <td style="white-space:nowrap;">${_menuDocCP('cxc', cxc)}</td>
-      </tr>`
-    }).join('')
+    const _estCxC = estadoBuscador('cxc')
+    // Las sumas del pie se calculan SIEMPRE sobre la lista completa, agrupada
+    // o no, así que primero se recorre todo y después se arma el HTML.
+    const _filasHtml = lista.map(cxc => _cxcFilaHTML(cxc, { hoy, porConfirmar, retencionPendientePorCxc, acum: { add: (t, c, p, mon) => { tTotal += t; tCobrado += c; tPend += p; _sumaMon(mT, mon, t); _sumaMon(mC, mon, c); _sumaMon(mP, mon, p) } } }))
+    tbody.innerHTML = _estCxC.grupos.length
+      ? _cxcHtmlAgrupado(lista, _estCxC.grupos, { hoy, porConfirmar, retencionPendientePorCxc })
+      : _filasHtml.join('')
 
     if (tfoot) tfoot.innerHTML = `
       <td></td><td colspan="7"><strong>TOTAL (${lista.filter(c => c.estado !== 'anulado').length} documentos${lista.some(c => c.estado === 'anulado') ? ` · ${lista.filter(c => c.estado === 'anulado').length} anulado(s) sin sumar` : ''})</strong></td>
@@ -542,7 +687,7 @@ window.cargarCxC = async function() {
 
 window.exportarCxC = function() {
   const lista = _filtrarCxC()
-  descargarCSV(`cuentas_por_cobrar_${new Date().toISOString().slice(0, 10)}.csv`, [
+  descargarCSV(`cuentas_por_cobrar_${hoyLima()}.csv`, [
     ['Cliente', 'Comprobante', 'F. Emisión', 'F. Vencimiento', 'Días', 'Moneda', 'Total', 'Cobrado', 'Retenido', 'Pendiente', 'Estado'],
     ...lista.map(c => [
       _nombreContacto(c.contact_id),
@@ -572,7 +717,7 @@ function _poblarSelectCxC(lista) {
 window.abrirRegistrarCobro = function(cxcId = null) {
   const sel = document.getElementById('cobroSelectCxC')
   if (sel) { sel.value = cxcId || ''; refrescarBuscador('cobroSelectCxC'); window.onSelectCxC() }
-  const f = document.getElementById('cobroFecha'); if (f && !f.value) f.value = new Date().toISOString().split('T')[0]
+  const f = document.getElementById('cobroFecha'); if (f && !f.value) f.value = hoyLima()
   _adjPendientes.cobro = []; _pintarAdjPendientes('cobro')
   pintarDuplicados(document.getElementById('cobroDupAviso'), [])
   _tecladoRegistrarCobro()
@@ -970,13 +1115,171 @@ async function cargarCobrosRecientes() {
   } catch (e) { console.error('cargarCobrosRecientes:', e) }
 }
 
+// ── Buscador estilo Odoo de Cobros Registrados (2026-12-24) ────────────────
+const FILTROS_COBROS = [
+  { key: 'm_transferencia', label: 'Transferencia', grupo: 'medio' },
+  { key: 'm_deposito',      label: 'Depósito',      grupo: 'medio' },
+  { key: 'm_efectivo',      label: 'Efectivo',      grupo: 'medio' },
+  { key: 'm_cheque',        label: 'Cheque',        grupo: 'medio' },
+  { key: 'masivo',     label: 'De un cobro masivo', grupo: 'origen', sep: true },
+  { key: 'individual', label: 'Cobro individual',   grupo: 'origen' },
+  { key: 'con_ret',    label: 'Con retención',      grupo: 'extra', sep: true },
+  { key: 'con_obs',    label: 'Con observaciones',  grupo: 'extra' },
+  { key: 'dup',        label: '⚠ Con aviso de duplicado', grupo: 'extra' },
+  { key: 'sin_recibo', label: 'Sin N° de recibo',   grupo: 'extra' },
+  { key: 'sin_asiento', label: 'Sin asiento contable', grupo: 'extra' }
+]
+
+const GRUPOS_COBROS = [
+  { key: 'cliente', label: 'Cliente',  valor: c => _nombreContacto(c.contact_id) || '(sin cliente)' },
+  { key: 'medio',   label: 'Medio de pago', valor: c => c.medio_pago || '-' },
+  { key: 'banco',   label: 'Banco / cuenta', valor: c => _bancosMap[c.banco_id]?.nombre || '(sin banco)' },
+  { key: 'moneda',  label: 'Moneda',   valor: c => c.moneda || 'PEN' },
+  { key: 'empresa', label: 'Empresa',  valor: c => nombreEmpresa(c.empresa_id) || '-' },
+  { key: 'mes',     label: 'Mes de cobro', valor: c => String(c.fecha || '').slice(0, 7) || '-' },
+  { key: 'recibo',  label: 'N° de recibo',  valor: c => c.numero_recibo || '(sin recibo)' }
+]
+
+// Campos para filtro/grupo personalizado: también los que no son columnas.
+const CAMPOS_COBROS = [
+  ...GRUPOS_COBROS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'documento',  label: 'Documento cobrado', valor: c => { const d = _cxcList.find(x => x.id === c.cxc_id); return d ? _descDocCP(d) : '' } },
+  { key: 'packing',    label: 'Packing (PK)',   valor: c => _pkDeCxc(_cxcList.find(x => x.id === c.cxc_id)) || '' },
+  { key: 'operacion',  label: 'N° de operación', valor: c => c.numero_operacion || c.referencia || '' },
+  { key: 'fecha',      label: 'Fecha de cobro',  valor: c => c.fecha || '' },
+  { key: 'monto',      label: 'Monto',           valor: c => String(c.monto ?? '') },
+  { key: 'retencion',  label: 'Monto de retención', valor: c => String(c.monto_retencion ?? '') },
+  { key: 'comp_ret',   label: 'N° comprobante de retención', valor: c => c.numero_comprobante_retencion || '' },
+  { key: 'observaciones', label: 'Observaciones', valor: c => c.observaciones || '' },
+  { key: 'lote',       label: 'Lote de cobro masivo', valor: c => c.lote_id ? `L${c.lote_id}` : '' },
+  { key: 'tipo_cambio', label: 'Tipo de cambio', valor: c => String(c.tipo_cambio ?? '') },
+  { key: 'asiento',    label: 'Asiento contable', valor: c => c.asiento_id ? `AS-${String(c.asiento_id).padStart(6, '0')}` : '' }
+]
+
+function _testFiltroCobro(c, key) {
+  if (key.startsWith('m_')) return String(c.medio_pago || '').toLowerCase() === key.slice(2)
+  switch (key) {
+    case 'masivo':      return !!c.lote_id
+    case 'individual':  return !c.lote_id
+    case 'con_ret':     return parseFloat(c.monto_retencion || 0) > 0.009
+    case 'con_obs':     return !!String(c.observaciones || '').trim()
+    case 'dup':         return String(c.observaciones || '').includes('[DUP]')
+    case 'sin_recibo':  return !String(c.numero_recibo || '').trim()
+    case 'sin_asiento': return !c.asiento_id
+    default: return true
+  }
+}
+
+function _textoBusquedaCobro(c) {
+  const d = _cxcList.find(x => x.id === c.cxc_id)
+  return `${c.numero_recibo || ''} ${_nombreContacto(c.contact_id)} ${c.referencia || ''} ${c.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${_pkDeCxc(d)} ${c.observaciones || ''}`.toLowerCase()
+}
+
+function _montarBuscadorCobros() {
+  montarBuscadorOdoo('cobrosBuscadorHost', {
+    id: 'cobros',
+    placeholder: 'Buscar N° recibo, cliente, referencia, documento o PK...',
+    filtros: FILTROS_COBROS,
+    grupos: GRUPOS_COBROS,
+    campos: CAMPOS_COBROS,
+    valoresDe: (key) => {
+      const def = CAMPOS_COBROS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const c of (_cobrosList || [])) { const v = def.valor(c); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.filtrarCobrosRecientes()
+  })
+}
+
+// Celda de Observaciones de cobros. Vivía dentro de filtrarCobrosRecientes;
+// subió a nivel de módulo al separarse _cobroFilaHTML (2026-12-24).
+const celdaObs = txt => {
+  const t = String(txt || '').trim()
+  if (!t) return '<td style="color:var(--text-secondary);">—</td>'
+  const dup = t.includes('[DUP]')
+  return `<td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;${dup ? ' color:var(--color-warning); font-weight:600;' : ''}" title="${_esc(t)}">${dup ? '⚠ ' : ''}${_esc(t)}</td>`
+}
+
+/** Una fila <tr> de cobro. Separada para reusarla al agrupar (2026-12-24). */
+function _cobroFilaHTML(c) {
+  return `<tr>
+    <td style="text-align:center;"><input type="checkbox" class="chk-cobro" data-tipo="cobro" data-id="${c.id}" onchange="window.actualizarSelCobros()"></td>
+    <td>${badgeEmpresa(c.empresa_id)}</td>
+    <td data-sort="${_esc(c.numero_recibo || '')}"><input type="text" class="input-recibo" value="${_esc(c.numero_recibo || '')}" placeholder="—"
+        title="N° del recibo de cobranza físico — escribe y presiona Enter"
+        onkeydown="if(event.key==='Enter'){this.blur()} else if(event.key==='Escape'){this.value=this.defaultValue; this.blur()}"
+        onchange="window.guardarNumeroRecibo(${c.id}, this)"></td>
+    <td>${fechaDMY(c.fecha, '-')}</td>
+    <td>${_esc(_nombreContacto(c.contact_id))}</td>
+    ${(() => { const d = _cxcList.find(x => x.id === c.cxc_id); return `<td style="white-space:nowrap;">${_esc(d ? _descDocCP(d) : '—')}</td><td>${fechaDMY(d?.fecha_emision, '—')}</td><td style="white-space:nowrap;">${_esc(_pkDeCxc(d) || '—')}</td>` })()}
+    <td><span class="badge ${(c.moneda || 'PEN') === 'USD' ? 'badge-info' : 'badge-secondary'}">${c.moneda || 'PEN'}</span></td>
+    <td style="text-align:right; font-weight:bold;">${formatNumber(c.monto)}</td>
+    <td style="text-align:right; color:var(--color-warning);">${parseFloat(c.monto_retencion || 0) > 0 ? formatNumber(c.monto_retencion) : '—'}</td>
+    <td>${c.medio_pago || '-'}</td>
+    <td>${_esc(_bancosMap[c.banco_id]?.nombre || '—')}</td>
+    <td>${_esc(c.referencia || '-')}${_clipAdjunto('cobro', c.id)}${c.lote_id ? ` <span class="badge badge-info" title="Cobro masivo: un depósito aplicado a varios documentos" style="font-size:0.65rem;">📦 L${c.lote_id}</span>` : ''}</td>
+    ${celdaObs(c.observaciones)}
+    <td>${c.asiento_id ? `AS-${String(c.asiento_id).padStart(6, '0')}` : '—'}</td>
+    <td style="white-space:nowrap;">${_botonesCP('cobro', c.id)}</td>
+  </tr>`
+}
+
+const _cobrosGruposAbiertos = new Set()
+
+function _cobrosHtmlAgrupado(lista, claves) {
+  const defs = claves.map(k => GRUPOS_COBROS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(c => _cobroFilaHTML(c)).join('')
+    const mapa = new Map()
+    for (const c of filas) {
+      const k = String(def.valor(c) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(c)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _cobrosGruposAbiertos.has(clave)
+      const porMon = {}
+      for (const c of hijas) { const m = c.moneda || 'PEN'; porMon[m] = (porMon[m] || 0) + (parseFloat(c.monto) || 0) }
+      const txt = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="cxcg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._cobrosToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="9" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right;">${txt}</td>
+        <td colspan="7"></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._cobrosToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _cobrosGruposAbiertos.has(clave) ? _cobrosGruposAbiertos.delete(clave) : _cobrosGruposAbiertos.add(clave)
+  window.filtrarCobrosRecientes()
+}
+
 window.filtrarCobrosRecientes = function() {
   const tbody = document.getElementById('tbody-cobros-recientes')
   if (!tbody) return
-  const q = (document.getElementById('buscarCobro')?.value || '').toLowerCase().trim()
+  _montarBuscadorCobros()
+  const estC = estadoBuscador('cobros')
+  const q = String(estC.texto || '').toLowerCase().trim()
 
   let lista = [..._cobrosList].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id)
-  if (q) lista = lista.filter(c => { const d = _cxcList.find(x => x.id === c.cxc_id); return `${c.numero_recibo || ''} ${_nombreContacto(c.contact_id)} ${c.referencia || ''} ${c.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${_pkDeCxc(d)}`.toLowerCase().includes(q) })
+  lista = aplicarFiltros('cobros', lista, (c, k) => _testFiltroCobro(c, k))
+  if (q) lista = lista.filter(c => _textoBusquedaCobro(c).includes(q))
   // 2026-12-11: se muestran TODOS los cobros de la(s) empresa(s) activas, no
   // los 50 últimos. Antes el tope escondía cobros reales y obligaba a buscar
   // a ciegas; el filtro por empresa ya lo aplica el wrapper de supabase.from.
@@ -989,13 +1292,6 @@ window.filtrarCobrosRecientes = function() {
   // Observaciones: se recorta en la celda y el texto completo va en el title.
   // Si trae un [DUP] (aviso de N° repetido guardado al registrar) se marca en
   // ámbar, que es justo lo que hay que poder encontrar después.
-  const celdaObs = txt => {
-    const t = String(txt || '').trim()
-    if (!t) return '<td style="color:var(--text-secondary);">—</td>'
-    const dup = t.includes('[DUP]')
-    return `<td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;${dup ? ' color:var(--color-warning); font-weight:600;' : ''}" title="${_esc(t)}">${dup ? '⚠ ' : ''}${_esc(t)}</td>`
-  }
-
   // Una celda por columna (sin colspan): así la fila calza exacto con el
   // thead y el botón cae siempre en la columna Acciones.
   const filasHuerfanas = huerf.map(l => `<tr style="background:rgba(239,68,68,.08);">
@@ -1023,34 +1319,19 @@ window.filtrarCobrosRecientes = function() {
     return
   }
 
-  tbody.innerHTML = filasHuerfanas + lista.map(c => `<tr>
-    <td style="text-align:center;"><input type="checkbox" class="chk-cobro" data-tipo="cobro" data-id="${c.id}" onchange="window.actualizarSelCobros()"></td>
-    <td>${badgeEmpresa(c.empresa_id)}</td>
-    <td data-sort="${_esc(c.numero_recibo || '')}"><input type="text" class="input-recibo" value="${_esc(c.numero_recibo || '')}" placeholder="—"
-        title="N° del recibo de cobranza físico — escribe y presiona Enter"
-        onkeydown="if(event.key==='Enter'){this.blur()} else if(event.key==='Escape'){this.value=this.defaultValue; this.blur()}"
-        onchange="window.guardarNumeroRecibo(${c.id}, this)"></td>
-    <td>${fechaDMY(c.fecha, '-')}</td>
-    <td>${_esc(_nombreContacto(c.contact_id))}</td>
-    ${(() => { const d = _cxcList.find(x => x.id === c.cxc_id); return `<td style="white-space:nowrap;">${_esc(d ? _descDocCP(d) : '—')}</td><td>${fechaDMY(d?.fecha_emision, '—')}</td><td style="white-space:nowrap;">${_esc(_pkDeCxc(d) || '—')}</td>` })()}
-    <td><span class="badge ${(c.moneda || 'PEN') === 'USD' ? 'badge-info' : 'badge-secondary'}">${c.moneda || 'PEN'}</span></td>
-    <td style="text-align:right; font-weight:bold;">${formatNumber(c.monto)}</td>
-    <td style="text-align:right; color:var(--color-warning);">${parseFloat(c.monto_retencion || 0) > 0 ? formatNumber(c.monto_retencion) : '—'}</td>
-    <td>${c.medio_pago || '-'}</td>
-    <td>${_esc(_bancosMap[c.banco_id]?.nombre || '—')}</td>
-    <td>${_esc(c.referencia || '-')}${_clipAdjunto('cobro', c.id)}${c.lote_id ? ` <span class="badge badge-info" title="Cobro masivo: un depósito aplicado a varios documentos" style="font-size:0.65rem;">📦 L${c.lote_id}</span>` : ''}</td>
-    ${celdaObs(c.observaciones)}
-    <td>${c.asiento_id ? `AS-${String(c.asiento_id).padStart(6, '0')}` : '—'}</td>
-    <td style="white-space:nowrap;">${_botonesCP('cobro', c.id)}</td>
-  </tr>`).join('')
+  // 2026-12-24: los grupos estaban declarados en GRUPOS_COBROS pero nunca se
+  // pintaban — elegir "Agrupar por" ponía el chip y la tabla no cambiaba.
+  tbody.innerHTML = filasHuerfanas + (estC.grupos.length
+    ? _cobrosHtmlAgrupado(lista, estC.grupos)
+    : lista.map(c => _cobroFilaHTML(c)).join(''))
 
   window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
 }
 
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=25'
-import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=25'
-import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=25'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=25'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=34'
+import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=34'
+import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=34'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=34'
 
 // ── Selección y borrado masivo de cobros (2026-12-11) ───────────────────────
 // "Eliminar" y "Deshacer" son lo MISMO: un cobro suelto se revierte y se
@@ -1222,29 +1503,196 @@ window.guardarNumeroRecibo = async function (cobroId, input) {
 // CxP — LISTADO
 // ============================================================================
 
-function _filtrarCxP() {
-  const buscar = (document.getElementById('cxp-buscar')?.value || '').toLowerCase().trim()
-  const estado = document.getElementById('cxp-filtro-estado')?.value || ''
-  const moneda = document.getElementById('cxp-filtro-moneda')?.value || ''
-  const desde  = document.getElementById('cxp-filtro-desde')?.value || ''
-  const hasta  = document.getElementById('cxp-filtro-hasta')?.value || ''
-  const detr   = document.getElementById('cxp-filtro-detr')?.value || ''
+// ── Buscador estilo Odoo para CxP (2026-12-24) ──────────────────────────────
+// Espejo de CxC. Reemplaza los 6 controles sueltos (buscar, estado, moneda,
+// detracción, desde, hasta): el rango de fechas ahora vive DENTRO del panel,
+// por eso se le declara `rango` al componente.
+const FILTROS_CXP = [
+  { key: 'pendiente', label: 'Pendiente', grupo: 'estado' },
+  { key: 'parcial',   label: 'Parcial',   grupo: 'estado' },
+  { key: 'pagado',    label: 'Pagado',    grupo: 'estado' },
+  { key: 'anulado',   label: 'Anulado',   grupo: 'estado' },
+  { key: 'vencido',     label: 'Vencidas',     grupo: 'venc', sep: true },
+  { key: 'porvencer',   label: 'Por vencer',   grupo: 'venc' },
+  { key: 'alcorriente', label: 'Al corriente', grupo: 'venc' },
+  { key: 'PEN', label: 'Soles (PEN)',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'detr_pend', label: '🧾 Detracción por depositar', grupo: 'detr', sep: true },
+  { key: 'detr_dep',  label: '🧾 Detracción depositada',    grupo: 'detr' },
+  { key: 'detr_sin',  label: 'Sin detracción',              grupo: 'detr' },
+  { key: 'con_letras', label: 'Canjeadas en letras', grupo: 'otros', sep: true },
+  { key: 'con_nc',     label: 'Con nota de crédito', grupo: 'otros' },
+  { key: 'sin_compra', label: 'Sin compra vinculada', grupo: 'otros' }
+]
 
-  return _cxpList.filter(c => {
-    if (detr === 'pendiente' && !(c.detraccion_aplica && c.detraccion_estado === 'pendiente')) return false
-    if (detr === 'depositada' && !(c.detraccion_aplica && c.detraccion_estado === 'depositada')) return false
-    if (detr === 'sin' && c.detraccion_aplica) return false
-    if (!estado) { if (c.estado === 'pagado' || c.estado === 'anulado') return false }
-    else if (estado !== '_todos' && c.estado !== estado) return false
-    if (moneda && (c.moneda || 'PEN') !== moneda) return false
-    if (desde && (c.fecha_emision || '') < desde) return false
-    if (hasta && (c.fecha_emision || '') > hasta) return false
-    if (buscar) {
-      const txt = `${_nombreContacto(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)}`.toLowerCase()
-      if (!txt.includes(buscar)) return false
+const GRUPOS_CXP = [
+  { key: 'proveedor', label: 'Proveedor', valor: c => _nombreContacto(c.contact_id) || '(sin proveedor)' },
+  { key: 'estado',    label: 'Estado',    valor: c => c.estado || '-' },
+  { key: 'moneda',    label: 'Moneda',    valor: c => c.moneda || 'PEN' },
+  { key: 'empresa',   label: 'Empresa',   valor: c => nombreEmpresa(c.empresa_id) || '-' },
+  { key: 'mes_em',    label: 'Mes de emisión',     valor: c => String(c.fecha_emision || '').slice(0, 7) || '-' },
+  { key: 'mes_ven',   label: 'Mes de vencimiento', valor: c => String(c.fecha_vencimiento || '').slice(0, 7) || '-' },
+  { key: 'tipo_comp', label: 'Tipo de comprobante', valor: c => c.tipo_comprobante || '-' },
+  { key: 'detr',      label: 'Detracción', valor: c => !c.detraccion_aplica ? 'Sin detracción' : (c.detraccion_estado === 'depositada' ? 'Depositada' : 'Por depositar') }
+]
+
+const CAMPOS_CXP = [
+  ...GRUPOS_CXP.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'comprobante',  label: 'N° de comprobante', valor: c => `${c.serie || ''}-${numComp(c.numero_comprobante)}` },
+  { key: 'serie',        label: 'Serie',            valor: c => c.serie || '' },
+  { key: 'fecha_em',     label: 'Fecha de emisión',     valor: c => c.fecha_emision || '' },
+  { key: 'fecha_ven',    label: 'Fecha de vencimiento', valor: c => c.fecha_vencimiento || '' },
+  { key: 'total',        label: 'Monto total',   valor: c => String(c.monto_total ?? '') },
+  { key: 'pagado',       label: 'Monto pagado',  valor: c => String(c.monto_pagado ?? '') },
+  { key: 'canjeado',     label: 'Monto canjeado en letras', valor: c => String(c.monto_canjeado ?? '') },
+  { key: 'nc',           label: 'Notas de crédito', valor: c => String(c.monto_notas_credito ?? '') },
+  { key: 'nd',           label: 'Notas de débito',  valor: c => String(c.monto_notas_debito ?? '') },
+  { key: 'anticipo',     label: 'Anticipo aplicado', valor: c => String(c.monto_anticipo_aplicado ?? '') },
+  { key: 'tc',           label: 'Tipo de cambio',  valor: c => String(c.tipo_cambio ?? '') },
+  { key: 'detr_pct',     label: 'Detracción %',    valor: c => String(c.detraccion_pct ?? '') },
+  { key: 'detr_op',      label: 'N° operación de detracción', valor: c => c.detraccion_operacion || '' },
+  { key: 'asiento',      label: 'Asiento Odoo',    valor: c => c.asiento_odoo || '' },
+  { key: 'ref_cuenta',   label: 'Cuenta contable de origen', valor: c => c.referencia_cuenta || '' },
+  { key: 'observaciones', label: 'Observaciones',  valor: c => c.observaciones || '' }
+]
+
+function _testFiltroCxP(c, key) {
+  const hoy = hoyLima()
+  const fv = c.fecha_vencimiento
+  switch (key) {
+    case 'pendiente': case 'parcial': case 'pagado': case 'anulado': return c.estado === key
+    case 'vencido':   return !!(fv && fv < hoy && c.estado !== 'pagado' && c.estado !== 'anulado')
+    case 'porvencer': {
+      const dias = fv ? diasVencidos(fv) : -9999
+      const aviso = parseInt(_cfg.diasAlertaVenc) || 7
+      return !!(fv && dias <= 0 && dias > -aviso - 1 && c.estado !== 'pagado')
     }
-    return true
+    case 'alcorriente': return !(fv && fv < hoy && c.estado !== 'pagado')
+    case 'PEN': case 'USD': return (c.moneda || 'PEN') === key
+    case 'detr_pend': return !!(c.detraccion_aplica && c.detraccion_estado === 'pendiente')
+    case 'detr_dep':  return !!(c.detraccion_aplica && c.detraccion_estado === 'depositada')
+    case 'detr_sin':  return !c.detraccion_aplica
+    case 'con_letras': return parseFloat(c.monto_canjeado || 0) > 0.009
+    case 'con_nc':     return parseFloat(c.monto_notas_credito || 0) > 0.009
+    case 'sin_compra': return !c.compra_id
+    default: return true
+  }
+}
+
+function _textoBusquedaCxP(c) {
+  return `${_nombreContacto(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)} ${c.observaciones || ''}`.toLowerCase()
+}
+
+function _montarBuscadorCxP() {
+  montarBuscadorOdoo('cxpBuscadorHost', {
+    id: 'cxp',
+    placeholder: 'Buscar por proveedor, comprobante u observaciones...',
+    filtros: FILTROS_CXP,
+    grupos: GRUPOS_CXP,
+    campos: CAMPOS_CXP,
+    rango: { label: '📅 Emitidas entre', campo: c => c.fecha_emision },
+    valoresDe: (key) => {
+      const def = CAMPOS_CXP.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const c of (_cxpList || [])) { const v = def.valor(c); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.cargarCxP()
   })
+}
+
+function _filtrarCxP() {
+  const est = estadoBuscador('cxp')
+  const buscar = String(est.texto || '').toLowerCase().trim()
+  // Sin filtro de estado elegido: solo lo que sigue por pagar (mismo default
+  // que tenía el <select> "Todos menos pagados").
+  const tocaEstado = est.filtros.some(k => ['pendiente', 'parcial', 'pagado', 'anulado'].includes(k))
+  let lista = _cxpList.filter(c => tocaEstado || (c.estado !== 'pagado' && c.estado !== 'anulado'))
+  lista = aplicarFiltros('cxp', lista, (c, k) => _testFiltroCxP(c, k))
+  if (buscar) lista = lista.filter(c => _textoBusquedaCxP(c).includes(buscar))
+  return lista
+}
+
+/** Una fila <tr> de CxP. Separada para reusarla al agrupar (2026-12-24). */
+function _cxpFilaHTML(cxp, ctx) {
+  const { acum } = ctx || {}
+  const total  = parseFloat(cxp.monto_total || 0)
+  const pagado = parseFloat(cxp.monto_pagado || 0)
+  const nCr    = parseFloat(cxp.monto_notas_credito || 0)
+  const nDb    = parseFloat(cxp.monto_notas_debito || 0)
+  const anulado = cxp.estado === 'anulado'
+  const pend   = anulado ? 0 : _saldoCxP(cxp)
+  const dias   = anulado || cxp.estado === 'pagado' ? null : (cxp.fecha_vencimiento ? diasVencidos(cxp.fecha_vencimiento) : null)
+  if (!anulado && acum) acum.add(total, pagado, pend, cxp.moneda)
+
+  const badge = anulado ? 'badge-danger'
+              : cxp.estado === 'pagado' ? 'badge-success'
+              : cxp.estado === 'parcial' ? 'badge-warning' : 'badge-secondary'
+
+  return `<tr ${anulado ? 'style="opacity:.55; text-decoration:line-through;" title="Comprobante anulado: no genera deuda"' : ''}>
+    <td>${badgeEmpresa(cxp.empresa_id)}</td>
+    <td>${_esc(_nombreContacto(cxp.contact_id))}</td>
+    <td>${_esc(`${cxp.tipo_comprobante || ''} ${cxp.serie || ''}-${numComp(cxp.numero_comprobante)}`)}</td>
+    <td>${fechaDMY(cxp.fecha_emision, '-')}</td>
+    <td>${fechaDMY(cxp.fecha_vencimiento, '—')}</td>
+    <td>${dias === null ? '—' : (dias > 0 ? `<span class="badge badge-vencido">+${dias}</span>` : `<span class="badge badge-alcorriente">${dias}</span>`)}</td>
+    <td>${cxp.moneda || 'PEN'}</td>
+    <td style="text-align:right;">${formatNumber(total)}</td>
+    <td style="text-align:right;">${formatNumber(pagado)}${nCr > 0 ? `<br><small style="color:var(--color-danger);">−NC ${formatNumber(nCr)}</small>` : ''}${nDb > 0 ? `<br><small style="color:var(--color-success);">+ND ${formatNumber(nDb)}</small>` : ''}</td>
+    <td style="text-align:right; font-weight:bold;">${formatNumber(pend)}</td>
+    <td><span class="badge ${badge}">${cxp.estado || 'pendiente'}</span>${badgeDetraccion(cxp) ? '<br>' + badgeDetraccion(cxp) : ''}</td>
+    <td style="white-space:nowrap;">${_menuDocCP('cxp', cxp)}</td>
+  </tr>`
+}
+
+const _cxpGruposAbiertos = new Set()
+
+function _cxpHtmlAgrupado(lista, claves, ctx) {
+  const defs = claves.map(k => GRUPOS_CXP.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(c => _cxpFilaHTML(c, { acum: null })).join('')
+    const mapa = new Map()
+    for (const c of filas) {
+      const k = String(def.valor(c) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(c)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _cxpGruposAbiertos.has(clave)
+      // Subtotal por moneda: una CxP en USD y otra en PEN no se suman.
+      const porMon = {}
+      for (const c of hijas) {
+        if (c.estado === 'anulado') continue
+        const m = c.moneda || 'PEN'
+        porMon[m] = (porMon[m] || 0) + _saldoCxP(c)
+      }
+      const txtPend = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="cxcg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._cxpToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="9" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right;">${txtPend}</td>
+        <td></td><td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._cxpToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _cxpGruposAbiertos.has(clave) ? _cxpGruposAbiertos.delete(clave) : _cxpGruposAbiertos.add(clave)
+  window.cargarCxP()
 }
 
 window.cargarCxP = async function() {
@@ -1252,6 +1700,7 @@ window.cargarCxP = async function() {
     _cxpList = await cacheado('cuentas_pagar', getCuentasPagar)
     _pagosList = await cacheado('pagos_proveedores', getPagosProveedores)
     _letrasCache = await cacheado('letras_cambio', getLetrasCambio)
+    _montarBuscadorCxP()
     const lista = _filtrarCxP().sort((a, b) => (a.fecha_emision || '').localeCompare(b.fecha_emision || ''))
 
     const tbody = document.getElementById('tbody-cxp')
@@ -1268,39 +1717,18 @@ window.cargarCxP = async function() {
 
     let tTotal = 0, tPagado = 0, tPend = 0
     const mT = {}, mPg = {}, mP = {}
-    tbody.innerHTML = lista.map(cxp => {
-      const total  = parseFloat(cxp.monto_total || 0)
-      const pagado = parseFloat(cxp.monto_pagado || 0)
-      const nCr    = parseFloat(cxp.monto_notas_credito || 0)
-      const nDb    = parseFloat(cxp.monto_notas_debito || 0)
-      const antAp  = parseFloat(cxp.monto_anticipo_aplicado || 0)
-      const anulado = cxp.estado === 'anulado'
-      const pend   = anulado ? 0 : _saldoCxP(cxp)
-      const dias   = anulado || cxp.estado === 'pagado' ? null : (cxp.fecha_vencimiento ? diasVencidos(cxp.fecha_vencimiento) : null)
-      if (!anulado) { tTotal += total; tPagado += pagado; tPend += pend; _sumaMon(mT, cxp.moneda, total); _sumaMon(mPg, cxp.moneda, pagado); _sumaMon(mP, cxp.moneda, pend) }
-
-      const badge = anulado ? 'badge-danger'
-                  : cxp.estado === 'pagado' ? 'badge-success'
-                  : cxp.estado === 'parcial' ? 'badge-warning' : 'badge-secondary'
-
-      return `<tr ${anulado ? 'style="opacity:.55; text-decoration:line-through;" title="Comprobante anulado: no genera deuda"' : ''}>
-        <td>${badgeEmpresa(cxp.empresa_id)}</td>
-        <td>${_esc(_nombreContacto(cxp.contact_id))}</td>
-        <td>${_esc(`${cxp.tipo_comprobante || ''} ${cxp.serie || ''}-${numComp(cxp.numero_comprobante)}`)}</td>
-        <td>${fechaDMY(cxp.fecha_emision, '-')}</td>
-        <td>${fechaDMY(cxp.fecha_vencimiento, '—')}</td>
-        <td>${dias === null ? '—' : (dias > 0 ? `<span class="badge badge-vencido">+${dias}</span>` : `<span class="badge badge-alcorriente">${dias}</span>`)}</td>
-        <td>${cxp.moneda || 'PEN'}</td>
-        <td style="text-align:right;">${formatNumber(total)}</td>
-        <td style="text-align:right;">${formatNumber(pagado)}${nCr > 0 ? `<br><small style="color:var(--color-danger);">−NC ${formatNumber(nCr)}</small>` : ''}${nDb > 0 ? `<br><small style="color:var(--color-success);">+ND ${formatNumber(nDb)}</small>` : ''}</td>
-        <td style="text-align:right; font-weight:bold;">${formatNumber(pend)}</td>
-        <td><span class="badge ${badge}">${cxp.estado || 'pendiente'}</span>${badgeDetraccion(cxp) ? '<br>' + badgeDetraccion(cxp) : ''}</td>
-        <td style="white-space:nowrap;">${_menuDocCP('cxp', cxp)}</td>
-      </tr>`
-    }).join('')
+    const _estCxP = estadoBuscador('cxp')
+    // El pie suma SIEMPRE sobre la lista completa, agrupada o no: primero se
+    // recorre todo y recién después se decide qué HTML va al tbody.
+    const _filasHtml = lista.map(cxp => _cxpFilaHTML(cxp, {
+      acum: { add: (t, pg, p, mon) => { tTotal += t; tPagado += pg; tPend += p; _sumaMon(mT, mon, t); _sumaMon(mPg, mon, pg); _sumaMon(mP, mon, p) } }
+    }))
+    tbody.innerHTML = _estCxP.grupos.length
+      ? _cxpHtmlAgrupado(lista, _estCxP.grupos, {})
+      : _filasHtml.join('')
 
     if (tfoot) tfoot.innerHTML = `
-      <td></td><td colspan="6"><strong>TOTAL (${lista.length} documentos)</strong></td>
+      <td></td><td colspan="6"><strong>TOTAL (${lista.filter(c => c.estado !== 'anulado').length} documentos${lista.some(c => c.estado === 'anulado') ? ` · ${lista.filter(c => c.estado === 'anulado').length} anulado(s) sin sumar` : ''})</strong></td>
       <td style="text-align:right; white-space:nowrap;"><strong>${_fmTotales(mT)}</strong></td>
       <td style="text-align:right; white-space:nowrap;"><strong>${_fmTotales(mPg)}</strong></td>
       <td style="text-align:right; white-space:nowrap;"><strong>${_fmTotales(mP)}</strong></td>
@@ -1317,7 +1745,7 @@ window.cargarCxP = async function() {
 
 window.exportarCxP = function() {
   const lista = _filtrarCxP()
-  descargarCSV(`cuentas_por_pagar_${new Date().toISOString().slice(0, 10)}.csv`, [
+  descargarCSV(`cuentas_por_pagar_${hoyLima()}.csv`, [
     ['Proveedor', 'Comprobante', 'F. Emisión', 'F. Vencimiento', 'Moneda', 'Total', 'Pagado', 'Pendiente', 'Estado'],
     ...lista.map(c => [
       _nombreContacto(c.contact_id),
@@ -1343,7 +1771,7 @@ function _poblarSelectCxP(lista) {
 window.abrirRegistrarPago = function(cxpId = null) {
   const sel = document.getElementById('pagoSelectCompra')
   if (sel) { sel.value = cxpId || ''; refrescarBuscador('pagoSelectCompra'); window.onSelectCompra() }
-  const f = document.getElementById('pagoFecha'); if (f && !f.value) f.value = new Date().toISOString().split('T')[0]
+  const f = document.getElementById('pagoFecha'); if (f && !f.value) f.value = hoyLima()
   _adjPendientes.pago = []; _pintarAdjPendientes('pago')
   window.openModal('modal-registrar-pago')
 }
@@ -1550,25 +1978,89 @@ async function cargarPagosRecientes() {
   } catch (e) { console.error('cargarPagosRecientes:', e) }
 }
 
-window.filtrarPagosRecientes = function() {
-  const tbody = document.getElementById('tbody-pagos-recientes')
-  if (!tbody) return
-  const q = (document.getElementById('buscarPago')?.value || '').toLowerCase().trim()
+// ── Buscador estilo Odoo para Pagos a proveedores (2026-12-24) ──────────────
+// Espejo de Cobros Registrados. Los grupos sí agrupan (en Cobros quedaron
+// declarados pero sin pintar: elegir un grupo ponía el chip y no pasaba nada).
+const FILTROS_PAGOS = [
+  { key: 'm_transferencia', label: 'Transferencia', grupo: 'medio' },
+  { key: 'm_efectivo',      label: 'Efectivo',      grupo: 'medio' },
+  { key: 'm_cheque',        label: 'Cheque',        grupo: 'medio' },
+  { key: 'm_deposito',      label: 'Depósito',      grupo: 'medio' },
+  { key: 'PEN', label: 'Soles (PEN)',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'con_adj',    label: '📎 Con voucher adjunto', grupo: 'extra', sep: true },
+  { key: 'sin_adj',    label: 'Sin voucher adjunto',    grupo: 'extra' },
+  { key: 'sin_doc',    label: 'Sin documento vinculado', grupo: 'extra' },
+  { key: 'sin_asiento', label: 'Sin asiento contable',  grupo: 'extra' },
+  { key: 'sin_ref',    label: 'Sin N° de operación',    grupo: 'extra' }
+]
 
-  let lista = [..._pagosList].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id)
-  if (q) lista = lista.filter(p => { const d = _cxpList.find(x => x.id === p.cxp_id); return `${_nombreContacto(p.contact_id)} ${p.referencia || ''} ${p.medio_pago || ''} ${d ? _descDocCP(d) : ''}`.toLowerCase().includes(q) })
-  // 2026-12-11: todos los pagos de la(s) empresa(s) activas (antes, 50).
+const GRUPOS_PAGOS = [
+  { key: 'proveedor', label: 'Proveedor', valor: p => _nombreContacto(p.contact_id) || '(sin proveedor)' },
+  { key: 'medio',     label: 'Medio de pago',  valor: p => p.medio_pago || '-' },
+  { key: 'banco',     label: 'Banco / cuenta', valor: p => _bancosMap[p.banco_id]?.nombre || '(sin banco)' },
+  { key: 'moneda',    label: 'Moneda',  valor: p => p.moneda || 'PEN' },
+  { key: 'empresa',   label: 'Empresa', valor: p => nombreEmpresa(p.empresa_id) || '-' },
+  { key: 'mes',       label: 'Mes de pago', valor: p => String(p.fecha || '').slice(0, 7) || '-' }
+]
 
-  if (lista.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">Sin pagos registrados</td></tr>'
-    return
+const CAMPOS_PAGOS = [
+  ...GRUPOS_PAGOS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'documento', label: 'Documento pagado', valor: p => { const d = _cxpList.find(x => x.id === p.cxp_id); return d ? _descDocCP(d) : '' } },
+  { key: 'fecha',     label: 'Fecha de pago', valor: p => p.fecha || '' },
+  { key: 'monto',     label: 'Monto',         valor: p => String(p.monto ?? '') },
+  { key: 'referencia', label: 'N° de operación / referencia', valor: p => p.referencia || p.numero_operacion || '' },
+  { key: 'tipo_cambio', label: 'Tipo de cambio', valor: p => String(p.tipo_cambio ?? '') },
+  { key: 'observaciones', label: 'Observaciones', valor: p => p.observaciones || '' },
+  { key: 'asiento',   label: 'Asiento contable', valor: p => p.asiento_id ? `AS-${String(p.asiento_id).padStart(6, '0')}` : '' }
+]
+
+function _testFiltroPago(p, key) {
+  if (key.startsWith('m_')) return String(p.medio_pago || '').toLowerCase() === key.slice(2)
+  switch (key) {
+    case 'PEN': case 'USD': return (p.moneda || 'PEN') === key
+    case 'con_adj':     return (_adjConteo.pago?.[p.id] || 0) > 0
+    case 'sin_adj':     return !(_adjConteo.pago?.[p.id] || 0)
+    case 'sin_doc':     return !p.cxp_id
+    case 'sin_asiento': return !p.asiento_id
+    case 'sin_ref':     return !String(p.referencia || '').trim()
+    default: return true
   }
+}
 
-  tbody.innerHTML = lista.map(p => `<tr>
+function _textoBusquedaPago(p) {
+  const d = _cxpList.find(x => x.id === p.cxp_id)
+  return `${_nombreContacto(p.contact_id)} ${p.referencia || ''} ${p.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${p.observaciones || ''}`.toLowerCase()
+}
+
+function _montarBuscadorPagos() {
+  montarBuscadorOdoo('pagosBuscadorHost', {
+    id: 'pagos',
+    placeholder: 'Buscar proveedor, referencia, documento o medio...',
+    filtros: FILTROS_PAGOS,
+    grupos: GRUPOS_PAGOS,
+    campos: CAMPOS_PAGOS,
+    rango: { label: '📅 Pagados entre', campo: p => p.fecha },
+    valoresDe: (key) => {
+      const def = CAMPOS_PAGOS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const p of (_pagosList || [])) { const v = def.valor(p); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.filtrarPagosRecientes()
+  })
+}
+
+/** Una fila <tr> de pago. Separada para reusarla al agrupar. */
+function _pagoFilaHTML(p) {
+  const d = _cxpList.find(x => x.id === p.cxp_id)
+  return `<tr>
     <td>${badgeEmpresa(p.empresa_id)}</td>
     <td>${fechaDMY(p.fecha, '-')}</td>
     <td>${_esc(_nombreContacto(p.contact_id))}</td>
-    ${(() => { const d = _cxpList.find(x => x.id === p.cxp_id); return `<td style="white-space:nowrap;">${_esc(d ? _descDocCP(d) : '—')}</td><td>${fechaDMY(d?.fecha_emision, '—')}</td>` })()}
+    <td style="white-space:nowrap;">${_esc(d ? _descDocCP(d) : '—')}</td>
+    <td>${fechaDMY(d?.fecha_emision, '—')}</td>
     <td><span class="badge ${(p.moneda || 'PEN') === 'USD' ? 'badge-info' : 'badge-secondary'}">${p.moneda || 'PEN'}</span></td>
     <td style="text-align:right; font-weight:bold;">${formatNumber(p.monto)}</td>
     <td>${p.medio_pago || '-'}</td>
@@ -1576,7 +2068,74 @@ window.filtrarPagosRecientes = function() {
     <td>${_esc(p.referencia || '-')}${_clipAdjunto('pago', p.id)}</td>
     <td>${p.asiento_id ? `AS-${String(p.asiento_id).padStart(6, '0')}` : '—'}</td>
     <td style="white-space:nowrap;">${_botonesCP('pago', p.id)}</td>
-  </tr>`).join('')
+  </tr>`
+}
+
+const _pagosGruposAbiertos = new Set()
+
+function _pagosHtmlAgrupado(lista, claves) {
+  const defs = claves.map(k => GRUPOS_PAGOS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(p => _pagoFilaHTML(p)).join('')
+    const mapa = new Map()
+    for (const p of filas) {
+      const k = String(def.valor(p) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(p)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _pagosGruposAbiertos.has(clave)
+      // Subtotal por moneda: pagar US$ y S/ no se suma en una sola cifra.
+      const porMon = {}
+      for (const p of hijas) { const m = p.moneda || 'PEN'; porMon[m] = (porMon[m] || 0) + (parseFloat(p.monto) || 0) }
+      const txt = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="cxcg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._pagosToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="6" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right;">${txt}</td>
+        <td colspan="5"></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._pagosToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _pagosGruposAbiertos.has(clave) ? _pagosGruposAbiertos.delete(clave) : _pagosGruposAbiertos.add(clave)
+  window.filtrarPagosRecientes()
+}
+
+window.filtrarPagosRecientes = function() {
+  const tbody = document.getElementById('tbody-pagos-recientes')
+  if (!tbody) return
+  _montarBuscadorPagos()
+  const est = estadoBuscador('pagos')
+  const q = String(est.texto || '').toLowerCase().trim()
+
+  let lista = [..._pagosList].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.id - a.id)
+  lista = aplicarFiltros('pagos', lista, (p, k) => _testFiltroPago(p, k))
+  if (q) lista = lista.filter(p => _textoBusquedaPago(p).includes(q))
+  // 2026-12-11: todos los pagos de la(s) empresa(s) activas (antes, 50).
+
+  if (lista.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">Sin pagos para los filtros seleccionados</td></tr>'
+    return
+  }
+
+  tbody.innerHTML = est.grupos.length
+    ? _pagosHtmlAgrupado(lista, est.grupos)
+    : lista.map(p => _pagoFilaHTML(p)).join('')
 }
 
 // ============================================================================
@@ -1620,19 +2179,142 @@ async function _datosRetenciones() {
   return { filas: out, adjCnt, fechaFila }
 }
 
+// ── Buscador estilo Odoo en Retenciones IGV (2026-12-24) ────────────────────
+// El selector de PERIODO se queda aparte a propósito: es el periodo tributario
+// del PDT 621, el sujeto del reporte, no un filtro más (mismo criterio que el
+// selector de producto en Kardex).
+let _retFilasCtx = []
+
+const FILTROS_RET = [
+  { key: 'con_cre',  label: 'Con CRE registrado',   grupo: 'cre' },
+  { key: 'pend_cre', label: '⚠ Pendientes de CRE',  grupo: 'cre' },
+  { key: 'sin_pdf',  label: '📎 CRE sin archivo',   grupo: 'cre' },
+  { key: 'PEN', label: 'Documento en soles',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Documento en dólares', grupo: 'moneda' },
+  { key: 'sin_cobro', label: 'Retención sin cobro (solo CRE)', grupo: 'extra', sep: true }
+]
+
+const _retMon = f => f.cobro?.moneda || f.cre?.doc_moneda || 'PEN'
+
+const GRUPOS_RET = [
+  { key: 'cliente', label: 'Cliente', valor: f => _nombreContacto(f.cobro?.contact_id ?? f.cre?.contact_id) || '(sin cliente)' },
+  { key: 'estado',  label: 'Estado del CRE', valor: f => f.cre ? 'Con CRE' : 'Pendiente de CRE' },
+  { key: 'moneda',  label: 'Moneda del documento', valor: f => _retMon(f) },
+  { key: 'empresa', label: 'Empresa', valor: f => nombreEmpresa(f.cobro?.empresa_id ?? f.cre?.empresa_id) || '-' }
+]
+
+const CAMPOS_RET = [
+  ...GRUPOS_RET.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'cre_num', label: 'N° del CRE', valor: f => f.cre ? `${f.cre.serie || ''}-${f.cre.numero || ''}` : '' },
+  { key: 'factura', label: 'Factura',    valor: f => f.cxc ? _descDocCP(f.cxc) : '' },
+  { key: 'retenido', label: 'Monto retenido', valor: f => String(f.cre ? f.cre.retencion_doc : (f.cobro?.monto_retencion ?? '')) },
+  { key: 'deducible', label: 'S/ deducible', valor: f => String(f.cre?.retencion_pen ?? '') },
+  { key: 'tc',       label: 'Tipo de cambio', valor: f => String(f.cre?.tipo_cambio ?? f.cobro?.tipo_cambio ?? '') }
+]
+
+function _testFiltroRet(f, key, adjCnt) {
+  switch (key) {
+    case 'con_cre':   return !!f.cre
+    case 'pend_cre':  return !f.cre
+    case 'sin_pdf':   return !!f.cre && !adjCnt[f.cre.id]
+    case 'PEN': case 'USD': return _retMon(f) === key
+    case 'sin_cobro': return f.cre?.origen === 'sin_cobro'
+    default: return true
+  }
+}
+
+function _montarBuscadorRet() {
+  montarBuscadorOdoo('retencionesBuscadorHost', {
+    id: 'retenciones',
+    placeholder: 'Buscar por cliente, factura o N° de CRE...',
+    filtros: FILTROS_RET,
+    grupos: GRUPOS_RET,
+    campos: CAMPOS_RET,
+    valoresDe: (key) => {
+      const def = CAMPOS_RET.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const f of (_retFilasCtx || [])) { const v = def.valor(f); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.cargarRetenciones()
+  })
+}
+
+const _retGruposAbiertos = new Set()
+
+function _retHtmlAgrupado(filas, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_RET.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (lista, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return lista.map(f => filaHTML(f)).join('')
+    const mapa = new Map()
+    for (const f of lista) {
+      const k = String(def.valor(f) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(f)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _retGruposAbiertos.has(clave)
+      // Retenido va POR MONEDA (el documento puede ser USD). El deducible
+      // siempre es S/: es lo que se descuenta en el PDT 621.
+      const porMon = {}
+      let ded = 0
+      for (const f of hijas) {
+        const m = _retMon(f)
+        const retDoc = f.cre ? parseFloat(f.cre.retencion_doc) || 0 : parseFloat(f.cobro?.monto_retencion) || 0
+        porMon[m] = (porMon[m] || 0) + retDoc
+        if (f.cre) ded += parseFloat(f.cre.retencion_pen) || 0
+      }
+      const txtRet = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="cxcg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._retToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="4" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right; white-space:nowrap;">${txtRet}</td>
+        <td></td>
+        <td style="text-align:right; white-space:nowrap;" title="Deducible en el PDT 621 (solo lo que tiene CRE)">${ded ? '<b>S/ ' + formatNumber(ded) + '</b>' : '—'}</td>
+        <td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(filas, 0, '')
+}
+
+window._retToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _retGruposAbiertos.has(clave) ? _retGruposAbiertos.delete(clave) : _retGruposAbiertos.add(clave)
+  window.cargarRetenciones()
+}
+
 window.cargarRetenciones = async function() {
   try {
     const tbody   = document.getElementById('tbody-retenciones')
     const totalEl = document.getElementById('retenciones-total')
     if (!tbody) return
-    const { filas, adjCnt, fechaFila } = await _datosRetenciones()
+    let { filas, adjCnt, fechaFila } = await _datosRetenciones()
+    _retFilasCtx = filas
+    _montarBuscadorRet()
+    const estRet = estadoBuscador('retenciones')
+    const qRet = String(estRet.texto || '').toLowerCase().trim()
+    filas = aplicarFiltros('retenciones', filas, (f, k) => _testFiltroRet(f, k, adjCnt))
+    if (qRet) filas = filas.filter(f => `${_nombreContacto(f.cobro?.contact_id ?? f.cre?.contact_id)} ${f.cxc ? _descDocCP(f.cxc) : ''} ${f.cre ? `${f.cre.serie || ''}-${f.cre.numero || ''}` : ''}`.toLowerCase().includes(qRet))
     if (!filas.length) {
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Sin retenciones en el periodo</td></tr>'
       if (totalEl) totalEl.textContent = 'S/ 0.00'
       return
     }
     let deducible = 0, pendienteEst = 0, sinPdf = 0
-    tbody.innerHTML = filas.map(f => {
+    // Una fila <tr>. Separada para reusarla al agrupar (2026-12-24).
+    const _retFilaHTML = (f) => {
       const c = f.cobro, r = f.cre, cxc = f.cxc
       const mon = c?.moneda || r?.doc_moneda || 'PEN'
       const retDoc = r ? parseFloat(r.retencion_doc) : parseFloat(c.monto_retencion) || 0
@@ -1668,7 +2350,18 @@ window.cargarRetenciones = async function() {
         <td style="text-align:right; white-space:nowrap;">${penHtml}</td>
         <td style="white-space:nowrap;">${acciones}</td>
       </tr>`
-    }).join('')
+    }
+    // Los totales del pie se acumulan SIEMPRE sobre la lista completa: se
+    // recorre todo primero y después se decide qué HTML va al tbody.
+    // _retFilaHTML acumula deducible/pendienteEst/sinPdf como efecto
+    // secundario, así que se ejecuta UNA sola vez por fila y el agrupado reusa
+    // el HTML ya generado. Llamarla de nuevo dentro del agrupado duplicaría
+    // los totales del pie.
+    const _htmlPorFila = new Map()
+    for (const f of filas) _htmlPorFila.set(f, _retFilaHTML(f))
+    tbody.innerHTML = estRet.grupos.length
+      ? _retHtmlAgrupado(filas, estRet.grupos, f => _htmlPorFila.get(f) || '')
+      : [..._htmlPorFila.values()].join('')
     if (totalEl) totalEl.innerHTML = `Deducible (con CRE): <b>S/ ${formatNumber(deducible)}</b>`
       + (pendienteEst ? ` · <span style="color:var(--color-warning);">Pendiente de CRE ≈ S/ ${formatNumber(pendienteEst)}</span>` : '')
       + (sinPdf ? ` · <span style="color:var(--color-warning);">${sinPdf} CRE sin archivo</span>` : '')
@@ -1754,7 +2447,7 @@ function construirReporte(panelId) {
   if (_reportesListos[panelId]) return
   _reportesListos[panelId] = true
 
-  const hoy = new Date().toISOString().split('T')[0]
+  const hoy = hoyLima()
 
   if (panelId === 'rep-estado-cuenta') {
     // Vista principal: estado de cuenta del cliente (PDF/PNG). "📊 Movimientos" abre la tabla dinámica anterior.
@@ -2206,7 +2899,7 @@ function _describirImputacion(aplicaciones) {
 function _htmlCuotas(cxcId) {
   const cuotas = _cuotasDe(cxcId)
   if (cuotas.length <= 1) return ''   // una sola cuota no aporta información
-  const hoy = new Date().toISOString().slice(0, 10)
+  const hoy = hoyLima()
   return `<div style="margin-top:4px;">` + cuotas.map(q => {
     const saldo = saldoCuota(q)
     const vencida = saldo > 0.01 && q.fecha_vencimiento < hoy
@@ -2529,6 +3222,100 @@ void deleteTerminoPago
 // "cobranza" es un estado intermedio (banco la tiene en gestión de cobro,
 // sin descontarla) — mismas acciones que "banco" desde la UI.
 
+// ── Buscador estilo Odoo de Letras de Cambio (2026-12-24) ──────────────────
+// Antes la búsqueda ocultaba filas en el DOM (tr[data-bsq] + display:none) y
+// tipo/estado se filtraban al cargar: dos mecanismos distintos para lo mismo.
+// Ahora todo pasa por el buscador y la tabla se re-renderiza.
+const FILTROS_LETRAS = [
+  { key: 't_emitida',  label: 'Emitidas (CxC)',  grupo: 'tipo' },
+  { key: 't_recibida', label: 'Recibidas (CxP)', grupo: 'tipo' },
+  { key: 'abiertas',   label: 'Con saldo (abiertas)', grupo: 'estado', sep: true },
+  { key: 'e_cartera',  label: 'Cartera',      grupo: 'estado' },
+  { key: 'e_banco',    label: 'En banco',     grupo: 'estado' },
+  { key: 'e_cobranza', label: 'En cobranza',  grupo: 'estado' },
+  { key: 'e_parcial',  label: 'Parcial (con abonos)', grupo: 'estado' },
+  { key: 'e_cobrada',  label: 'Cobrada',      grupo: 'estado' },
+  { key: 'e_protestada',   label: 'Protestada',   grupo: 'estado' },
+  { key: 'e_refinanciada', label: 'Refinanciada', grupo: 'estado' },
+  { key: 'e_refacturada',  label: 'Refacturada',  grupo: 'estado' },
+  { key: 'e_anulada',      label: 'Anulada',      grupo: 'estado' },
+  { key: 'vencidas',  label: 'Vencidas',       grupo: 'venc', sep: true },
+  { key: 'por_vencer', label: 'Por vencer',    grupo: 'venc' },
+  { key: 'PEN', label: 'Soles (PEN)',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'de_refin', label: 'Nacidas de refinanciación', grupo: 'otros', sep: true },
+  { key: 'sin_banco', label: 'Sin banco asignado',       grupo: 'otros' }
+]
+
+const GRUPOS_LETRAS = [
+  { key: 'contacto', label: 'Cliente / Proveedor', valor: l => _nombreContacto(l.contact_id) || '(sin contacto)' },
+  { key: 'estado',   label: 'Estado',  valor: l => l.estado || '-' },
+  { key: 'tipo',     label: 'Tipo',    valor: l => l.tipo === 'emitida' ? 'Por Cobrar' : 'Por Pagar' },
+  { key: 'banco',    label: 'Banco',   valor: l => l.banco_id ? (_bancosMap[l.banco_id]?.nombre || `Banco #${l.banco_id}`) : '(sin banco)' },
+  { key: 'moneda',   label: 'Moneda',  valor: l => l.moneda || 'PEN' },
+  { key: 'empresa',  label: 'Empresa', valor: l => nombreEmpresa(l.empresa_id) || '-' },
+  { key: 'mes_ven',  label: 'Mes de vencimiento', valor: l => String(l.fecha_vencimiento || '').slice(0, 7) || '-' },
+  { key: 'mes_em',   label: 'Mes de emisión',     valor: l => String(l.fecha_emision || '').slice(0, 7) || '-' }
+]
+
+// Campos para filtro/grupo personalizado: también los que no son columnas.
+const CAMPOS_LETRAS = [
+  ...GRUPOS_LETRAS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero',     label: 'N° de letra',   valor: l => l.numero_letra || '' },
+  { key: 'comprobante', label: 'Comprobante de origen', valor: l => _letComprobante(l) },
+  { key: 'fecha_em',   label: 'Fecha de emisión',     valor: l => l.fecha_emision || '' },
+  { key: 'fecha_ven',  label: 'Fecha de vencimiento', valor: l => l.fecha_vencimiento || '' },
+  { key: 'monto',      label: 'Monto',          valor: l => String(l.monto ?? '') },
+  { key: 'pagado',     label: 'Monto pagado',   valor: l => String(l.monto_pagado ?? '') },
+  { key: 'saldo',      label: 'Saldo',          valor: l => String(_saldoLetra(l)) },
+  { key: 'operacion',  label: 'N° de operación / único', valor: l => l.numero_operacion || '' },
+  { key: 'observaciones', label: 'Observaciones', valor: l => l.observaciones || '' },
+  { key: 'refin',      label: 'Refinanciación', valor: l => l.refinanciacion_id ? `#${l.refinanciacion_id}` : '' }
+]
+
+/** Comprobante del que nació la letra (CxC o CxP). */
+function _letComprobante(l) {
+  const cab = l.tipo === 'emitida' ? _cxcList.find(c => c.id === l.cxc_id) : _cxpList.find(c => c.id === l.cxp_id)
+  return cab ? `${cab.tipo_comprobante || ''} ${cab.serie || ''}-${numComp(cab.numero_comprobante)}` : ''
+}
+
+function _testFiltroLetra(l, key) {
+  if (key.startsWith('t_')) return l.tipo === key.slice(2)
+  if (key.startsWith('e_')) return l.estado === key.slice(2)
+  const hoy = hoyLima()
+  switch (key) {
+    case 'abiertas':   return _letraAbierta(l)
+    case 'vencidas':   return !!(l.fecha_vencimiento && l.fecha_vencimiento < hoy && _saldoLetra(l) > 0.009)
+    case 'por_vencer': return !!(l.fecha_vencimiento && l.fecha_vencimiento >= hoy && _saldoLetra(l) > 0.009)
+    case 'PEN': case 'USD': return (l.moneda || 'PEN') === key
+    case 'de_refin':  return !!l.refinanciacion_id
+    case 'sin_banco': return !l.banco_id
+    default: return true
+  }
+}
+
+function _textoBusquedaLetra(l) {
+  return `${l.numero_letra || ''} ${_nombreContacto(l.contact_id)} ${_letComprobante(l)} ${l.banco_id ? (_bancosMap[l.banco_id]?.nombre || '') : ''} ${l.estado || ''} ${l.moneda || ''} ${l.monto ?? ''} ${l.numero_operacion || ''} ${l.observaciones || ''}`.toLowerCase()
+}
+
+function _montarBuscadorLetras() {
+  montarBuscadorOdoo('letrasBuscadorHost', {
+    id: 'letras',
+    placeholder: 'N° letra, cliente, comprobante, banco, estado, monto…',
+    filtros: FILTROS_LETRAS,
+    grupos: GRUPOS_LETRAS,
+    campos: CAMPOS_LETRAS,
+    valoresDe: (key) => {
+      const def = CAMPOS_LETRAS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const l of (_letrasCache || [])) { const v = def.valor(l); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.cargarLetras()
+  })
+}
+
 window.cargarLetras = async function () {
   try {
     // precargarRefacturables: el ⋮ necesita saber, sin await, qué letras
@@ -2536,13 +3323,21 @@ window.cargarLetras = async function () {
     await Promise.all([_cargarCuotas(), _cargarCuotasPagar(), precargarRefacturables()])
     _letrasCache = await cacheado('letras_cambio', getLetrasCambio)
 
-    const tipoF   = document.getElementById('let-filtro-tipo')?.value || ''
+    _montarBuscadorLetras()
+    const estL = estadoBuscador('letras')
+    const qL = String(estL.texto || '').toLowerCase().trim()
+    const soloEmit = estL.filtros.includes('t_emitida'), soloRecib = estL.filtros.includes('t_recibida')
     const tit = document.getElementById('letras-titulo')
-    if (tit) tit.textContent = tipoF === 'emitida' ? 'Letras por Cobrar' : tipoF === 'recibida' ? 'Letras por Pagar' : 'Letras de Cambio'
-    const estadoF = document.getElementById('let-filtro-estado')?.value || ''
-    const lista = _letrasCache
-      .filter(l => (!tipoF || l.tipo === tipoF) && (!estadoF || (estadoF === '_abiertas' ? _letraAbierta(l) : l.estado === estadoF)))
-      .sort((a, b) => String(a.fecha_vencimiento || '').localeCompare(String(b.fecha_vencimiento || '')))
+    if (tit) tit.textContent = soloEmit ? 'Letras por Cobrar' : soloRecib ? 'Letras por Pagar' : 'Letras de Cambio'
+
+    let lista = aplicarFiltros('letras', [..._letrasCache], (l, k) => _testFiltroLetra(l, k))
+    if (qL) {
+      // Varias palabras = deben aparecer todas (ej: cotton usd cartera).
+      const pal = qL.split(/\s+/).filter(Boolean)
+      lista = lista.filter(l => { const t = _textoBusquedaLetra(l); return pal.every(x => t.includes(x)) })
+    }
+    lista.sort((a, b) => String(a.fecha_vencimiento || '').localeCompare(String(b.fecha_vencimiento || '')))
+    _letrasVista = lista   // lo que el resumen debe contar (no el DOM: al agrupar, las hijas pueden estar colapsadas)
 
     const tbody = document.getElementById('tbody-letras')
     if (!tbody) return
@@ -2561,7 +3356,21 @@ window.cargarLetras = async function () {
     // Quita de la selección las que ya no están abiertas
     for (const id of [..._letSel]) { const x = _letrasCache.find(z => z.id === id); if (!x || !_letraAbierta(x)) _letSel.delete(id) }
 
-    tbody.innerHTML = lista.map(l => {
+    tbody.innerHTML = estL.grupos.length
+      ? _letrasHtmlAgrupado(lista, estL.grupos, badgeEstado)
+      : lista.map(l => _letraFilaHTML(l, badgeEstado)).join('')
+    _letPintarResumen()
+    _letPintarSelTodas()
+    _letPintarBotonUnificar()
+  } catch (e) {
+    console.error('cargarLetras:', e)
+    showToast('Error al cargar letras: ' + e.message, 'danger')
+  }
+}
+
+/** Una fila <tr> de letra. Separada para reusarla al agrupar (2026-12-24). */
+function _letraFilaHTML(l, badgeEstado) {
+  return (l => {
       const _fila = (() => {
       const cuota = l.tipo === 'emitida'
         ? _cuotasCache.find(q => q.id === l.cuota_cobrar_id)
@@ -2597,47 +3406,72 @@ window.cargarLetras = async function () {
       // Texto buscable: todas las columnas visibles (sin HTML) + montos sin separador de miles
       const txt = (_fila.replace(/<[^>]+>/g, ' ') + ' ' + [l.monto, l.monto_pagado, _saldoLetra(l)].join(' ')).toLowerCase().replace(/\s+/g, ' ')
       return _fila.replace('<tr>', `<tr data-bsq="${_esc(txt)}" data-id="${l.id}">`)
-    }).join('')
-    window.filtrarLetras()
-    _letPintarBotonUnificar()
-  } catch (e) {
-    console.error('cargarLetras:', e)
-    showToast('Error al cargar letras: ' + e.message, 'danger')
+  })(l)
+}
+
+// ── Agrupación de letras con subtotal de saldo por moneda (2026-12-24) ─────
+const _letrasGruposAbiertos = new Set()
+let _letrasVista = []   // letras que pasaron el buscador en el último render
+
+function _letrasHtmlAgrupado(lista, claves, badgeEstado) {
+  const defs = claves.map(k => GRUPOS_LETRAS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(l => _letraFilaHTML(l, badgeEstado)).join('')
+    const mapa = new Map()
+    for (const l of filas) {
+      const k = String(def.valor(l) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(l)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _letrasGruposAbiertos.has(clave)
+      const porMon = {}
+      for (const l of hijas) { const m = l.moneda || 'PEN'; porMon[m] = (porMon[m] || 0) + _saldoLetra(l) }
+      const txtSaldo = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="letg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._letrasToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="11" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right; white-space:nowrap;">${txtSaldo}</td>
+        <td></td><td></td><td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
   }
+  return nodo(lista, 0, '')
+}
+
+window._letrasToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _letrasGruposAbiertos.has(clave) ? _letrasGruposAbiertos.delete(clave) : _letrasGruposAbiertos.add(clave)
+  window.cargarLetras()
 }
 
 /** Buscador general de la tabla de letras (AND de palabras, todas las columnas). */
-window.filtrarLetras = function () {
-  const q = (document.getElementById('let-buscar')?.value || '').toLowerCase().trim()
-  const palabras = q.split(/\s+/).filter(Boolean)
-  const tb = document.getElementById('tbody-letras')
-  if (!tb) return
-  let vis = 0, total = 0
-  tb.querySelectorAll('tr[data-bsq]').forEach(tr => {
-    total++
-    const ok = palabras.every(p => tr.dataset.bsq.includes(p))
-    tr.style.display = ok ? '' : 'none'
-    if (ok) vis++
-  })
-  let aviso = tb.querySelector('tr.let-sin-res')
-  if (palabras.length && !vis && total) {
-    if (!aviso) { aviso = document.createElement('tr'); aviso.className = 'let-sin-res'; tb.appendChild(aviso) }
-    aviso.innerHTML = `<td colspan="15" style="text-align:center; color:var(--text-secondary);">Ninguna letra coincide con "${_esc(q)}"</td>`
-  } else aviso?.remove()
-  _letPintarResumen()
-  _letPintarSelTodas()
-}
+/**
+ * Compatibilidad: el filtrado ya no oculta filas en el DOM, lo hace el
+ * buscador al re-renderizar (2026-12-24). Se conserva el nombre porque lo
+ * llaman otros puntos del módulo.
+ */
+window.filtrarLetras = function () { window.cargarLetras() }
 
 /** Resumen a la derecha de los filtros: N letras visibles y saldo por moneda. */
 function _letPintarResumen() {
   const box = document.getElementById('let-resumen'); if (!box) return
-  const filas = [...document.querySelectorAll('#tbody-letras tr[data-bsq]')].filter(tr => tr.style.display !== 'none')
   const porMon = {}
-  for (const tr of filas) {
-    const l = _letrasCache.find(x => x.id === Number(tr.dataset.id)); if (!l) continue
+  for (const l of (_letrasVista || [])) {
     const s = _saldoLetra(l); if (s > 0.005) _sumaMon(porMon, _monedaLetra(l), s)
   }
-  box.innerHTML = `<b>${filas.length}</b> letra(s)${Object.keys(porMon).length ? `<br>Saldo: ${Object.entries(porMon).map(([m, v]) => _fm(v, m)).join(' · ')}` : ''}`
+  const n = (_letrasVista || []).length
+  box.innerHTML = `<b>${n}</b> letra(s)${Object.keys(porMon).length ? `<br>Saldo: ${Object.entries(porMon).map(([m, v]) => _fm(v, m)).join(' · ')}` : ''}`
 }
 
 /** ☑ de la cabecera (simple): marca/desmarca TODO lo que se ve en la tabla (respeta el filtro). */
@@ -2691,7 +3525,7 @@ function _botonesLetra(id) {
 
 window.abrirModalNuevaLetra = async function () {
   await Promise.all([_cargarCuotas(), _cargarCuotasPagar()])
-  const hoy = new Date().toISOString().split('T')[0]
+  const hoy = hoyLima()
   document.getElementById('letTipo').value = 'emitida'
   document.getElementById('letObservaciones').value = ''
   document.getElementById('letFechaEmision').value = hoy
@@ -3124,7 +3958,7 @@ window.abrirModalLetraBanco = async function (id) {
   const sel = document.getElementById('letBancoSelect')
   const bancos = await cacheado('bancos', getBancos)
   sel.innerHTML = '<option value="">-- Selecciona --</option>' +
-    bancos.filter(b => b.activo !== false).map(b => `<option value="${b.id}">${_esc(b.nombre)} (${_esc(b.banco)})</option>`).join('')
+    cuentasParaCobroPago(bancos).map(b => `<option value="${b.id}">${_esc(b.nombre)} (${_esc(b.banco)})</option>`).join('')
   document.getElementById('letBancoNumOp').value = ''
   document.getElementById('letBancoComision').value = ''
 
@@ -3188,7 +4022,7 @@ window.confirmarLetraABanco = async function () {
 async function _registrarComisionBancariaLetra(letra, proveedorId, monto) {
   const user = await getCurrentUser()
   const prov = (await cacheado('suppliers', getSuppliers)).find(p => p.id === proveedorId)
-  const hoy = new Date().toISOString().split('T')[0]
+  const hoy = hoyLima()
 
   // Cuenta 679218 "COMISIONES BANCARIAS" ya existe en el plan de cuentas
   // (con movimiento en la apertura) — se usa si está, si no queda sin
@@ -3395,7 +4229,7 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Para reactivar: poner true.
 // ============================================================================
 // El interruptor vive en config-asientos-auto.js junto con los demás.
-import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=25'
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=34'
 const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
@@ -3426,7 +4260,7 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=25')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=34')
     const r = await contabilizarDocumento({
       origenTipo: 'cobro', origenId: cobro.id,
       doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
@@ -3469,7 +4303,7 @@ async function _aplicarEfectosPago(pago, cxp) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoPagoProveedor).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=25')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=34')
     const r = await contabilizarDocumento({
       origenTipo: 'pago_proveedor', origenId: pago.id,
       doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
@@ -3864,7 +4698,9 @@ window.abrirEditarCP = async function(tipo, id) {
     $('ecpObs').value        = reg.observaciones || ''
     $('ecpMedio').innerHTML  = _MEDIOS_CP[tipo].map(([v, t]) => `<option value="${v}">${t}</option>`).join('')
     $('ecpMedio').value      = reg.medio_pago || 'transferencia'
-    $('ecpBanco').innerHTML  = '<option value="">-- Sin banco --</option>' + _bancos.map(b =>
+    // Se conserva la cuenta ya guardada aunque sea caja: si desapareciera, el
+    // select caería en otra opción y al guardar movería el registro de cuenta.
+    $('ecpBanco').innerHTML  = '<option value="">-- Sin banco --</option>' + cuentasParaCobroPago(_bancos, reg.banco_id).map(b =>
       `<option value="${b.id}">${_esc(b.nombre)} — ${_esc(b.numero_cuenta || '')} (${b.moneda || ''})</option>`).join('')
     $('ecpBanco').value      = reg.banco_id || ''
     document.querySelectorAll('.ecp-solo-cobro').forEach(el => { el.style.display = esCobro ? '' : 'none' })
@@ -4335,7 +5171,7 @@ const _n = v => _r2(parseFloat(v) || 0)
 const _ESTADOS_ABIERTOS = ['cartera', 'banco', 'cobranza', 'parcial', 'protestada']
 const _letraAbierta = l => _ESTADOS_ABIERTOS.includes(l?.estado)
 const _saldoLetra = l => _letraAbierta(l) ? Math.max(0, _r2(_n(l.monto) - _n(l.monto_pagado))) : 0
-const _hoyISO = () => new Date().toISOString().split('T')[0]
+const _hoyISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // Lima, no UTC (2026-12-24): con toISOString, un registro hecho después de las 19:00 quedaba fechado al día siguiente.
 const _addDias = (iso, d) => { const f = new Date((iso || _hoyISO()) + 'T00:00:00'); f.setDate(f.getDate() + d); return f.toISOString().split('T')[0] }
 const _diasAtraso = (venc, fecha) => { const d = _diasEntre(venc, fecha || _hoyISO()); return d && d > 0 ? d : 0 }
 /** Moneda de la letra (y si faltara, la de su factura). Empresa bimoneda PEN/USD. */
@@ -5634,7 +6470,7 @@ async function _movDeLetra(l) {
 
 async function _numeroAsiento(asId) {
   if (!asId) return '—'
-  const { supabase } = await import('./supabase-client.js?v=25')
+  const { supabase } = await import('./supabase-client.js?v=34')
   const { data } = await supabase.from('journal_entries').select('numero_asiento').eq('id', asId).maybeSingle()
   return data?.numero_asiento || `#${asId}`
 }
@@ -6568,6 +7404,118 @@ async function _asientoSinME(reg) {
 // Un recibo puede agrupar varios vouchers del MISMO cliente. La vista agrupa
 // por N°, detecta HUECOS del correlativo (por prefijo) y N° repetidos en
 // clientes distintos (casi siempre error de tipeo).
+// ── Buscador estilo Odoo en Recibos de Cobranza (2026-12-24) ────────────────
+// La tabla YA viene agrupada por N° de recibo (un recibo puede pagar varias
+// facturas o letras, y cada una es un <tr>). Por eso los grupos del buscador
+// operan sobre el RECIBO, no sobre la línea: agrupar líneas sueltas rompería
+// la lectura del correlativo.
+let _recibosFilasCtx = []
+
+const FILTROS_RECIBOS = [
+  { key: 'o_cobro', label: 'De factura (cobro)', grupo: 'origen' },
+  { key: 'o_letra', label: 'De letra',           grupo: 'origen' },
+  { key: 'PEN', label: 'Soles (PEN)',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'multi',     label: 'Recibos con varias líneas', grupo: 'extra', sep: true },
+  { key: 'dup_cliente', label: '⛔ N° usado en clientes distintos', grupo: 'extra' },
+  { key: 'sin_banco', label: 'Sin banco registrado', grupo: 'extra' }
+]
+
+const GRUPOS_RECIBOS = [
+  { key: 'cliente', label: 'Cliente', valor: f => f.clientes.map(c => _nombreContacto(c)).join(' / ') || '(sin cliente)' },
+  { key: 'mes',     label: 'Mes',     valor: f => String(f.fecha || '').slice(0, 7) || '-' },
+  { key: 'moneda',  label: 'Moneda',  valor: f => f.monedas.join(' / ') || 'PEN' },
+  { key: 'prefijo', label: 'Prefijo del correlativo', valor: f => f.partes?.pref || '(sin prefijo)' },
+  { key: 'origen',  label: 'Origen',  valor: f => { const o = [...new Set(f.items.map(i => i.origen))]; return o.length > 1 ? 'Mixto' : (o[0] === 'cobro' ? 'Factura' : 'Letra') } }
+]
+
+const CAMPOS_RECIBOS = [
+  ...GRUPOS_RECIBOS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero', label: 'N° de recibo', valor: f => f.num || '' },
+  { key: 'fecha',  label: 'Fecha',        valor: f => f.fecha || '' },
+  { key: 'total',  label: 'Total del recibo', valor: f => String(f.total ?? '') },
+  { key: 'medio',  label: 'Medio de pago', valor: f => [...new Set(f.items.map(i => i.origen === 'cobro' ? (i.medio_pago || '') : (_MEDIOS_LETRA[i.medio] || i.medio || '')))].filter(Boolean).join(' / ') },
+  { key: 'banco',  label: 'Banco',         valor: f => [...new Set(f.items.map(i => _bancosMap[i.banco_id]?.nombre || ''))].filter(Boolean).join(' / ') }
+]
+
+function _testFiltroRecibo(f, key) {
+  if (key.startsWith('o_')) return f.items.some(i => i.origen === key.slice(2))
+  switch (key) {
+    case 'PEN': case 'USD': return f.monedas.includes(key)
+    case 'multi':       return f.items.length > 1
+    case 'dup_cliente': return f.clientes.length > 1
+    case 'sin_banco':   return f.items.some(i => !i.banco_id)
+    default: return true
+  }
+}
+
+function _montarBuscadorRecibos() {
+  montarBuscadorOdoo('recibosBuscadorHost', {
+    id: 'recibos',
+    placeholder: 'Buscar por N° de recibo, cliente, factura o letra...',
+    filtros: FILTROS_RECIBOS,
+    grupos: GRUPOS_RECIBOS,
+    campos: CAMPOS_RECIBOS,
+    rango: { label: '📅 Recibos entre', campo: f => f.fecha },
+    valoresDe: (key) => {
+      const def = CAMPOS_RECIBOS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const f of (_recibosFilasCtx || [])) { const v = def.valor(f); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.cargarRecibos()
+  })
+}
+
+const _recibosGruposAbiertos = new Set()
+
+function _recibosHtmlAgrupado(filas, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_RECIBOS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (lista, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return lista.map(f => filaHTML(f)).join('')
+    const mapa = new Map()
+    for (const f of lista) {
+      const k = String(def.valor(f) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(f)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _recibosGruposAbiertos.has(clave)
+      // Subtotal por moneda: un recibo en USD y otro en PEN no se suman.
+      const porMon = {}
+      for (const f of hijas) for (const i of f.items) {
+        const m = i.moneda || 'PEN'
+        porMon[m] = (porMon[m] || 0) + (parseFloat(i.importe) || 0)
+      }
+      const txt = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '—'
+      out += `<tr class="cxcg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._recibosToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="8" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length} recibo${hijas.length === 1 ? '' : 's'})</span>
+        </td>
+        <td style="text-align:right; white-space:nowrap;">${txt}</td>
+        <td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(filas, 0, '')
+}
+
+window._recibosToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _recibosGruposAbiertos.has(clave) ? _recibosGruposAbiertos.delete(clave) : _recibosGruposAbiertos.add(clave)
+  window.cargarRecibos()
+}
+
 window.cargarRecibos = async function () {
   const tbody = document.getElementById('tbody-recibos')
   const avisos = document.getElementById('recibos-avisos')
@@ -6576,9 +7524,6 @@ window.cargarRecibos = async function () {
   try {
     if (!_letrasCache.length) _letrasCache = await cacheado('letras_cambio', getLetrasCambio)
     if (!_cxcList.length) _cxcList = await cacheado('cuentas_cobrar', getCuentasCobrar)
-    const q = (document.getElementById('rec-buscar')?.value || '').toLowerCase().trim()
-    const desde = document.getElementById('rec-desde')?.value || ''
-    const hasta = document.getElementById('rec-hasta')?.value || ''
     const todos = await _todosLosRecibos()
     // Agrupar por N°
     const grupos = new Map()
@@ -6620,12 +7565,19 @@ window.cargarRecibos = async function () {
       dup.length ? `<div style="padding:8px 12px; border-left:3px solid var(--color-danger); background:var(--bg-secondary); border-radius:var(--radius-sm);">⛔ <b>${dup.length} N° usado(s) en clientes distintos</b>: ${dup.map(d => _esc(d.num)).join(', ')}</div>` : '',
       !huecos.length && !dup.length && filas.length ? '<div style="padding:8px 12px; border-left:3px solid var(--color-success); background:var(--bg-secondary); border-radius:var(--radius-sm);">✅ Correlativo sin huecos ni duplicados.</div>' : ''
     ].join('')
-    filas = filas.filter(f => (!desde || f.fecha >= desde) && (!hasta || f.fecha <= hasta)
-      && (!q || `${f.num} ${f.clientes.map(c => _nombreContacto(c)).join(' ')} ${f.items.map(i => desc(i).txt).join(' ')}`.toLowerCase().includes(q)))
-      .sort((a, b) => (b.partes?.pref || '').localeCompare(a.partes?.pref || '') || (b.partes?.num ?? 0) - (a.partes?.num ?? 0) || b.num.localeCompare(a.num))
+    // El buscador se monta con TODOS los recibos (los avisos de huecos y
+    // duplicados de arriba ya se calcularon sobre el total, sin filtrar).
+    _recibosFilasCtx = filas
+    _montarBuscadorRecibos()
+    const estR = estadoBuscador('recibos')
+    const q = String(estR.texto || '').toLowerCase().trim()
+    filas = aplicarFiltros('recibos', filas, (f, k) => _testFiltroRecibo(f, k))
+    if (q) filas = filas.filter(f => `${f.num} ${f.clientes.map(c => _nombreContacto(c)).join(' ')} ${f.items.map(i => desc(i).txt).join(' ')}`.toLowerCase().includes(q))
+    filas = filas.sort((a, b) => (b.partes?.pref || '').localeCompare(a.partes?.pref || '') || (b.partes?.num ?? 0) - (a.partes?.num ?? 0) || b.num.localeCompare(a.num))
     document.getElementById('recibos-total').textContent = `${filas.length} recibo(s)`
     if (!filas.length) { tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">Sin recibos para los filtros</td></tr>'; return }
-    tbody.innerHTML = filas.map(f => {
+    // Las líneas de UN recibo. Separado para reusarlo al agrupar (2026-12-24).
+    const _reciboFilaHTML = (f) => {
       const malo = f.clientes.length > 1
       return f.items.map((i, k) => {
         const d = desc(i)
@@ -6642,7 +7594,10 @@ window.cargarRecibos = async function () {
           <td><span class="badge ${i.origen === 'cobro' ? 'badge-secondary' : 'badge-warning'}">${i.origen === 'cobro' ? 'Factura' : 'Letra'}</span></td>
         </tr>`
       }).join('')
-    }).join('')
+    }
+    tbody.innerHTML = estR.grupos.length
+      ? _recibosHtmlAgrupado(filas, estR.grupos, _reciboFilaHTML)
+      : filas.map(_reciboFilaHTML).join('')
   } catch (e) {
     console.error('cargarRecibos:', e)
     tbody.innerHTML = `<tr><td colspan="9" style="color:var(--color-danger);">Error: ${_esc(e.message)}</td></tr>`

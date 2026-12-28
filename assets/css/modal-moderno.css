@@ -426,6 +426,18 @@ body.ui-moderna .modal .pp-drop-link { display: inline !important; text-transfor
 .hcx-v { font-size: .98rem; line-height: 1.35; font-weight: 600; word-break: break-word; }
 .hcx-v small { font-weight: 400; color: var(--text-secondary); }
 .hcx-sub { font-size: .8rem; color: var(--text-secondary); margin-top: 2px; }
+/* Enlace-botón dentro de un tile: se ve como link pero es <button>, para que
+   window.conCarga pueda bloquearlo y mostrarle la rueda mientras carga. */
+.hc-lnk { background: none; border: 0; padding: 0; font: inherit; color: var(--color-info, #3b82f6);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.hc-lnk:hover { color: var(--color-primary-light, #60a5fa); }
+.hc-lnk.btn-cargando { text-decoration: none; cursor: progress; }
+/* «?» de ayuda en cada etapa de la línea de tiempo → abre el manual en su paso */
+.tl-ayuda { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+  margin-left: 5px; padding: 0; border: 1px solid var(--border-color); border-radius: 50%;
+  background: transparent; color: var(--text-secondary); font-size: .66rem; font-weight: 700;
+  line-height: 1; cursor: pointer; vertical-align: 1px; }
+.tl-ayuda:hover { background: var(--color-info, #3b82f6); border-color: var(--color-info, #3b82f6); color: #fff; }
 .hcx-hero { display: flex; align-items: center; gap: 12px; }
 .hcx-av { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 1.2rem; color: #fff; background: linear-gradient(135deg, var(--color-primary,#6366f1), #8b5cf6); box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary,#6366f1) 40%, transparent); }
 .hcx-hb { flex: 1; min-width: 0; }
@@ -729,6 +741,8 @@ body.ui-moderna .modal .pp-drop-link { display: inline !important; text-transfor
 .hcx-menu-b { position: absolute; right: 0; top: 34px; z-index: 40; min-width: 200px; padding: 5px; border-radius: 12px; background: var(--bg-secondary, #1b2230); border: 1px solid var(--border-color); box-shadow: 0 10px 28px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 2px; }
 .hcx-mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-primary); font-size: .82rem; font-weight: 600; text-align: left; cursor: pointer; }
 .hcx-mi:hover { background: rgba(59,130,246,.16); }
+.hcx-mi-peligro { color: var(--color-danger, #dc2626); }
+.hcx-mi-peligro:hover { background: rgba(220,38,38,.16); }
 
 /* Historial por carpeta: barra de orden de las filas agrupadas */
 .hc-ord { display:flex; gap:12px; align-items:center; padding:4px 13px; font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; color:var(--text-secondary); }

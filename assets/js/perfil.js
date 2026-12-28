@@ -1,6 +1,6 @@
-import { fechaDMY } from './helpers.js?v=25'
-import { renderMultiempresa } from './multiempresa-config.js?v=25'
-import { renderTenants, esSuperadmin } from './tenants.js?v=25'
+import { fechaDMY } from './helpers.js?v=34'
+import { renderMultiempresa } from './multiempresa-config.js?v=34'
+import { renderTenants, esSuperadmin } from './tenants.js?v=34'
 // ============================================================================
 // PERFIL.JS — Mi Perfil (para todos los usuarios)
 // ============================================================================
@@ -11,14 +11,15 @@ import { renderTenants, esSuperadmin } from './tenants.js?v=25'
 // `data-solo-admin` y solo se muestra si el rol es admin.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=25'
-import { getCurrentUser, logout } from './auth-supabase.js?v=25'
-import { getVentas, getCompras, getJournalEntries } from './supabase-data.js?v=25'
-import { showToast, formatNumber } from './helpers.js?v=25'
-import { initModuleNavDropdowns } from './main.js?v=25'
-import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=25'
-import { cacheado, invalidarTodo } from './data-cache.js?v=25'
-import { renderComandos } from './comandos.js?v=25'
+import { supabase } from './supabase-client.js?v=34'
+import { getCurrentUser, logout } from './auth-supabase.js?v=34'
+import { getVentas, getCompras, getJournalEntries } from './supabase-data.js?v=34'
+import { showToast, formatNumber } from './helpers.js?v=34'
+import { initModuleNavDropdowns } from './main.js?v=34'
+import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=34'
+import { cacheado, invalidarTodo } from './data-cache.js?v=34'
+import { renderComandos } from './comandos.js?v=34'
+import { renderAuditoria } from './auditoria-log.js?v=34'
 
 const MODULO = 'perfil'
 
@@ -36,6 +37,7 @@ const MODULOS_DISPONIBLES = [
 let _user = null
 let _actividadCargada = false
 let _comandosCargados = false
+let _auditoriaCargada = false
 
 document.addEventListener('DOMContentLoaded', async () => {
   try {
@@ -79,6 +81,7 @@ function initTabs() {
       document.getElementById(`tab-${nombre}`)?.classList.add('active')
       if (nombre === 'actividad') cargarActividad()
       if (nombre === 'comandos') cargarComandos()
+      if (nombre === 'auditoria') cargarAuditoria()
       if (nombre === 'multiempresa') renderMultiempresa('perfil-multiempresa-container')
       if (nombre === 'tenants') renderTenants('perfil-tenants-container')
     })
@@ -90,6 +93,14 @@ function initTabs() {
 
 // El botón "Comandos" vive fuera del grupo "Perfil", así que initModuleNavDropdowns
 // ya lo trata como un tab-btn normal (ver main.js) — no requiere manejo especial aquí.
+// Lazy igual que Comandos/Actividad: el log puede ser grande, no se consulta
+// hasta que alguien abre la pestaña.
+function cargarAuditoria() {
+  if (_auditoriaCargada) return
+  _auditoriaCargada = true
+  renderAuditoria('perfil-auditoria-container')
+}
+
 function cargarComandos() {
   if (_comandosCargados) return
   _comandosCargados = true

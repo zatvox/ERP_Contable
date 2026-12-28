@@ -26,10 +26,10 @@
 //  5. NO TOCA SALDOS. El archivo trae estructura, no importes. Los saldos y
 //     los asientos quedan intactos.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=25'
-import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=25'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=34'
+import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=34'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -49,13 +49,32 @@ export const CAMPOS = [
   { campo: 'conciliacion', etiqueta: 'Permitir conciliación',  requerido: false,
     alias: ['permitir conciliacion', 'permitir conciliación', 'conciliacion', 'conciliación', 'conciliable'] },
   { campo: 'destino',      etiqueta: 'Aplica asiento de destino', requerido: false,
-    alias: ['aplica asiento de destino', 'asiento de destino', 'aplica destino', 'destino'] },
+    alias: ['aplica asiento de destino', 'asiento de destino', 'aplica destino', 'destino',
+            'diario para destinos', 'diario de destinos'] },
   { campo: 'destinoDebe',  etiqueta: 'Cuenta de destino Debe', requerido: false,
-    alias: ['cuenta de destino debe', 'cuentas de destino debe', 'destino debe', 'cuenta destino debe'] },
+    alias: ['cuenta de destino debe', 'cuentas de destino debe', 'destino debe', 'cuenta destino debe',
+            'codigo al debe', 'código al debe', 'cod al debe'] },
   { campo: 'destinoHaber', etiqueta: 'Cuenta de destino Haber', requerido: false,
-    alias: ['cuenta de destino haber', 'cuentas de destino haber', 'destino haber', 'cuenta destino haber'] },
+    alias: ['cuenta de destino haber', 'cuentas de destino haber', 'destino haber', 'cuenta destino haber',
+            'codigo al haber', 'código al haber', 'cod al haber'] },
+  // Las denominaciones de destino no se guardan: sirven para CONTRASTAR que el
+  // código de destino apunta de verdad a la cuenta que el contador nombró. Sin
+  // esto, un código mal tecleado apunta a otra cuenta real y nadie se entera.
+  { campo: 'destinoDebeNom',  etiqueta: 'Denominación al Debe',  requerido: false,
+    alias: ['denominacion al debe', 'denominación al debe', 'nombre al debe'] },
+  { campo: 'destinoHaberNom', etiqueta: 'Denominación al Haber', requerido: false,
+    alias: ['denominacion al haber', 'denominación al haber', 'nombre al haber'] },
   { campo: 'tipo',         etiqueta: 'Tipo',                   requerido: false,
     alias: ['tipo', 'tipo de cuenta', 'clase', 'type'] },
+  { campo: 'categoria',    etiqueta: 'Categoría de elemento',  requerido: false,
+    alias: ['categoria de elemento', 'categoría de elemento', 'categoria', 'categoría',
+            'categoria de balance', 'categoría de balance'] },
+  { campo: 'naturaleza',   etiqueta: 'Naturaleza',             requerido: false,
+    alias: ['naturaleza', 'naturaleza de saldo', 'naturaleza del saldo', 'saldo'] },
+  { campo: 'tercero',      etiqueta: 'Requiere tercero',       requerido: false,
+    alias: ['requiere tercero', 'requiere terceros', 'exige tercero', 'tercero'] },
+  { campo: 'imputable',    etiqueta: 'Imputable',              requerido: false,
+    alias: ['imputable', 'es imputable', 'recibe asientos', 'movimiento'] },
   { campo: 'padre',        etiqueta: 'Código padre',           requerido: false,
     alias: ['codigo padre', 'código padre', 'cuenta padre', 'padre', 'parent'] },
   { campo: 'nivel',        etiqueta: 'Nivel',                  requerido: false,
@@ -84,6 +103,9 @@ export function mapearColumnas(encabezados) {
 
 const SI = v => ['true', 'si', 'sí', 'x', '1', 'verdadero'].includes(String(v ?? '').trim().toLowerCase())
 
+/** ¿El archivo trae denominaciones de destino en alguna fila? */
+const _tieneNomDestino = filas => filas.some(f => f.destinoDebeNom || f.destinoHaberNom)
+
 /**
  * Deduce la moneda de la cuenta.
  *
@@ -95,7 +117,7 @@ const SI = v => ['true', 'si', 'sí', 'x', '1', 'verdadero'].includes(String(v ?
 function _moneda(nombre, colMoneda) {
   const n = ' ' + norm(nombre) + ' '
   const porNombre = / ME $/.test(n) || / M E $/.test(n) ? 'USD'
-                  : / MN $/.test(n) ? 'PEN' : null
+                  : / MN $/.test(n) || / M N $/.test(n) ? 'PEN' : null
   let col = String(colMoneda || '').trim().toUpperCase() || null
   if (col === 'SOLES' || col === 'S/' || col === 'PEN' || col === 'MN') col = 'PEN'
   else if (['USD', 'DOLARES', 'DÓLARES', 'US$', 'ME'].includes(col)) col = 'USD'
@@ -104,7 +126,7 @@ function _moneda(nombre, colMoneda) {
 }
 
 /** Quita el sufijo MN/ME para poder emparejar las dos caras de un par. */
-const baseBimoneda = nombre => norm(nombre).replace(/\s+(MN|ME|M E)$/, '').trim()
+const baseBimoneda = nombre => norm(nombre).replace(/\s+(MN|ME|M E|M N)$/, '').trim()
 
 export async function leerArchivoPlan(file, mapaManual = null) {
   const XLSX = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
@@ -154,15 +176,39 @@ export async function leerArchivoPlan(file, mapaManual = null) {
     if (/\(copia\)/i.test(nombre)) obs.push({ tipo: 'aviso', linea, msg: `${codigo} "${nombre}": el nombre quedó marcado como copia.` })
 
     const col = i => (i != null ? String(r[i] ?? '').trim() : '')
+    const dDebe  = col(mapa.destinoDebe)  || null
+    const dHaber = col(mapa.destinoHaber) || null
+
+    // "Aplica destino" puede venir como Sí/No o como el NOMBRE DEL DIARIO
+    // ("Destinos de cuentas de gasto"). Cualquier texto que no sea un "no"
+    // cuenta como sí; y si no hay columna pero sí hay cuenta de destino, la
+    // propia cuenta es la declaración.
+    const crudoDestino = col(mapa.destino)
+    const porColumna = mapa.destino != null
+      ? (SI(crudoDestino) || !!(crudoDestino && !['no', 'n', 'false', '0'].includes(crudoDestino.toLowerCase())))
+      : false
+    // Tener cuenta de destino ES declararlo: si la columna quedó vacía pero la
+    // fila dice a qué cuenta va, se respeta la cuenta y se avisa de la
+    // contradicción, en vez de perder el destino en silencio.
+    const destino = porColumna || !!(dDebe || dHaber)
+    const destinoSoloPorCuenta = !porColumna && !!(dDebe || dHaber)
+
     const fila = {
       linea, codigo, nombre,
       moneda: mon.moneda,
       conciliacion: mapa.conciliacion != null ? SI(r[mapa.conciliacion]) : false,
-      destino:      mapa.destino != null ? SI(r[mapa.destino]) : false,
-      destinoDebe:  col(mapa.destinoDebe)  || null,
-      destinoHaber: col(mapa.destinoHaber) || null,
+      destino,
+      destinoDebe:  dDebe,
+      destinoHaber: dHaber,
+      destinoDebeNom:  col(mapa.destinoDebeNom)  || null,
+      destinoHaberNom: col(mapa.destinoHaberNom) || null,
+      destinoSoloPorCuenta,
       padre:        col(mapa.padre) || null,
-      tipoArchivo:  col(mapa.tipo)
+      tipoArchivo:  col(mapa.tipo),
+      categoria:    col(mapa.categoria),
+      naturaleza:   col(mapa.naturaleza),
+      tercero:      mapa.tercero   != null ? SI(r[mapa.tercero])   : null,
+      imputable:    mapa.imputable != null ? SI(r[mapa.imputable]) : null
     }
     vistos.set(codigo, fila)
     filas.push(fila)
@@ -188,19 +234,68 @@ export async function leerArchivoPlan(file, mapaManual = null) {
     obs.push({ tipo: 'error',
       msg: `${destinoInexistente.length} cuenta(s) de destino no existen en el propio archivo: ${destinoInexistente.slice(0, 5).join(' · ')}${destinoInexistente.length > 5 ? ' …' : ''}` })
   }
+  // ── La denominación de destino tiene que ser la de esa cuenta ────────────
+  // Es la única validación que caza un código de destino BIEN FORMADO pero
+  // equivocado: apunta a una cuenta que existe, así que la prueba de
+  // "existe en el archivo" lo deja pasar, y el asiento de destino termina
+  // cargando a otra cuenta real sin que nadie lo note.
+  const porCodigo = new Map(filas.map(f => [f.codigo, f.nombre]))
+  const desalineados = []   // el código apunta a OTRA cuenta: error
+  const recortados = []     // el nombre está truncado o con un typo: solo aviso
+  for (const f of filas) {
+    for (const [lado, cod, nom] of [['Debe', f.destinoDebe, f.destinoDebeNom],
+                                    ['Haber', f.destinoHaber, f.destinoHaberNom]]) {
+      if (!cod || !nom || !porCodigo.has(cod)) continue
+      const real = porCodigo.get(cod)
+      const a = norm(real), b = norm(nom)
+      if (a === b) continue
+      // Un nombre cortado o con un dedazo sigue nombrando a la misma cuenta;
+      // lo que delata un código equivocado es que no se parezcan en nada.
+      const corto = a.startsWith(b) || b.startsWith(a)
+      if (corto) recortados.push({ de: f.codigo, lado, cod, dice: nom, real })
+      else desalineados.push({ de: f.codigo, lado, cod, dice: nom, real })
+    }
+  }
+  if (recortados.length) {
+    obs.push({ tipo: 'aviso',
+      msg: `${recortados.length} denominación(es) de destino están escritas a medias respecto del nombre real de esa cuenta (ej. ${recortados[0].cod}: el archivo pone "${recortados[0].dice}" y la cuenta se llama "${recortados[0].real}"). El código apunta bien; solo conviene corregir el texto.` })
+  }
+  if (desalineados.length) {
+    const agr = new Map()
+    for (const d of desalineados) agr.set(d.cod, (agr.get(d.cod) || 0) + 1)
+    const top = [...agr.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([c, n]) => `${c} (${n} cuenta${n > 1 ? 's' : ''})`).join(', ')
+    obs.push({ tipo: 'error',
+      msg: `${desalineados.length} cuenta(s) de destino tienen un código que NO corresponde a la denominación escrita al lado. Ej.: ${desalineados[0].de} manda el ${desalineados[0].lado} a ${desalineados[0].cod}, que el archivo nombra "${desalineados[0].dice}" pero en realidad es "${desalineados[0].real}". Los más repetidos: ${top}. Corrige los códigos antes de importar: existen, así que ninguna otra validación los detiene.` })
+  }
+  const sinNombreDestino = conDestino.filter(f => (f.destinoDebe && !f.destinoDebeNom) || (f.destinoHaber && !f.destinoHaberNom)).length
+  if (sinNombreDestino && (_tieneNomDestino(filas))) {
+    obs.push({ tipo: 'aviso',
+      msg: `${sinNombreDestino} cuenta(s) traen el código de destino sin su denominación al lado, así que ese código no se pudo contrastar.` })
+  }
   if (conDestino.length) {
     obs.push({ tipo: 'info', msg: `${conDestino.length} cuenta(s) con asiento de destino, ${conDestino.length - sinPar.length} con sus dos contrapartidas completas.` })
   }
 
+  const soloPorCuenta = filas.filter(f => f.destinoSoloPorCuenta).length
+  if (soloPorCuenta && mapa.destino != null) {
+    obs.push({ tipo: 'aviso',
+      msg: `${soloPorCuenta} cuenta(s) traen cuenta de destino pero dejaron vacía la columna que lo activa. Se toman como que sí aplican destino, porque la cuenta está declarada; si alguna no debía espejarse, bórrale la cuenta de destino.` })
+  }
+
   const sinMoneda = filas.filter(f => !f.moneda).length
-  if (sinMoneda) obs.push({ tipo: 'aviso', msg: `${sinMoneda} cuenta(s) no declaran moneda ni en la columna ni en el nombre. Se asumen en soles.` })
+  if (sinMoneda) {
+    obs.push({ tipo: 'info',
+      msg: `${sinMoneda} cuenta(s) no declaran moneda y quedan en soles. Es lo normal: la columna Moneda solo se llena en las cuentas que de verdad se llevan en dos monedas.` })
+  }
 
   // ── Huérfanas: una cuenta de 7 dígitos debería colgar de la de 5 ──────────
   const codigos = new Set(filas.map(f => f.codigo))
-  const huerfanas = filas.filter(f => f.codigo.length > 5 && !codigos.has(f.codigo.slice(0, 5)))
+  const huerfanas = filas.filter(f => f.codigo.length > 2 && !f.padre
+    && !codigos.has(f.codigo.slice(0, f.codigo.length - 1)))
   if (huerfanas.length) {
     obs.push({ tipo: 'aviso',
-      msg: `${huerfanas.length} cuenta(s) no tienen su cuenta de agrupación de 5 dígitos en el archivo (ej. ${huerfanas.slice(0, 3).map(f => f.codigo).join(', ')}). El importador las crea para que el árbol no quede colgando.` })
+      msg: `${huerfanas.length} cuenta(s) no tienen en el archivo su cuenta de agrupación inmediata (ej. ${huerfanas.slice(0, 3).map(f => f.codigo).join(', ')}). El importador las cuelga del ancestro más cercano que sí exista, para que el árbol no quede colgando.` })
   }
 
   // ── Pares bimoneda ────────────────────────────────────────────────────────
@@ -321,7 +416,19 @@ export async function simularImportacion(empresaIds) {
 // ════════════════════════════════════════════════════════════════════════════
 
 /** Clasificación mínima derivada del código, al estilo del resto del ERP. */
-function _clasificar(codigo, nombre) {
+/**
+ * Clasifica una cuenta. El elemento del PCGE da el valor por DEFECTO, pero si
+ * el archivo del contador declara Tipo, Categoría o Naturaleza, manda el
+ * archivo: deducir del elemento invierte el signo de las contra-cuentas
+ * (19x deterioro, 29x desvalorización, 36x y 39x depreciación acumulada son
+ * ACREEDORAS dentro de elementos deudores) y eso descuadra el Balance de
+ * Comprobación y los estados financieros.
+ *
+ * `codigos` es el conjunto de códigos del archivo: con él el padre se busca
+ * recortando un dígito a la vez, para que el árbol encadene 2→3→4→5→6 en vez
+ * de saltar siempre al de 5 o al de 2 dígitos.
+ */
+function _clasificar(codigo, nombre, fila = null, codigos = null) {
   const el = codigo[0]
   const porElemento = {
     '0': ['Orden', 'Orden', 'deudor'],
@@ -335,14 +442,41 @@ function _clasificar(codigo, nombre) {
     '8': ['Resultado', 'Resultado', 'acreedor'],
     '9': ['Orden', 'Orden', 'deudor']
   }
-  const [tipo, categoria, naturaleza] = porElemento[el] || ['Otro', 'Balance', 'deudor']
+  let [tipo, categoria, naturaleza] = porElemento[el] || ['Otro', 'Balance', 'deudor']
+
+  // Lo que diga el archivo pisa a lo deducido.
+  if (fila?.tipoArchivo)  tipo = fila.tipoArchivo
+  if (fila?.categoria)    categoria = fila.categoria
+  if (fila?.naturaleza) {
+    const n = norm(fila.naturaleza)
+    if (n.startsWith('ACREED') || n === 'HABER') naturaleza = 'acreedor'
+    else if (n.startsWith('DEUD') || n === 'DEBE') naturaleza = 'deudor'
+    else naturaleza = fila.naturaleza.toLowerCase()
+  }
+
+  // Padre: el ancestro más cercano que exista de verdad en el archivo.
+  let padre = fila?.padre || null
+  if (!padre && codigo.length > 2) {
+    if (codigos) {
+      for (let n = codigo.length - 1; n >= 2; n--) {
+        const cand = codigo.slice(0, n)
+        if (codigos.has(cand)) { padre = cand; break }
+      }
+    } else {
+      padre = codigo.slice(0, codigo.length - 1)
+    }
+  }
+
   return {
     tipo, categoria_balance: categoria, naturaleza_saldo: naturaleza,
     nivel: Math.min(codigo.length, 9),
-    codigo_padre: codigo.length > 2 ? codigo.slice(0, codigo.length > 5 ? 5 : 2) : null,
+    codigo_padre: padre,
     grupo_reporte: tipo, subgrupo: codigo.slice(0, 2), subgrupo_fino: codigo.slice(0, Math.min(4, codigo.length))
   }
 }
+
+/** Todos los códigos del archivo cargado, para resolver padres. */
+const _codigosArchivo = () => new Set((_archivo?.filas || []).map(f => f.codigo))
 
 export async function aplicarImportacion({ desactivarAusentes = true, crearAgrupaciones = true } = {}) {
   if (!_sim) throw new Error('Primero corre la simulación.')
@@ -358,10 +492,15 @@ export async function aplicarImportacion({ desactivarAusentes = true, crearAgrup
       // ── a) Altas ────────────────────────────────────────────────────────
       let aCrear = emp.nuevas.slice()
       if (crearAgrupaciones) {
-        const yaHay = new Set([...aCrear.map(f => f.codigo)])
+        // Se crea la cadena completa de agrupaciones que falte, no solo la de
+        // 5 dígitos: con un plan de 2 a 6 dígitos el árbol se corta en cualquier
+        // nivel y una cuenta sin padre no aparece en los reportes jerárquicos.
+        const delArchivo = _codigosArchivo()
+        const yaHay = new Set([...aCrear.map(f => f.codigo), ...emp.existentes || []])
         for (const h of _archivo.huerfanas) {
-          const padre = h.codigo.slice(0, 5)
-          if (!yaHay.has(padre)) {
+          for (let n = h.codigo.length - 1; n >= 2; n--) {
+            const padre = h.codigo.slice(0, n)
+            if (delArchivo.has(padre) || yaHay.has(padre)) break
             yaHay.add(padre)
             aCrear.push({ codigo: padre, nombre: `(agrupación) ${padre}`, moneda: null, _generada: true })
           }
@@ -374,7 +513,8 @@ export async function aplicarImportacion({ desactivarAusentes = true, crearAgrup
           aplica_destino: !!f.destino,
           cuenta_destino_debe: f.destinoDebe || null,
           cuenta_destino_haber: f.destinoHaber || null,
-          saldo_debe: 0, saldo_haber: 0, activo: true, ..._clasificar(f.codigo, f.nombre)
+          saldo_debe: 0, saldo_haber: 0, activo: true,
+          ..._clasificar(f.codigo, f.nombre, f, _codigosArchivo())
         }))
         const { error } = await supabase.from('plan_cuentas').insert(lote)
         if (error) throw new Error(`Al crear cuentas de ${emp.empresa}: ${error.message}`)
@@ -435,32 +575,86 @@ export async function descargarPlantillaPlan() {
   const XLSX = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
   const wb = XLSX.utils.book_new()
 
-  const ejemplo = [
-    { 'Código': '10',      'Nombre de la cuenta': 'EFECTIVO Y EQUIVALENTES DE EFECTIVO', 'Moneda': '', 'Permitir conciliación': 'No', 'Aplica asiento de destino': 'No', 'Cuenta de destino Debe': '', 'Cuenta de destino Haber': '' },
-    { 'Código': '10111',   'Nombre de la cuenta': 'Caja',                                 'Moneda': '', 'Permitir conciliación': 'No', 'Aplica asiento de destino': 'No', 'Cuenta de destino Debe': '', 'Cuenta de destino Haber': '' },
-    { 'Código': '1011101', 'Nombre de la cuenta': 'Caja Principal MN',                    'Moneda': 'PEN', 'Permitir conciliación': 'Sí', 'Aplica asiento de destino': 'No', 'Cuenta de destino Debe': '', 'Cuenta de destino Haber': '' },
-    { 'Código': '1011102', 'Nombre de la cuenta': 'Caja Principal ME',                    'Moneda': 'USD', 'Permitir conciliación': 'Sí', 'Aplica asiento de destino': 'No', 'Cuenta de destino Debe': '', 'Cuenta de destino Haber': '' },
-    { 'Código': '6361100', 'Nombre de la cuenta': 'Energía eléctrica',                    'Moneda': 'PEN', 'Permitir conciliación': 'No', 'Aplica asiento de destino': 'Sí', 'Cuenta de destino Debe': '9410000', 'Cuenta de destino Haber': '7911100' }
+  // Las 5 primeras columnas son la estructura; las 4 de destino son el espejo
+  // a la clase 9; las 4 últimas son las que el sistema necesita para trabajar
+  // solo (validar el tercero del PLE, abrir el conciliador, bloquear el
+  // asiento contra una agrupación y no invertir el signo de las contra-cuentas).
+  const COLS = [
+    'Código', 'Nombre de la cuenta', 'Moneda', 'Tipo', 'Categoría de elemento',
+    'Diario para destinos', 'Código al Debe', 'Denominación al Debe',
+    'Código al Haber', 'Denominación al Haber',
+    'Naturaleza', 'Imputable', 'Requiere tercero', 'Permitir conciliación'
   ]
-  const ws = XLSX.utils.json_to_sheet(ejemplo)
-  ws['!cols'] = [{ wch: 12 }, { wch: 46 }, { wch: 9 }, { wch: 20 }, { wch: 24 }, { wch: 22 }, { wch: 22 }]
+  const F = (...v) => Object.fromEntries(COLS.map((c, i) => [c, v[i] ?? '']))
+
+  const ejemplo = [
+    F('10',     'EFECTIVO Y EQUIVALENTES DE EFECTIVO', '',    'Banco y efectivo', 'Balance',
+      '', '', '', '', '', 'Deudora',   'No', 'No', 'No'),
+    F('101',    'CAJA',                                 '',    'Banco y efectivo', 'Balance',
+      '', '', '', '', '', 'Deudora',   'No', 'No', 'No'),
+    F('101111', 'CAJA M.N.',                            'PEN', 'Banco y efectivo', 'Balance',
+      '', '', '', '', '', 'Deudora',   'Sí', 'No', 'Sí'),
+    F('101112', 'CAJA M.E.',                            'USD', 'Banco y efectivo', 'Balance',
+      '', '', '', '', '', 'Deudora',   'Sí', 'No', 'Sí'),
+    F('121211', 'FACTURAS, BOLETAS Y OTROS COMPROBANTES POR COBRAR M.N.', 'PEN', 'Por cobrar', 'Balance',
+      '', '', '', '', '', 'Deudora',   'Sí', 'Sí', 'Sí'),
+    F('391311', 'DEPRECIACIÓN ACUMULADA - EDIFICACIONES', '',   'Depreciación', 'Balance',
+      '', '', '', '', '', 'Acreedora', 'Sí', 'No', 'No'),
+    F('621111', 'SUELDOS Y SALARIOS',                   '',    'Gastos', 'Naturaleza y Función',
+      'Destinos de cuentas de gasto', '911101', 'SUELDOS', '791111', 'CARGAS IMPUTABLES A CUENTAS DE COSTOS Y GASTOS',
+      'Deudora', 'Sí', 'No', 'No')
+  ]
+  const ws = XLSX.utils.json_to_sheet(ejemplo, { header: COLS })
+  ws['!cols'] = [{ wch: 11 }, { wch: 50 }, { wch: 8 }, { wch: 19 }, { wch: 21 },
+                 { wch: 28 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 },
+                 { wch: 12 }, { wch: 11 }, { wch: 16 }, { wch: 20 }]
   XLSX.utils.book_append_sheet(wb, ws, 'PLAN')
 
   const ins = [
     ['PLANTILLA DEL PLAN DE CUENTAS'],
     [''],
-    ['Llena la hoja PLAN con todas las cuentas. Una fila por cuenta.'],
-    ['La primera fila son los encabezados: no la borres.'],
+    ['Llena la hoja PLAN con todas las cuentas, una fila por cuenta, incluidas las de agrupación.'],
+    ['La primera fila son los encabezados: no la borres ni cambies su orden.'],
     [''],
-    ['COLUMNA', 'OBLIGATORIA', 'QUÉ VA'],
-    ['Código', 'Sí', 'Solo dígitos. Las de 5 dígitos son de agrupación; las más largas son las que reciben los asientos.'],
-    ['Nombre de la cuenta', 'Sí', 'Cómo se llama. Si manejas la misma cuenta en dos monedas, termina el nombre en MN o ME.'],
-    ['Moneda', 'No', 'PEN o USD. Déjala vacía en las cuentas de agrupación. Si la dejas vacía en una cuenta operativa, se asume PEN.'],
-    ['Permitir conciliación', 'No', 'Sí / No. Marca Sí en bancos y en cuentas por cobrar y pagar.'],
-    ['Aplica asiento de destino', 'No', 'Sí / No. Marca Sí en las cuentas de gasto que se espejan a la clase 9.'],
-    ['Cuenta de destino Debe', 'No', 'Solo si la anterior dice Sí: el código de la cuenta de clase 9 que recibe el Debe.'],
-    ['Cuenta de destino Haber', 'No', 'Solo si la anterior dice Sí: el código que recibe el Haber, normalmente una 79.'],
-    ['Código padre', 'No', 'Si tu plan lo trae. Si no, se deduce del propio código.'],
+    ['COLUMNA', 'OBLIGATORIA', 'QUÉ VA', 'PARA QUÉ LA USA EL SISTEMA'],
+
+    ['Código', 'Sí', 'Solo dígitos, de 2 a 9. La jerarquía sale del propio código: 10 → 101 → 1011 → 10111 → 101111.',
+     'Arma el árbol del plan y el orden de todos los reportes.'],
+    ['Nombre de la cuenta', 'Sí', 'Cómo se llama. Si la misma cuenta se lleva en dos monedas, termina el nombre en M.N. o M.E.',
+     'Es lo que se ve en los selectores y en el Libro Diario.'],
+    ['Moneda', 'No', 'PEN o USD. Llénala SOLO en las cuentas que de verdad se llevan en dos monedas (normalmente elementos 1 y 4). El resto se asume PEN.',
+     'Empareja la cara MN con la ME para que el motor mande cada documento a la cuenta de su moneda sin preguntar.'],
+    ['Tipo', 'No', 'Banco y efectivo · Por cobrar · Por pagar · Activos circulantes · Activos fijos · Depreciación · Capital · Gastos · Costo de ingresos · Ingreso · Otro ingreso · Prepagos · Pasivos circulantes · Fuera de balance.',
+     'Agrupa las cuentas en el Balance y el Estado de Resultados.'],
+    ['Categoría de elemento', 'No', 'Balance · Naturaleza · Función · Naturaleza y Función · Ninguno.',
+     'Decide en qué libro y en qué columna del PLE entra cada cuenta.'],
+
+    [''],
+    ['ASIENTO DE DESTINO (el espejo de la clase 9)'],
+    ['Diario para destinos', 'No', 'El nombre del diario, o simplemente Sí. Vacío = esta cuenta no se espeja.',
+     'Enciende el asiento de destino automático para esa cuenta.'],
+    ['Código al Debe', 'No', 'El código EXACTO de la cuenta de clase 9 que recibe el cargo.',
+     'Es la cuenta que se carga en el asiento de destino.'],
+    ['Denominación al Debe', 'No', 'El nombre de esa misma cuenta, copiado tal cual del plan.',
+     'CONTROL: el importador compara el nombre contra el código. Si no coinciden, avisa. Es lo único que caza un código bien escrito pero equivocado — ese código existe, así que ninguna otra revisión lo detiene.'],
+    ['Código al Haber', 'No', 'Normalmente la 79 de cargas imputables.',
+     'Es la cuenta que se abona en el asiento de destino.'],
+    ['Denominación al Haber', 'No', 'El nombre de esa cuenta, copiado tal cual.',
+     'Mismo control que la denominación al Debe.'],
+
+    [''],
+    ['LAS QUE HACEN QUE EL SISTEMA TRABAJE SOLO'],
+    ['Naturaleza', 'Recomendada', 'Deudora o Acreedora.',
+     'No se puede deducir del elemento: las contra-cuentas (19x deterioro, 29x desvalorización, 36x y 39x depreciación y amortización acumuladas) son ACREEDORAS dentro de elementos deudores. Sin esta columna el Balance de Comprobación las suma con el signo cambiado.'],
+    ['Imputable', 'Recomendada', 'Sí en las cuentas que reciben asientos; No en las de agrupación.',
+     'Deducirlo por el largo del código falla en cuanto el plan mezcla niveles. Sin esto alguien puede asentar contra una cuenta de agrupación y el reporte jerárquico deja de cuadrar con sus propias líneas.'],
+    ['Requiere tercero', 'Recomendada', 'Sí en cuentas por cobrar y por pagar; No en el resto.',
+     'El PLE de los libros 5.1, 8.1 y 14.1 exige RUC y razón social en las líneas de esas cuentas. Con esta columna el sistema bloquea el asiento incompleto al grabarlo, en vez de que SUNAT rechace el archivo al declarar.'],
+    ['Permitir conciliación', 'No', 'Sí en bancos, caja y cuentas por cobrar y pagar.',
+     'Define qué cuentas entran al conciliador bancario de Tesorería.'],
+    ['Código padre', 'No', 'Solo si tu plan ya lo trae. Si no, se deduce del propio código.',
+     'Fuerza el árbol cuando la jerarquía no sigue el código.'],
+
     [''],
     ['SI TU ARCHIVO USA OTROS NOMBRES DE COLUMNA'],
     ['No hay problema: al cargarlo, el importador muestra qué columna entendió como qué,'],
@@ -469,14 +663,19 @@ export async function descargarPlantillaPlan() {
     ['LO QUE EL IMPORTADOR REVISA ANTES DE ESCRIBIR NADA'],
     ['· Códigos repetidos'],
     ['· Códigos con caracteres que no son dígitos'],
-    ['· Cuentas sin su cuenta de agrupación'],
+    ['· Cuentas sin su cuenta de agrupación inmediata'],
     ['· Cuentas de destino que no existen en el propio archivo'],
+    ['· Códigos de destino cuya denominación no corresponde a esa cuenta'],
+    ['· Cuentas que marcan destino sin decir a qué cuenta va el Debe y el Haber'],
     ['· Moneda de la columna que contradice el sufijo del nombre'],
-    ['· Pares MN/ME incompletos'],
-    ['· Cuentas en uso que el archivo ya no trae']
+    ['· Pares M.N./M.E. incompletos'],
+    ['· Cuentas en uso por el motor de asientos que el archivo ya no trae'],
+    [''],
+    ['NADA SE BORRA. Una cuenta que el archivo ya no trae se DESACTIVA, nunca se elimina:'],
+    ['borrarla rompería los asientos que la referencian y no habría vuelta atrás.']
   ]
   const wsi = XLSX.utils.aoa_to_sheet(ins)
-  wsi['!cols'] = [{ wch: 30 }, { wch: 13 }, { wch: 95 }]
+  wsi['!cols'] = [{ wch: 26 }, { wch: 14 }, { wch: 68 }, { wch: 92 }]
   XLSX.utils.book_append_sheet(wb, wsi, 'INSTRUCCIONES')
 
   XLSX.writeFile(wb, 'plantilla_plan_de_cuentas.xlsx')
@@ -706,7 +905,7 @@ async function _aplicar(riesgo) {
          <strong>Listo.</strong><br>${informe.map(esc).join('<br>')}
          <br><br>Revisa el árbol del Plan de Cuentas y, si cambiaron códigos, reapunta las Cuentas por defecto.</div>`
     showToast('Plan de cuentas importado', 'success')
-    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=25').catch(() => ({}))
+    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=34').catch(() => ({}))
     invalidarCacheLibros?.()
   } catch (e) {
     console.error('aplicar plan:', e)

@@ -10,10 +10,9 @@
 // NO genera asientos ni mueve stock: la guía de ingreso ya lo hizo en Compras.
 // Uso: window.abrirGuiaCarpeta() · lista de la pestaña: window.renderGuiasCarpeta()
 // ============================================================================
-import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
-import { declararEmpresaModal } from '../empresa.js?v=25'
+import { query, insert, update, deleteRecord, esperarContextoEmpresa, ultimoErrorInsert, ultimoErrorDelete } from '../supabase-client.js?v=34'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
+import { declararEmpresaModal } from '../empresa.js?v=34'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -54,9 +53,13 @@ async function _cargarCompra() {
   // Solo compras de MERCADERÍA/importación (CI tipo 91): las facturas de gasto del agente (tipo_compra servicio) también
   // llevan carpeta_importacion_id y antes se tomaban por error como «la compra del CI» (carpeta 5 → Everest).
   const esMerc = x => ['mercaderia', 'importacion'].includes(String(x.tipo_compra || '').toLowerCase())
-  _compra = todas.find(x => x.carpeta_importacion_id === c?.id && !x.anulado && esMerc(x))
-    || todas.find(x => !x.anulado && esMerc(x) && String(x.numero || '').toLowerCase() === num_)
-    || todas.find(x => !x.anulado && esMerc(x) && String(x.referencia || '').toLowerCase().includes(num_) && num_)
+  // La columna de `compras` es comprobante_anulado (SQL 01 + 34), NO `anulado`:
+  // leer x.anulado daba siempre undefined, así que el filtro no filtraba nada y
+  // una compra anulada podía tomarse como «la compra del CI».
+  const vive = x => x.comprobante_anulado !== true
+  _compra = todas.find(x => x.carpeta_importacion_id === c?.id && vive(x) && esMerc(x))
+    || todas.find(x => vive(x) && esMerc(x) && String(x.numero || '').toLowerCase() === num_)
+    || todas.find(x => vive(x) && esMerc(x) && String(x.referencia || '').toLowerCase().includes(num_) && num_)
     || null
 }
 
@@ -107,7 +110,8 @@ function _asegurarModal() {
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modal-guia-carpeta')">Cerrar</button>
-        <button class="btn btn-primary" id="gcGuardar" style="display:none;" onclick="window.gcGuardarRemision()">💾 Guardar datos del traslado</button>
+        <button class="btn btn-danger" id="gcEliminar" style="display:none;" onclick="window.conCarga(this, window.gcEliminarRemision, 'Eliminando…')">✕ Eliminar traslado</button>
+        <button class="btn btn-primary" id="gcGuardar" style="display:none;" onclick="window.conCarga(this, window.gcGuardarRemision, 'Guardando…')">💾 Guardar datos del traslado</button>
       </div>
     </div>
   </div>`)
@@ -170,7 +174,14 @@ function _pintarGuias() {
           : `<button type="button" class="btn btn-primary btn-small" ${err || otra ? 'disabled' : ''} onclick="window.gcVincular(${g.id}, true)">🔗 Vincular a la carpeta</button>`}
       </div>
       <table class="data-table" style="width:100%; margin-top:6px;"><thead><tr><th>Lote</th><th style="text-align:right">Ingresó</th><th style="text-align:right">Unidades</th><th style="text-align:right" title="Salidas del lote completo (si varias guías comparten lote, el total se repite)">Vendido (lote)</th><th style="text-align:right">Stock actual (lote)</th></tr></thead><tbody>${
-        det.map(d => `<tr><td>${esc(d.lote?.numero_lote || d.numero_lote || '—')}</td><td style="text-align:right">${n0(d.cantidad)}</td><td style="text-align:right">${n0(d.cantidad_unidades)}</td><td style="text-align:right">${d.vendido ? n0(d.vendido) : '—'}</td><td style="text-align:right">${n0(d.lote?.cantidad)}</td></tr>`).join('')}</tbody></table>
+        det.map(d => `<tr><td>${esc(d.lote?.numero_lote || d.numero_lote || '—')}</td><td style="text-align:right">${n0(d.cantidad)}</td><td style="text-align:right">${n0(d.cantidad_unidades)}</td><td style="text-align:right">${d.vendido ? n0(d.vendido) : '—'}</td><td style="text-align:right">${n0(d.lote?.cantidad)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr style="border-top:2px solid var(--border-color); font-weight:700;">
+          <td>${det.length} lote${det.length === 1 ? '' : 's'}</td>
+          <td style="text-align:right">${n0(det.reduce((t, x) => t + num(x.cantidad), 0))}</td>
+          <td style="text-align:right">${n0(det.reduce((t, x) => t + num(x.cantidad_unidades), 0))}</td>
+          <td style="text-align:right">${n0(det.reduce((t, x) => t + num(x.vendido), 0)) || '—'}</td>
+          <td style="text-align:right">${n0(det.reduce((t, x) => t + num(x.lote?.cantidad), 0))}</td>
+        </tr></tfoot></table>
       ${av.map(([t, x]) => `<div style="font-size:.8rem; margin-top:4px;">${t === 'err' ? '⛔' : '⚠️'} ${x}</div>`).join('')}
     </div>`
   }).join('')
@@ -184,7 +195,14 @@ window.gcElegirCI = async function (txt) {
   await _cargarCompra(); await _cargarGuias(); _pintarCompra(); _pintarGuias()
 }
 
+// Candado de reentrada: abrir la guía tarda unos segundos (consulta CI, compra,
+// guías y su detalle). Sin aviso de carga el usuario volvía a hacer clic y se
+// abrían varias instancias, que es de donde salían las guías duplicadas.
+let _abriendo = false
+
 window.abrirGuiaCarpeta = async function () {
+  if (_abriendo) return                      // 2.º clic ignorado mientras carga
+  _abriendo = true
   try {
     await esperarContextoEmpresa()
     const c = carpeta(); if (!c) { showToast('Abre primero una carpeta', 'warning'); return }
@@ -195,11 +213,12 @@ window.abrirGuiaCarpeta = async function () {
     $('gcBuscar').value = _ci?.invoice_number || ''
     const selC = document.getElementById('costeoSelector')
     $('gcCarpeta').innerHTML = `<option>${esc(selC?.selectedOptions?.[0]?.text || c.numero_carpeta || '')}</option>`
-    $('gcRem').style.display = 'none'; $('gcGuardar').style.display = 'none'; $('gcRemTit').style.display = ''; _gSel = null; _gNueva = null
+    $('gcRem').style.display = 'none'; $('gcGuardar').style.display = 'none'; $('gcEliminar').style.display = 'none'; $('gcRemTit').style.display = ''; _gSel = null; _gNueva = null
     declararEmpresaModal('modal-guia-carpeta', c.empresa_id)
     await _cargarCompra(); await _cargarGuias(); _pintarCompra(); _pintarGuias()
     window.openModal('modal-guia-carpeta')
   } catch (e) { console.error('abrirGuiaCarpeta:', e); showToast('No se pudo abrir la guía de la carpeta', 'danger') }
+  finally { _abriendo = false }
 }
 
 // ── registrar guía (mismo modal de Compras, en un iframe) ───────────────────────
@@ -249,7 +268,7 @@ window.gcVincular = async function (guiaId, vincular) {
       if (vendidos && !confirm('Este lote ya tiene costo real aplicado. Desvincular no revierte el costo; solo quita el enlace. ¿Continuar?')) return
     }
     const val = vincular ? c.id : null
-    if (!(await update('guias_ingreso_compra', guiaId, { carpeta_importacion_id: val }))) throw new Error(ultimoErrorInsert()?.message || 'No se pudo vincular la guía')
+    if (!(await update('guias_ingreso_compra', guiaId, { carpeta_importacion_id: val }))) throw new Error(ultimoErrorInsert()?.mensaje || 'No se pudo vincular la guía')
     for (const d of item.det) {
       if (!d.lote_id) continue
       if (!(await update('lotes', d.lote_id, { carpeta_importacion_id: val }))) throw new Error('No se pudo vincular el lote ' + (d.lote?.numero_lote || d.lote_id))
@@ -269,6 +288,8 @@ window.gcTraslado = function (guiaId) {
   const r = item.remision || {}
   _pintarGuias()   // resalta la guía elegida
   $('gcRemTit').style.display = 'none'; $('gcRem').style.display = ''; $('gcGuardar').style.display = ''
+  // Eliminar solo tiene sentido si ya hay algo guardado que borrar.
+  $('gcEliminar').style.display = item.remision?.id ? '' : 'none'
   $('gcTipo').value = r.tipo_guia || 'remitente'
   $('gcNumero').value = r.numero_guia || item.g.numero_guia || ''
   $('gcFecha').value = r.fecha_guia || item.g.fecha_guia || ''
@@ -294,16 +315,41 @@ window.gcGuardarRemision = async function () {
       punto_partida: v('gcPartida') || null, lugar_destino: v('gcDestino') || null, observaciones: v('gcObs') || null,
       proveedor: _compra?.contact_id || null
     }
-    if (item.remision) { if (!(await update('guias_remision', item.remision.id, fila))) throw new Error(ultimoErrorInsert()?.message || 'No se pudo actualizar') }
+    if (item.remision) { if (!(await update('guias_remision', item.remision.id, fila))) throw new Error(ultimoErrorInsert()?.mensaje || 'No se pudo actualizar') }
     else {
-      const user = await getCurrentUser()
-      const f = await insert('guias_remision', { ...fila, created_by: user?.db_id })
-      if (!f?.id) throw new Error(ultimoErrorInsert()?.message || 'No se pudo guardar (¿corriste el SQL 110?)')
+      // `guias_remision` NO tiene columna created_by (el SQL 110 nunca la creó),
+      // así que mandarla hacía fallar TODO insert nuevo con 42703. Solo afectaba
+      // al alta: el update de arriba no la manda y por eso sí funcionaba. Era el
+      // «Carpeta 8 - Error al ingresar» de Cristian (22/12): no dejaba registrar
+      // transportista, placa ni conductor la primera vez.
+      const f = await insert('guias_remision', fila)
+      if (!f?.id) throw new Error(ultimoErrorInsert()?.mensaje || 'No se pudo guardar los datos del traslado')
     }
     showToast('Datos del traslado guardados', 'success')
     await _cargarGuias(); _pintarGuias(); window.gcTraslado(_gSel)
     window.renderGuiasCarpeta?.()
   } catch (e) { console.error('gcGuardarRemision:', e); showToast(e.message || 'No se pudo guardar', 'danger') }
+}
+
+window.gcEliminarRemision = async function () {
+  try {
+    const item = _guias.find(x => x.g.id === _gSel)
+    if (!item?.remision?.id) { showToast('Esta guía no tiene datos de traslado guardados', 'info'); return }
+    const c = carpeta()
+    if (c?.estado === 'cerrada') throw new Error('La carpeta está cerrada: reábrela para poder borrar.')
+
+    const r = item.remision
+    const detalle = [r.transportista_nombre, r.placa, r.conductor].filter(Boolean).join(' · ') || 'sin datos'
+    if (!confirm(`¿Borrar los datos del traslado de la guía ${item.g.numero_guia}?\n\n${detalle}\n\n`
+      + 'Solo se borra el transportista/placa/conductor. La guía de ingreso, sus lotes y el stock NO se tocan.')) return
+
+    if (!(await deleteRecord('guias_remision', r.id))) {
+      throw new Error(ultimoErrorDelete()?.mensaje || 'No se pudo borrar el traslado')
+    }
+    showToast('Datos del traslado borrados', 'success')
+    await _cargarGuias(); _pintarGuias(); window.gcTraslado(_gSel)
+    window.renderGuiasCarpeta?.()
+  } catch (e) { console.error('gcEliminarRemision:', e); showToast(e.message || 'No se pudo borrar', 'danger') }
 }
 
 // ── lista en la pestaña «Guía de remisión» ───────────────────────────────────

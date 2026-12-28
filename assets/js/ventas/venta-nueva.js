@@ -2,27 +2,28 @@
 // ventas/venta-nueva.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=25'
-import { S } from './state.js?v=25'
-import { validarRefacturacion, aplicarRefacturacion, armarContexto, ventaIdsDeOrigen, pintarAvisoRefacturacion } from './refacturacion.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { getContactById, updateContact, tiposDeContacto, getLotes, addVenta, getVentas, addDetalleVenta, addCuentaCobrar, addCuotaCobrar, getCuotasCobrarByCxC, getCuentasCobrar, generarNumeroVenta, asegurarPeriodoAbierto, getStockUbicaciones, getDetalleVentas } from '../supabase-data.js?v=25'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=25'
-import { refrescarBuscador } from '../buscador-select.js?v=25'
-import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=25'
-import { getModuloConfig } from '../config-modulo.js?v=25'
-import { _actualizarAvisoRetencionVenta, _actualizarAvisoStockLineaVenta, _poblarSelectClientes, _poblarSelectItems, _refrescarStockLoteEnVivo, _stockTotalPorItem, _sugerirUnidadesLineaVenta } from './helpers.js?v=25'
-import { calcLineaIGV, tipoIGVUI, precioUI } from './helpers.js?v=25'
-import { registrarPesaje, cargarPesaje } from './linea-pesaje.js?v=25'
-import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, despachoDePK, leerPkDespacho, validarPkDespacho, resolverPkEscrito, PK_OTRO } from './venta-pk-despacho.js?v=25'
-import { _aplicarAnticiposVentaSeleccionados } from './venta-anticipo.js?v=25'
-import { _setEv } from './ventas-editar.js?v=25'
-import { renderVentas } from './ventas-lista.js?v=25'
-import { vincularTCEnVivo } from '../tc-en-vivo.js?v=25'
-import { serieDefault, seriesDeTipo, getSerie, siguienteCorrelativo, registrarUsoSerie, getSeries, NOMBRE_TIPO_SERIE, poblarSelectSeries, esClienteDNI } from '../series.js?v=25'
-import { refrescarBuscador as _refrescarBuscadorPK } from '../buscador-select.js?v=25'
-import { marcarPackingFacturado } from './packing.js?v=25'
-import { ASIENTOS_AUTO_VENTAS_ACTIVO } from '../config-asientos-auto.js?v=25'
+import { hoyLima } from '../shared/fecha-lima.js?v=34'
+import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=34'
+import { S } from './state.js?v=34'
+import { validarRefacturacion, aplicarRefacturacion, armarContexto, ventaIdsDeOrigen, pintarAvisoRefacturacion } from './refacturacion.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { getContactById, updateContact, tiposDeContacto, getLotes, addVenta, getVentas, addDetalleVenta, addCuentaCobrar, addCuotaCobrar, getCuotasCobrarByCxC, getCuentasCobrar, generarNumeroVenta, asegurarPeriodoAbierto, getStockUbicaciones, getDetalleVentas } from '../supabase-data.js?v=34'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=34'
+import { refrescarBuscador } from '../buscador-select.js?v=34'
+import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=34'
+import { getModuloConfig } from '../config-modulo.js?v=34'
+import { _actualizarAvisoRetencionVenta, _actualizarAvisoStockLineaVenta, _poblarSelectClientes, _poblarSelectItems, _refrescarStockLoteEnVivo, _stockTotalPorItem, _sugerirUnidadesLineaVenta } from './helpers.js?v=34'
+import { calcLineaIGV, tipoIGVUI, precioUI } from './helpers.js?v=34'
+import { registrarPesaje, cargarPesaje } from './linea-pesaje.js?v=34'
+import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, despachoDePK, leerPkDespacho, validarPkDespacho, resolverPkEscrito, PK_OTRO } from './venta-pk-despacho.js?v=34'
+import { _aplicarAnticiposVentaSeleccionados } from './venta-anticipo.js?v=34'
+import { _setEv } from './ventas-editar.js?v=34'
+import { renderVentas } from './ventas-lista.js?v=34'
+import { vincularTCEnVivo } from '../tc-en-vivo.js?v=34'
+import { serieDefault, seriesDeTipo, getSerie, siguienteCorrelativo, registrarUsoSerie, getSeries, NOMBRE_TIPO_SERIE, poblarSelectSeries, esClienteDNI } from '../series.js?v=34'
+import { refrescarBuscador as _refrescarBuscadorPK } from '../buscador-select.js?v=34'
+import { marcarPackingFacturado } from './packing.js?v=34'
+import { ASIENTOS_AUTO_VENTAS_ACTIVO } from '../config-asientos-auto.js?v=34'
 
 // ============================================================================
 // MODAL: NUEVA VENTA
@@ -57,7 +58,7 @@ window.abrirModalNuevaVenta = async function() {
     // de emisión la mantiene sincronizada mientras el usuario no la toque).
     const fEmision = document.getElementById('ventaFechaEmision')
     const fVenc    = document.getElementById('ventaFechaVencimiento')
-    if (fEmision && !fEmision.value) fEmision.value = new Date().toISOString().split('T')[0]
+    if (fEmision && !fEmision.value) fEmision.value = hoyLima()
     if (fVenc && fEmision) fVenc.value = fEmision.value
 
     // Preferencias de Configuración: moneda y serie por defecto.
@@ -700,7 +701,7 @@ window.guardarNuevaVenta = async function() {
     // asiento se genera después desde el tab 📒 Apuntes o desde la
     // regeneración masiva. contabilizarDocumento nunca lanza.
     {
-      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=25')
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=34')
       const r = await contabilizarDocumento({
         origenTipo: 'venta', origenId: venta.id, userId: user?.db_id,
         activo: ASIENTOS_AUTO_VENTAS_ACTIVO
@@ -1023,14 +1024,14 @@ export async function _prepararCronogramaVenta(forzarRender = false, terminoIdFo
     return await _cronoEnCurso
   }
   const total = parseFloat((document.getElementById('ventaTotalFinal')?.textContent || '0').replace(/,/g, '')) || 0
-  const fechaEmision = document.getElementById('ventaFechaEmision')?.value || new Date().toISOString().slice(0, 10)
+  const fechaEmision = document.getElementById('ventaFechaEmision')?.value || hoyLima()
   actualizarCronograma('venta-cronograma', { total, fechaEmision })
 }
 
 async function _renderCronogramaVenta(terminoIdForzado = null) {
 
   const total = parseFloat((document.getElementById('ventaTotalFinal')?.textContent || '0').replace(/,/g, '')) || 0
-  const fechaEmision = document.getElementById('ventaFechaEmision')?.value || new Date().toISOString().slice(0, 10)
+  const fechaEmision = document.getElementById('ventaFechaEmision')?.value || hoyLima()
 
   {
     // El término del cliente solo PRECARGA el selector: la condición real se
@@ -1109,7 +1110,7 @@ export async function _avisarCreditoCliente() {
   if (linea <= 0) return   // 0 = sin límite definido
 
   try {
-    const { cacheado } = await import('../data-cache.js?v=25')
+    const { cacheado } = await import('../data-cache.js?v=34')
     const cxcs = await cacheado('cuentas_cobrar', getCuentasCobrar)
     const deuda = (cxcs || [])
       .filter(c => c.contact_id === contactId && c.estado !== 'cobrado' && c.estado !== 'anulado')

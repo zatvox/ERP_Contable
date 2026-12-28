@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Contabilidad</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
 </head>
 <body>
   <div class="app-container">
@@ -26,6 +26,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" class="active" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -256,7 +257,7 @@
 
       <div class="modal-footer">
         <button class="btn" onclick="window.closeModal('modal-nuevo-asiento')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarNuevoAsiento()">Guardar Asiento</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarNuevoAsiento)">Guardar Asiento</button>
       </div>
     </div>
   </div>
@@ -301,7 +302,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="window.closeModal('modal-nuevo-diario')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarNuevoDiario()">Crear Diario</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarNuevoDiario)">Crear Diario</button>
       </div>
     </div>
   </div>
@@ -322,13 +323,14 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/contabilidad.js?v=25"></script>
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/contabilidad.js?v=34"></script>
 </body>
 </html>

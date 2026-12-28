@@ -1,22 +1,24 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { hoyLima } from '../shared/fecha-lima.js?v=34'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // ventas/ventas-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
-import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=25'
-import { showToast, formatNumber } from '../helpers.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=25'
-import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=25'
-import { revertirVinculosNota } from '../shared/notas-letras.js?v=25'
-import { _nombreCliente, _nombreVendedor } from './helpers.js?v=25'
-import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=25'
-import './despacho-nc.js?v=25'   // window.resolverDespachoNC (2026-11-28)
-import { getSeries } from '../series.js?v=25'
-import { supabase } from '../supabase-client.js?v=25'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
-import { _esc } from './init.js?v=25'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=34'
+import { showToast, formatNumber } from '../helpers.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=34'
+import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=34'
+import { revertirVinculosNota } from '../shared/notas-letras.js?v=34'
+import { _nombreCliente, _nombreVendedor } from './helpers.js?v=34'
+import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=34'
+import './despacho-nc.js?v=34'   // window.resolverDespachoNC (2026-11-28)
+import { getSeries } from '../series.js?v=34'
+import { supabase } from '../supabase-client.js?v=34'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
+import { _esc } from './init.js?v=34'
 
 // ============================================================================
 // TAB: VENTAS (Facturas / Boletas + NUBEFACT CPE)
@@ -124,7 +126,7 @@ function _estadoPagoVenta(v) {
   if (!c || c.estado === 'anulado') return null
   const total = (+c.monto_total || 0) + (+c.monto_notas_debito || 0) - (+c.monto_notas_credito || 0)
   const saldo = Math.max(0, total - (+c.monto_cobrado || 0) - (+c.monto_retenido || 0) - (+c.monto_canjeado || 0) - (+c.monto_anticipo_aplicado || 0))
-  const hoy = new Date().toISOString().slice(0, 10)
+  const hoy = hoyLima()
   const atraso = c.estado !== 'cobrado' && c.fecha_vencimiento && c.fecha_vencimiento < hoy
     ? Math.round((new Date(hoy) - new Date(c.fecha_vencimiento)) / 86400000) : 0
   return { estado: c.estado, saldo, moneda: c.moneda || v.moneda || 'PEN', canjeado: +c.monto_canjeado || 0, atraso }
@@ -226,54 +228,35 @@ export async function renderVentas(forzar = false) {
       }
     }
 
-    if (!document.getElementById('buscarVenta')) {
+    if (!document.getElementById('ventasBuscadorHost')) {
       container.innerHTML = `
-        <div class="col-menu card-corner-menu" id="ventasColMenu">
-          <button type="button" class="card-menu-btn" onclick="window._colMenuToggle('ventas', 'ventasColMenu', 'ventasColMenuDropdown')" title="Elegir qué columnas mostrar">⋮</button>
-          <div class="col-menu-dropdown" id="ventasColMenuDropdown"></div>
-        </div>
-        <div class="card-header" style="padding-right:34px;">
+        <!-- Aviso leve de huecos en el correlativo (2026-12-19). Se llena en
+             segundo plano; si no hay faltantes no ocupa espacio. -->
+        <div id="ventasAvisoCorrelativos" style="display:none;"></div>
+        <!-- ESTÁNDAR (2026-12-21): el menú ⋮ de columnas va al final de la
+             fila de acciones del encabezado de la TABLA, no flotando en la
+             esquina del card — ahí se montaba encima de los avisos. -->
+        <div class="card-header">
           <h3 class="card-title">Comprobantes de Venta</h3>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; align-items:center;">
             <button id="btnEliminarVentasSeleccionadas" class="btn btn-danger btn-small" style="display:none;" onclick="window.eliminarVentasSeleccionadas()">🗑 Eliminar seleccionadas (0)</button>
             <button class="btn btn-primary btn-small" onclick="window.abrirModalNuevaVenta()">+ Nueva Venta</button>
             <div class="col-menu menu-tuerca">
               <button type="button" class="card-menu-btn" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open')" title="Más acciones">⚙️</button>
               <div class="col-menu-dropdown">
                 <label onclick="this.closest('.col-menu').classList.remove('open'); window.abrirModalImportarVentas()">📥 Importar masivo</label>
+                <label class="peligro" onclick="this.closest('.col-menu').classList.remove('open'); window.abrirBajaCorrelativoVenta()">🚫 Dar de baja correlativo</label>
               </div>
+            </div>
+            <div class="col-menu" id="ventasColMenu">
+              <button type="button" class="card-menu-btn" onclick="window._colMenuToggle('ventas', 'ventasColMenu', 'ventasColMenuDropdown')" title="Elegir qué columnas mostrar">⋮</button>
+              <div class="col-menu-dropdown" id="ventasColMenuDropdown"></div>
             </div>
           </div>
         </div>
-        <div style="padding:12px 16px; border-bottom:1px solid var(--border-color, #e0e0e0); display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-          <input type="text" id="buscarVenta" placeholder="Buscar por comprobante, cliente, vendedor, moneda o tipo..." style="flex:1; min-width:260px; max-width:420px;" oninput="window.filtrarVentas()">
-          <select id="filtroTipoComprobanteVentas" onchange="window.filtrarVentas()" style="max-width:180px;">
-            <option value="">-- Todos los tipos --</option>
-            <option value="01">Factura</option>
-            <option value="03">Boleta</option>
-            <option value="07">Nota de Crédito</option>
-            <option value="08">Nota de Débito</option>
-          </select>
-          <select id="filtroAnuladasVentas" onchange="window.filtrarVentas()" style="max-width:210px;" title="Los comprobantes anulados se conservan pero no suman en reportes">
-            <option value="activos" selected>Solo vigentes</option>
-            <option value="todos">Vigentes y anulados</option>
-            <option value="anulados">Solo anulados</option>
-          </select>
-          <select id="filtroPagoVentas" onchange="window.filtrarVentas()" style="max-width:170px;" title="Estado de pago (Cuentas x Cobrar)">
-            <option value="">Pago: todos</option>
-            <option value="pendiente">Pendiente</option>
-            <option value="parcial">Parcial</option>
-            <option value="por_cobrar">Pendiente + Parcial</option>
-            <option value="cobrado">Cancelado</option>
-          </select>
-          <select id="filtroDespachoVentas" onchange="window.filtrarVentas()" style="max-width:190px;" title="Estado de emisión de la guía de despacho">
-            <option value="">Despacho: todos</option>
-            <option value="pendiente">Pendiente</option>
-            <option value="parcial">Parcial</option>
-            <option value="despachado">Despachado</option>
-            <option value="na">No aplica (NC/ND/anticipo)</option>
-          </select>
-        </div>
+        <!-- Barra única estilo Odoo (2026-12-21): filtros, agrupaciones y
+             favoritos salen del panel desplegable. Reemplaza los 4 selects. -->
+        <div id="ventasBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
         <div class="table-container">
           <table>
             <thead>
@@ -303,7 +286,13 @@ export async function renderVentas(forzar = false) {
       `
     }
 
+    _montarBuscadorVentas()
     _pintarFilasVentas()
+    // Aviso de huecos en la numeración (2026-12-19). En segundo plano para no
+    // demorar la tabla; si no hay faltantes no muestra nada.
+    import('./anular-correlativo.js?v=34')
+      .then(m => m.avisarCorrelativosFaltantes())
+      .catch(e => console.warn('aviso correlativos:', e.message))
   } catch (error) {
     console.error('renderVentas:', error)
     showToast('Error al cargar ventas', 'danger')
@@ -383,51 +372,145 @@ function _celdaNotasVenta(v) {
   }).join('')
 }
 
+// ── Buscador estilo Odoo de la tabla de ventas (2026-12-21) ─────────────────
+// Filtros: dentro de un mismo `grupo` suman (O); entre grupos restringen (Y).
+const FILTROS_VENTAS = [
+  { key: 'facturas',   label: 'Facturas',          grupo: 'tipo' },
+  { key: 'boletas',    label: 'Boletas',           grupo: 'tipo' },
+  { key: 'nc',         label: 'Notas de Crédito',  grupo: 'tipo' },
+  { key: 'nd',         label: 'Notas de Débito',   grupo: 'tipo' },
+  { key: 'pendiente',  label: 'Pendiente de cobro', grupo: 'pago', sep: true },
+  { key: 'parcial',    label: 'Cobro parcial',     grupo: 'pago' },
+  { key: 'cobrado',    label: 'Cancelado',         grupo: 'pago' },
+  { key: 'd_pendiente', label: 'Despacho pendiente', grupo: 'despacho', sep: true },
+  { key: 'd_parcial',   label: 'Despacho parcial',   grupo: 'despacho' },
+  { key: 'd_despachado', label: 'Despachado',        grupo: 'despacho' },
+  { key: 'sin_cpe',    label: 'Sin enviar a SUNAT', grupo: 'cpe', sep: true },
+  { key: 'cpe_ok',     label: 'CPE aceptado',       grupo: 'cpe' },
+  { key: 'cpe_error',  label: 'CPE rechazado',      grupo: 'cpe' },
+  { key: 'con_anulados', label: 'Incluir anulados', grupo: 'anul', sep: true },
+  { key: 'anulados',     label: 'Solo anulados',    grupo: 'anul' }
+]
+
+const GRUPOS_VENTAS = [
+  { key: 'cliente',  label: 'Cliente',  valor: f => f.cliente || '(sin cliente)' },
+  { key: 'vendedor', label: 'Vendedor', valor: f => f.vendedor || '(sin vendedor)' },
+  { key: 'tipo',     label: 'Tipo de comprobante', valor: f => ({ '01': 'Factura', '03': 'Boleta', '07': 'Nota de Crédito', '08': 'Nota de Débito' })[f.v.tipo_comprobante] || f.v.tipo_comprobante || '—' },
+  { key: 'serie',    label: 'Serie',    valor: f => f.v.serie || '—' },
+  { key: 'empresa',  label: 'Empresa',  valor: f => textoEmpresa(f.v.empresa_id) || '—' },
+  { key: 'mes',      label: 'Mes de emisión', valor: f => String(f.v.fecha_emision || '').slice(0, 7) || '—' },
+  { key: 'moneda',   label: 'Moneda',   valor: f => f.v.moneda || 'PEN' },
+  { key: 'pago',     label: 'Estado de pago', valor: f => _LBL_PAGO[_estadoPagoVenta(f.v)?.estado] || '—' },
+  { key: 'despacho', label: 'Estado de despacho', valor: f => ({ pendiente: 'Pendiente', parcial: 'Parcial', despachado: 'Despachado', na: 'No aplica' })[_estadoDespachoVenta(f.v)] || '—' }
+]
+
+// Campos disponibles para filtro/agrupación personalizada (2026-12-21).
+// Incluye los de GRUPOS_VENTAS más los que no merecen un chip propio.
+const CAMPOS_VENTAS = [
+  ...GRUPOS_VENTAS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'comprobante', label: 'N° de comprobante', valor: f => `${f.v.serie || ''}-${String(f.v.correlativo || '').padStart(8, '0')}` },
+  { key: 'packing',     label: 'Packing (PK)',      valor: f => _packingPorIdCache.get(f.v.packing_id)?.numero || f.v.packing_ref || '' },
+  { key: 'fecha',       label: 'Fecha de emisión',  valor: f => f.v.fecha_emision || '' },
+  { key: 'vencimiento', label: 'Fecha de vencimiento', valor: f => f.v.fecha_vencimiento || '' },
+  { key: 'periodo',     label: 'Periodo contable',  valor: f => f.v.periodo_contable || '' },
+  { key: 'cpe',         label: 'Estado CPE',        valor: f => f.v.cpe_estado || 'no_enviado' },
+  { key: 'termino',     label: 'Término de despacho', valor: f => f.v.termino_despacho || '' },
+  { key: 'tipo_venta',  label: 'Tipo de venta',     valor: f => f.v.tipo_venta || '' },
+  { key: 'observaciones', label: 'Observaciones',   valor: f => f.v.observaciones || '' },
+  { key: 'descripcion', label: 'Descripción',       valor: f => f.v.descripcion || '' },
+  { key: 'oc_cliente',  label: 'O/C del cliente',   valor: f => f.v.orden_compra_cliente || '' },
+  { key: 'tipo_cambio', label: 'Tipo de cambio',    valor: f => String(f.v.tipo_cambio ?? '') },
+  { key: 'asiento',     label: 'Asiento contable',  valor: f => f.v.asiento_id ? `AS-${String(f.v.asiento_id).padStart(6, '0')}` : '' }
+]
+
+/** ¿Esta fila cumple el filtro `key`? Lo usa aplicarFiltros(). */
+function _testFiltroVenta(fila, key) {
+  const v = fila.v
+  switch (key) {
+    case 'facturas': return String(v.tipo_comprobante) === '01'
+    case 'boletas':  return String(v.tipo_comprobante) === '03'
+    case 'nc':       return String(v.tipo_comprobante) === '07'
+    case 'nd':       return String(v.tipo_comprobante) === '08'
+    case 'pendiente': return _estadoPagoVenta(v)?.estado === 'pendiente'
+    case 'parcial':   return _estadoPagoVenta(v)?.estado === 'parcial'
+    case 'cobrado':   return _estadoPagoVenta(v)?.estado === 'cobrado'
+    case 'd_pendiente':  return _estadoDespachoVenta(v) === 'pendiente'
+    case 'd_parcial':    return _estadoDespachoVenta(v) === 'parcial'
+    case 'd_despachado': return _estadoDespachoVenta(v) === 'despachado'
+    case 'sin_cpe':   return !v.cpe_estado || v.cpe_estado === 'no_enviado'
+    case 'cpe_ok':    return v.cpe_estado === 'aceptado'
+    case 'cpe_error': return v.cpe_estado === 'rechazado'
+    case 'con_anulados': return true                 // solo amplía: no restringe
+    case 'anulados':     return estaAnulado(v)
+    default: return true
+  }
+}
+
+// El estado de anulación manda sobre el estado CPE: una factura anulada no
+// debe verse como "CPE OK" aunque haya sido aceptada en su momento.
+function statusBadge(v) {
+  if (estaAnulado(v)) return badgeAnulado(v)
+  if (_seriesNoCPE.has(`${v.tipo_comprobante}|${v.serie}`)) return '<span class="badge badge-secondary" title="Serie física: no se envía a NUBEFACT">📄 Físico</span>'
+  const cpe = v.cpe_estado
+  if (cpe === 'aceptado')  return '<span class="badge badge-success">CPE OK</span>'
+  if (cpe === 'rechazado') return '<span class="badge badge-danger">CPE Error</span>'
+  if (cpe === 'enviando')  return '<span class="badge badge-info">Enviando</span>'
+  if (cpe === 'baja')      return '<span class="badge badge-secondary">Baja</span>'
+  return '<span class="badge badge-secondary">Sin enviar</span>'
+}
+
+/** Texto sobre el que corre la búsqueda libre del buscador. */
+function _textoBusquedaVenta({ v, cliente, vendedor }) {
+  const comprobante = `${v.serie || ''}-${String(v.correlativo || '').padStart(8, '0')}`
+  const pk = _packingPorIdCache.get(v.packing_id)?.numero || v.packing_ref || ''
+  const pago = _LBL_PAGO[_estadoPagoVenta(v)?.estado] || ''
+  return `${comprobante} ${textoEmpresa(v.empresa_id)} ${pk} ${pago} ${cliente || ''} ${vendedor || ''} ${v.moneda || ''} ${v.tipo_comprobante || ''}`.toLowerCase()
+}
+
+/** Monta la barra. Se llama una vez, al construir la tabla. */
+function _montarBuscadorVentas() {
+  montarBuscadorOdoo('ventasBuscadorHost', {
+    id: 'ventas',
+    placeholder: 'Buscar por comprobante, cliente, vendedor, PK, moneda...',
+    filtros: FILTROS_VENTAS,
+    grupos: GRUPOS_VENTAS,
+    // Campos para "Agregar grupo / filtro personalizado": todo lo que tiene
+    // sentido agrupar o filtrar aunque no esté en los chips fijos.
+    campos: CAMPOS_VENTAS,
+    valoresDe: (key) => {
+      const def = CAMPOS_VENTAS.find(c => c.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const f of (_ventasListaEnriquecida || [])) {
+        const v = def.valor(f)
+        if (v != null && String(v).trim()) set.add(String(v))
+      }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    acciones: [
+      { icono: '⬇', label: 'Excel', onclick: () => window.exportarVentasExcel() },
+      { icono: '🖨', label: 'PDF',   onclick: () => window.exportarVentasPDF() }
+    ],
+    onCambiar: () => _pintarFilasVentas()
+  })
+}
+
 function _pintarFilasVentas() {
   const tbody = document.getElementById('tabla-ventas-body')
   if (!tbody) return
 
-  const statusBadge = (v) => {
-    // El estado de anulación manda sobre el estado CPE: una factura anulada
-    // no debe verse como "CPE OK" aunque haya sido aceptada en su momento.
-    if (estaAnulado(v)) return badgeAnulado(v)
-    if (_seriesNoCPE.has(`${v.tipo_comprobante}|${v.serie}`)) return '<span class="badge badge-secondary" title="Serie física: no se envía a NUBEFACT">📄 Físico</span>'
-    const cpe = v.cpe_estado
-    if (cpe === 'aceptado')  return '<span class="badge badge-success">CPE OK</span>'
-    if (cpe === 'rechazado') return '<span class="badge badge-danger">CPE Error</span>'
-    if (cpe === 'enviando')  return '<span class="badge badge-info">Enviando</span>'
-    if (cpe === 'baja')      return '<span class="badge badge-secondary">Baja</span>'
-    return '<span class="badge badge-secondary">Sin enviar</span>'
-  }
+  const est = estadoBuscador('ventas')
+  const busqueda = String(est.texto || '').trim().toLowerCase()
 
-  const busqueda = (document.getElementById('buscarVenta')?.value || '').trim().toLowerCase()
-  const modoAnul = document.getElementById('filtroAnuladasVentas')?.value || 'activos'
-  const fTipo = document.getElementById('filtroTipoComprobanteVentas')?.value || ''
-  const fDesp = document.getElementById('filtroDespachoVentas')?.value || ''
-  const fPago = document.getElementById('filtroPagoVentas')?.value || ''
-
+  // Sin un filtro de anulados elegido, se ocultan los anulados (como antes).
+  const tocaAnulados = est.filtros.some(k => k === 'anulados' || k === 'con_anulados')
   let listaFiltrada = (_ventasListaEnriquecida || []).filter(({ v }) => {
-    const anul = estaAnulado(v)
-    if (modoAnul === 'activos'  && anul) return false
-    if (modoAnul === 'anulados' && !anul) return false
-    if (fTipo && String(v.tipo_comprobante) !== fTipo) return false
-    if (fDesp && _estadoDespachoVenta(v) !== fDesp) return false
-    if (fPago) {
-      const ep = _estadoPagoVenta(v)?.estado
-      if (fPago === 'por_cobrar' ? !(ep === 'pendiente' || ep === 'parcial') : ep !== fPago) return false
-    }
+    if (!tocaAnulados && estaAnulado(v)) return false
     return true
   })
+  listaFiltrada = aplicarFiltros('ventas', listaFiltrada, (fila, key) => _testFiltroVenta(fila, key))
 
-  if (busqueda) {
-    listaFiltrada = listaFiltrada.filter(({ v, cliente, vendedor }) => {
-      const comprobante = `${v.serie || ''}-${String(v.correlativo || '').padStart(8, '0')}`
-      const pk = _packingPorIdCache.get(v.packing_id)?.numero || v.packing_ref || ''
-      const pago = _LBL_PAGO[_estadoPagoVenta(v)?.estado] || ''
-      return `${comprobante} ${textoEmpresa(v.empresa_id)} ${pk} ${pago} ${cliente || ''} ${vendedor || ''} ${v.moneda || ''} ${v.tipo_comprobante || ''}`
-        .toLowerCase().includes(busqueda)
-    })
-  }
+  if (busqueda) listaFiltrada = listaFiltrada.filter(f => _textoBusquedaVenta(f).includes(busqueda))
 
   if (_ventasSort.col) {
     listaFiltrada.sort((a, b) => {
@@ -437,14 +520,27 @@ function _pintarFilasVentas() {
   }
 
   if (listaFiltrada.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="17" style="text-align:center;">${busqueda ? 'Sin resultados para la búsqueda' : (modoAnul === 'anulados' ? 'No hay comprobantes anulados' : 'Sin ventas registradas')}</td></tr>`
+    tbody.innerHTML = `<tr><td colspan="17" style="text-align:center;">${busqueda || est.filtros.length ? 'Sin resultados con los filtros actuales' : 'Sin ventas registradas'}</td></tr>`
+    return
+  }
+
+  // ── Agrupado (chips "Agrupar por") ──
+  if (est.grupos.length) {
+    tbody.innerHTML = _htmlAgrupado(listaFiltrada, est.grupos)
     return
   }
 
   let html = ''
-  for (const { v, cliente, vendedor } of listaFiltrada) {
-    // Las notas de crédito se muestran en negativo (y en rojo) para que la
-    // columna Total se pueda leer como una suma: es lo que espera el contador.
+  for (const f of listaFiltrada) html += _filaVentaHTML(f)
+  tbody.innerHTML = html
+}
+
+/**
+ * Una fila <tr> de comprobante. Separada para poder reusarla al agrupar.
+ * Las notas de crédito van en negativo (y en rojo) para que la columna Total
+ * se pueda leer como una suma: es lo que espera el contador.
+ */
+function _filaVentaHTML({ v, cliente, vendedor }) {
     const signo = signoDocumento(v.tipo_comprobante)
     const bi  = parseFloat(v.base_imponible || 0) * signo
     const igv = parseFloat(v.igv || 0) * signo
@@ -453,8 +549,7 @@ function _pintarFilasVentas() {
     const aceptado  = v.cpe_estado === 'aceptado'
     const anulada   = estaAnulado(v)
     const revertida = !anulada && _ventaRevertidaPorNC(v)
-
-    html += `<tr${anulada ? ` style="${ESTILO_FILA_ANULADA}"` : ''}>
+    return `<tr${anulada ? ` style="${ESTILO_FILA_ANULADA}"` : ''}>
       <td data-col-tabla="ventas" data-col="sel"${colStyle('ventas','sel')}>${aceptado || anulada
         ? `<input type="checkbox" disabled title="${anulada ? 'Comprobante anulado' : 'No se puede eliminar: CPE aceptado por SUNAT'}">`
         : `<input type="checkbox" class="venta-sel" value="${v.id}" onchange="window.actualizarBotonEliminarVentasSeleccionadas()">`}</td>
@@ -499,8 +594,6 @@ function _pintarFilasVentas() {
         ])}
       </td>
     </tr>`
-  }
-  tbody.innerHTML = html
 }
 
 /** Ventas ⋮ → Emitir guía: va a la pestaña Guías y abre el modal con la venta elegida (2026-10-31). */
@@ -709,7 +802,7 @@ async function _eliminarVentaCore(id) {
   }
   // NC eliminada: el comprobante origen vuelve a deber despacho según sus guías
   if (efectosNota?.origenId) {
-    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=25'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
+    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=34'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
     catch (e) { console.warn('Despacho del origen no recalculado:', e) }
   }
 
@@ -783,4 +876,172 @@ window.eliminarVentasSeleccionadas = async function () {
 
   if (btn) { btn.disabled = false }
   await renderVentas(true)
+}
+
+// ============================================================================
+// AGRUPACIÓN CON SUBTOTALES (2026-12-21)
+// ----------------------------------------------------------------------------
+// Al elegir chips en "Agrupar por", la tabla deja de ser plana: cada grupo es
+// una fila que se abre y cierra, con el conteo y los subtotales de Base, IGV y
+// Total. Los chips se anidan en el orden en que se eligieron (Cliente › Mes).
+// Las NC/ND ya vienen con signo desde _filaVentaHTML, así que los subtotales
+// se leen como una suma real.
+// ============================================================================
+const _gruposAbiertos = new Set()   // claves de grupo expandidas
+
+/**
+ * Subtotales SEPARADOS POR MONEDA (2026-12-24). Antes sumaba PEN y USD en una
+ * sola cifra, que no significa nada: un grupo con S/ 1,000 y US$ 300 mostraba
+ * 1,300. Devuelve { PEN: {base,igv,total}, USD: {...} }.
+ */
+function _sumaFilas(filas) {
+  const por = {}
+  for (const { v } of filas) {
+    const g = signoDocumento(v.tipo_comprobante)
+    const m = v.moneda || 'PEN'
+    if (!por[m]) por[m] = { base: 0, igv: 0, total: 0 }
+    por[m].base  += (parseFloat(v.base_imponible || 0) || 0) * g
+    por[m].igv   += (parseFloat(v.igv || 0) || 0) * g
+    por[m].total += (parseFloat(v.total || 0) || 0) * g
+  }
+  return por
+}
+
+/** Celda de subtotal: una línea por moneda, con su símbolo. */
+function _celdaSubtotal(por, campo) {
+  const partes = Object.entries(por)
+    .filter(([, s]) => Math.abs(s[campo]) > 0.009)
+    .map(([m, s]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(s[campo])}`)
+  return partes.length ? partes.join('<br>') : '—'
+}
+
+/** Número de columnas visibles antes de Base, para alinear el subtotal. */
+function _colsAntesDeBase() {
+  const previas = ['sel', 'empresa', 'comprobante', 'tipo', 'cliente', 'vendedor', 'fecha', 'moneda']
+  return previas.filter(c => !colStyle('ventas', c)).length || 1
+}
+
+function _htmlAgrupado(lista, claves) {
+  const defs = claves.map(k => GRUPOS_VENTAS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const antes = _colsAntesDeBase()
+  // Columnas después de Total que hay que rellenar para que la fila calce.
+  const despues = ['pago', 'cpe', 'despacho', 'packing', 'notas', 'acciones'].filter(c => !colStyle('ventas', c)).length
+
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(f => _filaVentaHTML(f)).join('')
+    const mapa = new Map()
+    for (const f of filas) {
+      const k = String(def.valor(f) ?? '—')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(f)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _gruposAbiertos.has(clave)
+      const s = _sumaFilas(hijas)
+      const sangria = nivel * 16
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._ventasToggleGrupo(this, '${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + sangria}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escHtml(etiqueta)}
+          <span style="font-weight:400; color:var(--text-secondary);"> (${hijas.length})</span>
+        </td>
+        <td data-col-tabla="ventas" data-col="base"  style="text-align:right; white-space:nowrap;${colStyle('ventas','base')  ? ' display:none;' : ''}">${_celdaSubtotal(s, 'base')}</td>
+        <td data-col-tabla="ventas" data-col="igv"   style="text-align:right; white-space:nowrap;${colStyle('ventas','igv')   ? ' display:none;' : ''}">${_celdaSubtotal(s, 'igv')}</td>
+        <td data-col-tabla="ventas" data-col="total" style="text-align:right; white-space:nowrap;${colStyle('ventas','total') ? ' display:none;' : ''}">${_celdaSubtotal(s, 'total')}</td>
+        ${'<td></td>'.repeat(despues)}
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+const _escHtml = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+window._ventasToggleGrupo = function (tr, claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _gruposAbiertos.has(clave) ? _gruposAbiertos.delete(clave) : _gruposAbiertos.add(clave)
+  _pintarFilasVentas()
+}
+
+// ── Exportar lo que se está viendo ──────────────────────────────────────────
+/** Filas tras aplicar búsqueda y filtros (sin agrupar): la base de los exports. */
+function _ventasVisibles() {
+  const est = estadoBuscador('ventas')
+  const busqueda = String(est.texto || '').trim().toLowerCase()
+  const tocaAnulados = est.filtros.some(k => k === 'anulados' || k === 'con_anulados')
+  let lista = (_ventasListaEnriquecida || []).filter(({ v }) => tocaAnulados || !estaAnulado(v))
+  lista = aplicarFiltros('ventas', lista, (f, k) => _testFiltroVenta(f, k))
+  if (busqueda) lista = lista.filter(f => _textoBusquedaVenta(f).includes(busqueda))
+  return lista
+}
+
+function _modeloExportVentas() {
+  const filas = _ventasVisibles().map(({ v, cliente, vendedor }) => {
+    const g = signoDocumento(v.tipo_comprobante)
+    return [
+      textoEmpresa(v.empresa_id) || '',
+      `${v.serie || ''}-${String(v.correlativo || '').padStart(8, '0')}`,
+      ({ '01': 'Factura', '03': 'Boleta', '07': 'Nota de Crédito', '08': 'Nota de Débito' })[v.tipo_comprobante] || v.tipo_comprobante || '',
+      cliente || '', vendedor || '',
+      v.fecha_emision || '', v.moneda || 'PEN',
+      (parseFloat(v.base_imponible || 0) || 0) * g,
+      (parseFloat(v.igv || 0) || 0) * g,
+      (parseFloat(v.total || 0) || 0) * g,
+      _LBL_PAGO[_estadoPagoVenta(v)?.estado] || '',
+      _packingPorIdCache.get(v.packing_id)?.numero || v.packing_ref || ''
+    ]
+  })
+  const columnas = [
+    { h: 'Empresa', fmt: 'text', w: 12 }, { h: 'Comprobante', fmt: 'text', w: 18 },
+    { h: 'Tipo', fmt: 'text', w: 16 }, { h: 'Cliente', fmt: 'text', w: 38 },
+    { h: 'Vendedor', fmt: 'text', w: 26 }, { h: 'Fecha', fmt: 'date', w: 12 },
+    { h: 'Moneda', fmt: 'text', w: 9 }, { h: 'Base imp.', fmt: 'money', w: 14 },
+    { h: 'IGV', fmt: 'money', w: 12 }, { h: 'Total', fmt: 'money', w: 14 },
+    { h: 'Pago', fmt: 'text', w: 13 }, { h: 'Packing', fmt: 'text', w: 16 }
+  ]
+  return { columnas, filas }
+}
+
+window.exportarVentasExcel = async function () {
+  try {
+    const { columnas, filas } = _modeloExportVentas()
+    if (!filas.length) { showToast('No hay comprobantes que exportar con los filtros actuales', 'warning'); return }
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=34')
+    await excelDesdeModelo({
+      archivo: `Ventas_${hoyLima()}.xlsx`,
+      hojas: [{ titulo: 'Comprobantes de venta', subtitulo: _subtituloExport(filas.length), columnas, filas, orientacion: 'landscape' }]
+    })
+  } catch (e) { showToast('No se pudo exportar a Excel: ' + e.message, 'danger', 8000) }
+}
+
+window.exportarVentasPDF = async function () {
+  try {
+    const { columnas, filas } = _modeloExportVentas()
+    if (!filas.length) { showToast('No hay comprobantes que exportar con los filtros actuales', 'warning'); return }
+    const { descargarPDFDesdeHTML } = await import('../shared/pdf-documento.js?v=34')
+    const { temaPDF } = await import('../shared/reporte-estilo.js?v=34')
+    const esNum = i => ['money', 'number'].includes(columnas[i].fmt)
+    const html = `${await temaPDF()}
+      <h2 style="margin:0 0 2px;">Comprobantes de venta</h2>
+      <p class="sub">${_escHtml(_subtituloExport(filas.length))}</p>
+      <table><thead><tr>${columnas.map((c, i) => `<th${esNum(i) ? ' style="text-align:right;"' : ''}>${_escHtml(c.h)}</th>`).join('')}</tr></thead>
+      <tbody>${filas.map(f => `<tr>${f.map((x, i) => `<td${esNum(i) ? ' style="text-align:right;"' : ''}>${esNum(i) ? formatNumber(x) : _escHtml(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+    await descargarPDFDesdeHTML(html, `Ventas_${hoyLima()}.pdf`, { numerar: true, orientacion: 'landscape' })
+  } catch (e) { showToast('No se pudo exportar a PDF: ' + e.message, 'danger', 8000) }
+}
+
+/** Describe en una línea qué filtros se aplicaron, para el encabezado. */
+function _subtituloExport(n) {
+  const est = estadoBuscador('ventas')
+  const nombres = est.filtros.map(k => FILTROS_VENTAS.find(f => f.key === k)?.label).filter(Boolean)
+  return [`${n} comprobante${n === 1 ? '' : 's'}`,
+    nombres.length ? nombres.join(' · ') : 'sin filtros',
+    est.texto ? `búsqueda "${est.texto}"` : ''].filter(Boolean).join(' · ')
 }

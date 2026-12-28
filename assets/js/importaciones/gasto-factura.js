@@ -12,18 +12,18 @@
 //   5. abonos de la liquidación del agente → 'pendiente' de regularizar
 // Uso: window.abrirGastoFactura(costoId)  ·  API sin pantalla: registrarGastoFactura({...})
 // ============================================================================
-import { opcionesIGVHtml, valorIGVDefault, poblarSelectIGV } from '../shared/igv-tipos.js?v=25'
-import { montarDetraccion, detraccionAutomatica, espejoCxP, guardarDetraccionCompra } from '../shared/detraccion.js?v=25'
-import '../shared/perfil-contacto.js?v=25'
-import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber } from '../helpers.js?v=25'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=25'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=25'
-import { getTipoCambioDia } from '../sunat-api.js?v=25'
-import { CONCEPTOS_COSTO } from './costos-ledger.js?v=25'
+import { opcionesIGVHtml, valorIGVDefault, poblarSelectIGV } from '../shared/igv-tipos.js?v=34'
+import { montarDetraccion, detraccionAutomatica, espejoCxP, guardarDetraccionCompra } from '../shared/detraccion.js?v=34'
+import '../shared/perfil-contacto.js?v=34'
+import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast, formatNumber } from '../helpers.js?v=34'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=34'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=34'
+import { getTipoCambioDia } from '../sunat-api.js?v=34'
+import { CONCEPTOS_COSTO } from './costos-ledger.js?v=34'
 import { getSuppliers, getContactById, updateContact, addCompra, addCompraDetalle, addCuentaPagar, getCuentasGasto,
-         subirAdjuntoCompra, subirAdjuntos } from '../supabase-data.js?v=25'
+         subirAdjuntoCompra, subirAdjuntos } from '../supabase-data.js?v=34'
 
 const num = x => { const n = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(n) ? 0 : n }
 const r2 = x => Math.round((num(x) + Number.EPSILON) * 100) / 100
@@ -320,7 +320,7 @@ function _asegurarModal() {
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.cerrarGastoFactura()">Cancelar</button>
-        <button class="btn btn-primary" id="gfGuardar" onclick="window.guardarGastoFactura()">💾 Registrar compra del gasto</button>
+        <button class="btn btn-primary" id="gfGuardar" onclick="window.conCarga(this, window.guardarGastoFactura)">💾 Registrar compra del gasto</button>
       </div>
     </div>
   </div>`)
@@ -538,7 +538,7 @@ window.addEventListener('contacto-guardado', async e => {
   const sp = $('gfProveedor'); if (!sp || !_gfEsperaProv) return
   _gfEsperaProv = false
   const c = e.detail?.contacto; if (!c?.id || c._eliminado) return
-  await (await import('../supabase-data.js?v=25')).getContacts(true).catch(() => {})
+  await (await import('../supabase-data.js?v=34')).getContacts(true).catch(() => {})
   const provs = await getSuppliers()
   sp.innerHTML = '<option value="">— Selecciona —</option>' + (provs || []).map(p => `<option value="${p.id}">${esc(p.nombre)}${p.nro_documento ? ' · ' + esc(p.nro_documento) : ''}</option>`).join('')
   sp.value = String(c.id); sp.dispatchEvent(new Event('change', { bubbles: true }))

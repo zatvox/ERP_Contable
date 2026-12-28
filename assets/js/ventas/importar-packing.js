@@ -20,17 +20,18 @@
 // y ese sello es el que está puesto en la cabecera, a la vista. Los lotes y
 // clientes se validan contra esa misma empresa.
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=25'
-import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=25'
-import { getTerminosConCuotas } from '../cronograma.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=25'
-import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=25'
-import { empresaById, nombreEmpresa } from '../empresa.js?v=25'
-import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=25'
-import { _esc } from './init.js?v=25'
-import { renderPacking } from './packing.js?v=25'
+import { hoyLima } from '../shared/fecha-lima.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=34'
+import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=34'
+import { getTerminosConCuotas } from '../cronograma.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=34'
+import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=34'
+import { empresaById, nombreEmpresa } from '../empresa.js?v=34'
+import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=34'
+import { _esc } from './init.js?v=34'
+import { renderPacking } from './packing.js?v=34'
 
 const COLUMNAS = [
   'numero_documento', 'cliente_doc', 'fecha_emision', 'fecha_validez', 'moneda', 'tipo_cambio',
@@ -110,7 +111,7 @@ window.descargarPlantillaPacking = async function () {
     const emp   = empresaById(empresaTrabajoCtx())
     const s0    = seriesPK[0]
     const serie = s0?.serie || 'PK'
-    const hoy   = new Date().toISOString().slice(0, 10)
+    const hoy   = hoyLima()
     const sig   = String((s0?.ultimo_correlativo || 0) + 1).padStart(s0?.digitos || 6, '0')
     const ejSku  = items.find(i => i.sku && i.tipo_item === 'mercaderia')
     const ejSku2 = items.filter(i => i.sku && i.tipo_item === 'mercaderia' && i.id !== ejSku?.id)[0]

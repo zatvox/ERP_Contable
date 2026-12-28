@@ -19,10 +19,10 @@
 //   Determinación: 140 = 131 − 178 · 184 = 140 − 145 · luego percepciones
 //   (168+171) y retenciones (176+179) solo si hay tributo a pagar.
 // ============================================================================
-import { supabase } from './supabase-client.js?v=25'
-import { showToast } from './helpers.js?v=25'
-import { estaAnulado } from './anulacion.js?v=25'
-import { getSeries } from './series.js?v=25'
+import { supabase } from './supabase-client.js?v=34'
+import { showToast } from './helpers.js?v=34'
+import { estaAnulado } from './anulacion.js?v=34'
+import { getSeries } from './series.js?v=34'
 
 const EMPRESA = { nombre: 'JHIRO PERU S.A.C.', ruc: '20600842995' }
 const MANUALES = ['145', '168', '171', '176', '179', '303', '315', '380']
@@ -384,10 +384,32 @@ function _pintar() {
 const COLS_V = [['doc', 'Comprobante'], ['tipo', 'Tipo'], ['fecha', 'Fecha'], ['cliente', 'Cliente'], ['docCli', 'RUC/DNI'], ['moneda', 'Mon.'], ['tc', 'T.C.'], ['tcSunat', 'T.C. SUNAT'], ['base', 'Base S/', 1], ['igv', 'IGV S/', 1], ['total', 'Total S/', 1], ['casilla', 'Casilla'], ['obs', 'Observación']]
 const COLS_C = [['doc', 'Comprobante'], ['tipo', 'Tipo'], ['fecha', 'Fecha'], ['proveedor', 'Proveedor'], ['ruc', 'RUC'], ['moneda', 'Mon.'], ['tc', 'T.C.'], ['tcSunat', 'T.C. SUNAT'], ['grav', 'Gravada S/', 1], ['igv', 'IGV S/', 1], ['nograv', 'No grav. S/', 1], ['total', 'Total S/', 1], ['casilla', 'Casilla'], ['obs', 'Observación']]
 
+/** Suma de una columna numérica sobre las filas que se están mostrando. */
+function _suma(filas, clave) {
+  return _r2(filas.reduce((a, f) => a + (parseFloat(f[clave]) || 0), 0))
+}
+
 function _tablaDetalle(filas, cols) {
   if (!filas.length) return '<p style="color:var(--text-secondary); padding:8px;">Sin registros</p>'
+
+  // El subtotal se calcula sobre las filas VISIBLES, no sobre todo el mes: si
+  // está puesto el filtro por casilla, el pie tiene que cuadrar con lo que se
+  // ve en pantalla. Los anulados ya vienen en cero desde el cálculo, así que
+  // suman sin distorsionar nada.
+  const numericas = cols.filter(c => c[2]).map(c => c[0])
+  const totales = Object.fromEntries(numericas.map(k => [k, _suma(filas, k)]))
+  const primeraNum = cols.findIndex(c => c[2])
+  const pie = cols.map((c, i) => {
+    if (i === 0) return `<td style="font-weight:700;">TOTAL (${filas.length})</td>`
+    if (i < primeraNum) return '<td></td>'
+    return c[2]
+      ? `<td style="text-align:right; font-variant-numeric:tabular-nums; font-weight:700;">${_fmt(totales[c[0]], 2)}</td>`
+      : '<td></td>'
+  }).join('')
+
   return `<div class="table-container" style="margin-top:8px;"><table style="font-size:0.8rem;"><thead><tr>${cols.map(c => `<th style="${c[2] ? 'text-align:right;' : ''}">${c[1]}</th>`).join('')}</tr></thead>
-    <tbody>${filas.map(f => `<tr${f.casilla === 'Anulado' ? ' style="opacity:.55;"' : ''}>${cols.map(c => `<td style="${c[2] ? 'text-align:right; font-variant-numeric:tabular-nums;' : ''}${c[0] === 'obs' && f.obs ? ' color:var(--color-warning);' : ''}">${c[2] ? _fmt(f[c[0]], 2) : _esc(f[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    <tbody>${filas.map(f => `<tr${f.casilla === 'Anulado' ? ' style="opacity:.55;"' : ''}>${cols.map(c => `<td style="${c[2] ? 'text-align:right; font-variant-numeric:tabular-nums;' : ''}${c[0] === 'obs' && f.obs ? ' color:var(--color-warning);' : ''}">${c[2] ? _fmt(f[c[0]], 2) : _esc(f[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr style="border-top:2px solid var(--border-color); background:var(--bg-secondary);">${pie}</tr></tfoot></table></div>`
 }
 
 window._pdt621SetManual = async (k, v) => { S.manual[k] = v === '' ? '' : Number(v); S.r = await _calcular(S.periodo); _pintar() }
@@ -489,7 +511,7 @@ function _bloquesPDT621(V) {
 window._pdt621PDF = async function () {
   if (!S.r) return
   try {
-    const { nuevoDocPDT, dibujarPaginaPDT } = await import('./pdt-constancia.js?v=25')
+    const { nuevoDocPDT, dibujarPaginaPDT } = await import('./pdt-constancia.js?v=34')
     const { applyPlugin } = await import('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/+esm')
     const doc = await nuevoDocPDT()
     applyPlugin(doc.constructor)
@@ -539,12 +561,19 @@ window._pdt621PDF = async function () {
     const det = (titulo, filas, cols) => {
       doc.addPage('a4', 'landscape')
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(titulo, 10, 12)
+      const primeraNum = cols.findIndex(c => c[2])
       doc.autoTable({
         startY: 16, head: [cols.map(c => c[1])],
         body: filas.map(f => cols.map(c => c[2] ? _fmt(f[c[0]], 2) : String(f[c[0]] ?? ''))),
-        margin: { left: 8, right: 8 }, styles: { fontSize: 6.5, cellPadding: 1 }, headStyles: { fillColor: [60, 60, 60] },
+        // Mismo pie de totales que en pantalla: el anexo impreso tiene que
+        // poder cuadrarse contra las casillas sin sacar la calculadora.
+        foot: [cols.map((c, i) => i === 0 ? `TOTAL (${filas.length})`
+          : c[2] ? _fmt(_suma(filas, c[0]), 2) : '')],
+        margin: { left: 8, right: 8 }, styles: { fontSize: 6.5, cellPadding: 1 },
+        headStyles: { fillColor: [60, 60, 60] }, footStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: 'bold' },
         columnStyles: Object.fromEntries(cols.map((c, i) => [i, c[2] ? { halign: 'right' } : {}]))
       })
+      void primeraNum
     }
     det(`ANEXO — Detalle de ventas ${_nombrePeriodo(S.periodo)}`, S.r.detV, COLS_V.filter(c => c[0] !== 'tcSunat'))
     det(`ANEXO — Detalle de compras ${_nombrePeriodo(S.periodo)}`, S.r.detC, COLS_C.filter(c => c[0] !== 'tcSunat'))
@@ -564,8 +593,16 @@ window._pdt621Excel = async function () {
     const cas = [['Casilla', 'Concepto', 'Sistema (S/)', 'Declarado', 'Diferencia']]
     for (const f of _filasCasillas()) cas.push(f.seccion ? [f.seccion] : [f.k, f.label, Number(S.r.R[f.k]), S.declarado[f.k] ?? '', f.dif])
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cas), 'Casillas')
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(S.r.detV), 'Ventas')
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(S.r.detC), 'Compras')
+    // Las hojas de detalle cierran con su fila TOTAL, igual que la pantalla.
+    const conTotal = (filas, cols) => {
+      if (!filas.length) return filas
+      const t = { }
+      for (const c of cols) t[c[0]] = c[2] ? _suma(filas, c[0]) : ''
+      t[cols[0][0]] = `TOTAL (${filas.length})`
+      return [...filas, t]
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(conTotal(S.r.detV, COLS_V)), 'Ventas')
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(conTotal(S.r.detC, COLS_C)), 'Compras')
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Observación'], ...S.r.alertas.map(a => [a.texto])]), 'Observaciones')
     XLSX.writeFile(wb, `PDT621_${EMPRESA.ruc}_${S.periodo.replace('-', '')}.xlsx`)
   } catch (e) { showToast('Error al exportar: ' + e.message, 'danger') }
@@ -665,7 +702,7 @@ function _textoTip(k) {
 function _activarInteraccion(cuerpo) {
   if (S.vista !== 'form') return
   if (!_constancia) {
-    import('./pdt-constancia.js?v=25').then(m => { _constancia = m; _pintar() })
+    import('./pdt-constancia.js?v=34').then(m => { _constancia = m; _pintar() })
     return
   }
   let tip = document.getElementById('pdtTip')

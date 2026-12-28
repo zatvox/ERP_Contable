@@ -28,12 +28,12 @@
 // en csCuentaGasto.
 // ============================================================================
 
-import { getAccountsDeEmpresa } from '../supabase-data.js?v=25'
-import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js?v=25'
-import { nombreEmpresa } from '../empresa.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { refrescarBuscador } from '../buscador-select.js?v=25'
-import { _escCompras as esc } from './buscadores.js?v=25'
+import { getAccountsDeEmpresa } from '../supabase-data.js?v=34'
+import { insert, ultimoErrorInsert, empresaTrabajoCtx } from '../supabase-client.js?v=34'
+import { nombreEmpresa } from '../empresa.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { refrescarBuscador } from '../buscador-select.js?v=34'
+import { _escCompras as esc } from './buscadores.js?v=34'
 
 // Grupos oficiales (PCGE) ofrecidos. Los de 60/61/69 NO están (bloqueados).
 // ── Catálogo de grupos del PCGE (3 dígitos), por elemento ──────────────────
@@ -366,7 +366,7 @@ window._cgGuardar = async function () {
     window.closeModal('modal-cuenta-gasto')
     showToast(`Cuenta ${v.cod} creada`, 'success')
     // Refresca el selector del modal de servicio y deja la cuenta elegida
-    const { cargarCuentasGastoSelect } = await import('./formularios.js?v=25')
+    const { cargarCuentasGastoSelect } = await import('./formularios.js?v=34')
     await cargarCuentasGastoSelect()
     const sel = $('csCuentaGasto')
     if (sel) { sel.value = v.cod; refrescarBuscador(sel) }
@@ -384,28 +384,40 @@ window._cgGuardar = async function () {
 export async function montarCuentasGastoConfig(contenedorId) {
   const cont = $(contenedorId); if (!cont) return
   const pintar = async () => {
-    const cuentas = (await getAccounts() || []).filter(esClase6)
+    // 2026-12-18: antes solo listaba la clase 6. Ahora muestra el plan
+    // completo, igual que el selector de cuenta del modal de servicio, con un
+    // filtro por elemento para no perderse entre cientos de cuentas.
+    // getAccountsDeEmpresa y no getAccounts: desde el SQL 195 el plan es por
+    // empresa, y esta lista tiene que mostrar el de la empresa de trabajo.
+    const todas = (await getAccountsDeEmpresa() || [])
       .sort((a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true }))
+    const el = $(contenedorId + '-el')?.value || ''
+    const cuentas = el ? todas.filter(a => String(a.codigo).trim()[0] === el) : todas
     const q = norm($(contenedorId + '-q')?.value || '')
     const vis = q ? cuentas.filter(a => norm(a.codigo + ' ' + a.nombre).includes(q)) : cuentas
     cont.innerHTML = `
       <div class="dm-nota" style="margin-bottom:8px;">
-        <strong>Cómo elegir bien:</strong> servicios facturados por terceros van en <strong>63</strong> (632 asesoría, 634 mantenimiento, 635 alquileres, 636 servicios básicos…).
+        <strong>Cómo elegir bien:</strong> esta es la lista completa del plan de la empresa de trabajo. Los servicios facturados por terceros van en <strong>63</strong> (632 asesoría, 634 mantenimiento, 635 alquileres, 636 servicios básicos…).
         Flete, seguro y aduana de una <em>compra de mercadería</em> son <strong>costo del inventario</strong> (609/costeo), no gasto 63.
         Un gasto es deducible si cumple causalidad y tiene comprobante a tu nombre; pagos desde S/ 2,000 (o US$ 500) deben hacerse por medio bancarizado.
         Los libros van en soles (cuentas nuevas solo PEN). Valida con tu contador los casos dudosos.
       </div>
       <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;">
         <input type="text" id="${contenedorId}-q" value="${esc($(contenedorId + '-q')?.value || '')}" placeholder="Buscar cuenta o código…" style="max-width:260px;">
+        <select id="${contenedorId}-el" style="max-width:230px;">
+          <option value="">Todos los elementos</option>
+          ${ELEMENTOS.map(([c, n]) => `<option value="${c}" ${el === c ? 'selected' : ''}>${c} · ${esc(n)}</option>`).join('')}
+        </select>
         <button type="button" class="btn btn-primary btn-small" id="${contenedorId}-nueva">➕ Nueva cuenta contable</button>
-        <small style="color:var(--text-secondary);">${vis.length} de ${cuentas.length} cuentas de la clase 6</small>
+        <small style="color:var(--text-secondary);">${vis.length} de ${todas.length} cuentas del plan</small>
       </div>
       <div style="max-height:320px; overflow:auto;">
-        <table style="width:100%;"><thead><tr><th>Código</th><th>Nombre</th><th>Grupo</th><th>Estado</th></tr></thead>
-        <tbody>${vis.map(a => `<tr><td><strong>${esc(a.codigo)}</strong></td><td>${esc(a.nombre)}</td><td>${esc(a.subgrupo_fino || a.subgrupo || '')}</td><td>${a.activo === false ? 'Inactiva' : 'Activa'}</td></tr>`).join('') || '<tr><td colspan="4">Sin resultados</td></tr>'}</tbody></table>
+        <table style="width:100%;"><thead><tr><th>Código</th><th>Nombre</th><th>Elemento</th><th>Grupo</th><th>Estado</th></tr></thead>
+        <tbody>${vis.map(a => `<tr${a.activo === false ? ' style="opacity:.55;"' : ''}><td><strong>${esc(a.codigo)}</strong></td><td>${esc(a.nombre)}</td><td>${esc(nombreElemento(a.codigo))}</td><td>${esc(a.subgrupo_fino || a.subgrupo || '')}</td><td>${a.activo === false ? 'Inactiva' : 'Activa'}</td></tr>`).join('') || '<tr><td colspan="5">Sin resultados</td></tr>'}</tbody></table>
       </div>`
     $(contenedorId + '-nueva').onclick = () => window.abrirModalCuentaGasto({ alCrear: pintar })
     const qi = $(contenedorId + '-q'); qi.oninput = () => { const pos = qi.selectionStart; pintar().then(() => { const n = $(contenedorId + '-q'); n.focus(); n.setSelectionRange(pos, pos) }) }
+    const eli = $(contenedorId + '-el'); if (eli) eli.onchange = () => pintar()
   }
   await pintar()
 }

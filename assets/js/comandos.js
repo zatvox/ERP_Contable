@@ -19,6 +19,8 @@
 // que un usuario la sufra.
 // ============================================================================
 
+import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=34'
+
 const PAGINAS = [
   'dashboard.html',
   'inventario.html',
@@ -200,6 +202,19 @@ export const COMANDOS = [
     nombre: '🔍 Auditar botones y campos del sistema',
     descripcion: 'Revisa todas las páginas del sistema y verifica que cada función usada en un botón o campo (onclick, oninput, onchange, onsubmit) exista de verdad en el código. Detecta automáticamente el tipo de error que rompió el buscador de Resumen de Stock el 10/09.',
     ejecutar: auditarHandlersRotos
+  },
+  {
+    id: 'corregir-unidades',
+    nombre: '🔧 Corregir unidades de una guía de ingreso',
+    descripcion: 'Arregla el N° de unidades (rollos/bultos) mal grabado en una guía de ingreso, incluso si esos lotes YA tuvieron ventas — que es cuando "Editar líneas" se bloquea. Primero muestra un diagnóstico de solo lectura con el antes y el después de cada fila; nada se escribe hasta que confirmes dos veces. No toca ningún importe: el dinero se calcula por kg, no por unidad.',
+    campos: [
+      { id: 'guia', label: 'N° de guía de ingreso', placeholder: 'Ej: EG07-1057' },
+      { id: 'unidades', label: 'Unidades por lote (opcional)', placeholder: 'Solo si no hay bultos registrados' }
+    ],
+    ejecutar: (v) => diagnosticarUnidadesGuia(v.guia, v.unidades),
+    aplicar: aplicarCorreccionUnidades,
+    // Lo que hay que tipear para la 2da confirmación (no un "¿seguro?"):
+    claveConfirmacion: (prop) => prop.guia
   }
 ]
 
@@ -234,8 +249,14 @@ export function renderComandos(containerId) {
         <label>${c.nombre}</label>
         <div class="cfg-hint">${c.descripcion}</div>
       </div>
+      ${(c.campos || []).map(f => `
+        <div class="form-group" style="width:100%; max-width:320px;">
+          <label>${_esc(f.label)}</label>
+          <input type="text" data-cmd-campo="${c.id}:${f.id}" placeholder="${_esc(f.placeholder || '')}">
+        </div>`).join('')}
       <button type="button" class="btn btn-primary btn-small" data-cmd-run="${c.id}">▶ Ejecutar</button>
       <div class="terminal-box" data-cmd-output="${c.id}" hidden></div>
+      <div data-cmd-confirmar="${c.id}" hidden style="width:100%; border:1px solid var(--color-danger); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;"></div>
     </div>
   `).join('')
 
@@ -253,8 +274,19 @@ export function renderComandos(containerId) {
       salida.innerHTML = `<div class="terminal-line-info">$ ${comando.id}</div><div class="terminal-line-info">Ejecutando...</div>`
 
       try {
-        const lineas = await comando.ejecutar()
+        const valores = {}
+        lista.querySelectorAll(`[data-cmd-campo^="${id}:"]`).forEach(inp => {
+          valores[inp.getAttribute('data-cmd-campo').split(':')[1]] = inp.value.trim()
+        })
+        const r = await comando.ejecutar(valores)
+        // Un comando de solo lectura devuelve el array de líneas; uno que
+        // puede escribir devuelve { lineas, propuesta } y solo escribe tras
+        // la doble confirmación.
+        const lineas = Array.isArray(r) ? r : r.lineas
         salida.innerHTML = lineas.map(l => `<div class="terminal-line-${l.tipo}">${_esc(l.texto)}</div>`).join('')
+        if (!Array.isArray(r) && r.propuesta && comando.aplicar) {
+          _pintarConfirmacion(lista, comando, r.propuesta, salida)
+        }
       } catch (e) {
         salida.innerHTML += `<div class="terminal-line-error">✗ Error inesperado: ${_esc(e.message)}</div>`
       } finally {
@@ -262,5 +294,45 @@ export function renderComandos(containerId) {
         btn.textContent = textoOriginal
       }
     })
+  })
+}
+
+
+// ── Doble confirmación para comandos que ESCRIBEN ──────────────────────────
+// 1ª: el resumen de impacto, con el botón deshabilitado.
+// 2ª: hay que tipear el identificador (el N° de guía), no un "¿seguro?" — es
+// una escritura sobre stock histórico con ventas de por medio, y tipear
+// obliga a mirar qué se está tocando.
+function _pintarConfirmacion(lista, comando, propuesta, salida) {
+  const caja = lista.querySelector(`[data-cmd-confirmar="${comando.id}"]`)
+  if (!caja) return
+  const clave = comando.claveConfirmacion ? comando.claveConfirmacion(propuesta) : 'CONFIRMAR'
+  const nFilas = (propuesta.cambios?.length || 0) + (propuesta.cambiosDet?.length || 0)
+  caja.hidden = false
+  caja.innerHTML = `
+    <div style="font-weight:700;">⚠ Confirmación 1 de 2 — esto va a ESCRIBIR en la base de datos</div>
+    <div style="font-size:.85rem;">Se modificarán <strong>${nFilas}</strong> fila(s) de la guía <strong>${_esc(propuesta.guia || '')}</strong>.
+      ${propuesta.negativos ? `<br><span style="color:var(--color-danger);">⚠ ${propuesta.negativos} fila(s) quedarían con saldo de unidades NEGATIVO.</span>` : ''}
+      <br>Revisa el detalle de arriba línea por línea antes de seguir.</div>
+    <div style="font-size:.85rem;">Confirmación 2 de 2: escribe <code>${_esc(clave)}</code> para habilitar el botón.</div>
+    <input type="text" data-cmd-clave autocomplete="off" placeholder="${_esc(clave)}" style="max-width:320px;">
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-small" data-cmd-cancelar>Cancelar</button>
+      <button type="button" class="btn btn-small btn-danger" data-cmd-aplicar disabled>Aplicar corrección</button>
+    </div>`
+  const inp = caja.querySelector('[data-cmd-clave]')
+  const btnAp = caja.querySelector('[data-cmd-aplicar]')
+  inp.addEventListener('input', () => { btnAp.disabled = inp.value.trim() !== String(clave) })
+  caja.querySelector('[data-cmd-cancelar]').addEventListener('click', () => { caja.hidden = true; caja.innerHTML = '' })
+  btnAp.addEventListener('click', async () => {
+    btnAp.disabled = true; btnAp.textContent = '⏳ Aplicando...'
+    try {
+      const lineas = await comando.aplicar(propuesta)
+      salida.innerHTML += lineas.map(l => `<div class="terminal-line-${l.tipo}">${_esc(l.texto)}</div>`).join('')
+    } catch (e) {
+      salida.innerHTML += `<div class="terminal-line-error">✗ Error al aplicar: ${_esc(e.message)}</div>`
+    } finally {
+      caja.hidden = true; caja.innerHTML = ''
+    }
   })
 }

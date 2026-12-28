@@ -1,15 +1,15 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // ventas/venta-anticipo.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { addVenta, getVentas, addDetalleVenta, addCuentaCobrar, updateCuentaCobrar, generarNumeroVenta, getTodosVentasAnticiposAplicados, addVentaAnticipoAplicado } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { estaAnulado } from '../anulacion.js?v=25'
-import { _esc } from './init.js?v=25'
-import { renderVentas } from './ventas-lista.js?v=25'
+import { S } from './state.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { addVenta, getVentas, addDetalleVenta, addCuentaCobrar, updateCuentaCobrar, generarNumeroVenta, getTodosVentasAnticiposAplicados, addVentaAnticipoAplicado } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { estaAnulado } from '../anulacion.js?v=34'
+import { _esc } from './init.js?v=34'
+import { renderVentas } from './ventas-lista.js?v=34'
 
 // ============================================================================
 // VENTA — TIPO DE VENTA (Mercadería / Anticipo de Cliente) — espejo exacto de

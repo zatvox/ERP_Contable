@@ -2,22 +2,23 @@
 // inventario/init.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { registrarColumnas } from '../col-menu.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=25'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=25'
-import { convertirVarios } from '../buscador-select.js?v=25'
-import { renderAlmacenes } from './almacenes-zonas.js?v=25'
-import { renderCategorias, renderMarcas } from './catalogos.js?v=25'
-import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=25'
-import { renderHistorialMovimientos } from './historial-movimientos.js?v=25'
-import { renderKardex } from './kardex.js?v=25'
-import { renderLotes } from './lotes.js?v=25'
-import './partidas.js?v=25'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
-import { renderFamilias } from './familias.js?v=25'
-import { renderProductos } from './productos.js?v=25'
-import { construirReporteInv, renderReportePartidas } from './reportes.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { registrarColumnas } from '../col-menu.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=34'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=34'
+import { convertirVarios } from '../buscador-select.js?v=34'
+import { renderAlmacenes } from './almacenes-zonas.js?v=34'
+import { renderCategorias, renderMarcas } from './catalogos.js?v=34'
+import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=34'
+import { renderHistorialMovimientos } from './historial-movimientos.js?v=34'
+import { renderKardex } from './kardex.js?v=34'
+import { renderLotes } from './lotes.js?v=34'
+import './partidas.js?v=34'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
+import { renderFamilias } from './familias.js?v=34'
+import { renderProductos } from './productos.js?v=34'
+import '../shared/importar-maestros.js?v=34'   // expone window.abrirModalImportarMaestros
+import { construirReporteInv, renderReportePartidas } from './reportes.js?v=34'
 
 registrarColumnas('lotes', [
   { key: 'empresa',        label: 'Empresa' },
@@ -121,7 +122,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       { id: 'tdLote',          placeholder: 'Escribe el N° de lote...',     sinResultados: 'Sin lotes disponibles' },
       { id: 'tiZonaOrigen',    placeholder: 'Escribe el almacén o zona...', sinResultados: 'Sin zonas' },
       { id: 'tiZonaDestino',   placeholder: 'Escribe el almacén o zona...', sinResultados: 'Sin zonas' },
-      { id: 'ajusteKardexItem', placeholder: 'Escribe el producto o lote...', sinResultados: 'Sin lotes' },
+      { id: 'ajusteKardexItem', placeholder: 'Nombre, SKU o marca...', sinResultados: 'Sin ítems' },
+      { id: 'ajusteKardexLote', placeholder: 'N° de lote...',            sinResultados: 'Sin lotes' },
+      { id: 'ajusteKardexNLProveedor', placeholder: 'Escribe el proveedor...', sinResultados: 'Sin proveedores' },
+      { id: 'ajusteKardexNLPartida',   placeholder: 'Escribe la partida...',   sinResultados: 'Sin partidas' },
       { id: 'zonaAlmacen',     placeholder: 'Escribe el almacén...',        sinResultados: 'Sin almacenes' }
     ])
     await cargarProductosSelect()

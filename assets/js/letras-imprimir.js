@@ -13,10 +13,11 @@
 // Todo lo de la cabecera de la vista previa es editable antes de descargar.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=25'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=25'
-import { emisorPDF, numeroALetras, descargarPDFDesdeHTML } from './shared/pdf-documento.js?v=25'
-import './shared/contacto-modal.js?v=25'   // registra window.abrirModalContacto (ficha del cliente → Aval)
+import { hoyLima } from './shared/fecha-lima.js?v=34'
+import { supabase } from './supabase-client.js?v=34'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=34'
+import { emisorPDF, numeroALetras, descargarPDFDesdeHTML } from './shared/pdf-documento.js?v=34'
+import './shared/contacto-modal.js?v=34'   // registra window.abrirModalContacto (ficha del cliente → Aval)
 
 const $ = id => document.getElementById(id)
 const _e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -131,7 +132,7 @@ export async function abrirPrevisualizarLetras(opc) {
   const [cli, emisor, ref] = await Promise.all([_cliente(opc.contactId), emisorPDF({ empresa_id: opc.empresaId }), _refGirador(opc.doc)])
   _st = { ...opc, cli, emisor, ref }
   $('limRef').value = ref
-  $('limFecha').value = opc.fechaGiro || new Date().toISOString().slice(0, 10)
+  $('limFecha').value = opc.fechaGiro || hoyLima()
   $('limLugar').value = 'LIMA'
   $('limLocalidad').value = 'LIMA'
   _llenarAval(true)

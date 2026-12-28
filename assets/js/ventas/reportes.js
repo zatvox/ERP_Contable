@@ -2,12 +2,13 @@
 // ventas/reportes.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCustomers, getLotes, getItems, getVentas, getTodosDetalleVentas, getSuppliers, getContactsByType, getCuentasCobrar, getCompras } from '../supabase-data.js?v=25'
-import { estaAnulado } from '../anulacion.js?v=25'
-import { esNota, signoDocumento, nombreTipoComprobante } from '../notas.js?v=25'
-import { cacheado } from '../data-cache.js?v=25'
-import { supabase } from '../supabase-client.js?v=25'
-import { crearReporte, nombreMes } from '../reportes.js?v=25'
+import { getCustomers, getLotes, getItems, getVentas, getTodosDetalleVentas, getSuppliers, getContactsByType, getCuentasCobrar, getCompras } from '../supabase-data.js?v=34'
+import { filtrarAnuladas } from './anular-correlativo.js?v=34'
+import { estaAnulado } from '../anulacion.js?v=34'
+import { esNota, signoDocumento, nombreTipoComprobante } from '../notas.js?v=34'
+import { cacheado } from '../data-cache.js?v=34'
+import { supabase } from '../supabase-client.js?v=34'
+import { crearReporte, nombreMes } from '../reportes.js?v=34'
 
 // ============================================================================
 // REPORTES GERENCIALES DE VENTAS — Fase 2
@@ -26,7 +27,7 @@ export async function construirReporteVentas(panelId) {
   if (cont) cont.innerHTML = '<div class="card"><p class="reporte-vacio">Calculando reporte…</p></div>'
 
   try {
-    const [ventas, clientes, detalles, items, lotes, proveedores, vendedores] = await Promise.all([
+    const [ventasTodas, clientes, detalles, items, lotes, proveedores, vendedores] = await Promise.all([
       cacheado('ventas', getVentas),
       cacheado('clientes', getCustomers),
       cacheado('detalle_ventas_todos', getTodosDetalleVentas),
@@ -35,6 +36,12 @@ export async function construirReporteVentas(panelId) {
       cacheado('proveedores', getSuppliers),
       cacheado('vendedores', () => getContactsByType('vendedor'))
     ])
+
+    // Los comprobantes dados de baja (correlativo anulado sin emitir) y
+    // cualquier venta anulada NO son data de negocio: fuera de todo reporte
+    // (decisión de Luis, 2026-12-19). Los libros tributarios son la excepción
+    // y van por su propio camino, porque SUNAT sí los exige en cero.
+    const ventas = filtrarAnuladas(ventasTodas)
 
     const cliMap = {};   (clientes || []).forEach(c => { cliMap[c.id] = c.razon_social || c.nombre })
     const itemMap = {};  (items || []).forEach(i => { itemMap[i.id] = i })
@@ -675,7 +682,9 @@ export async function construirReporteVentas(panelId) {
         filtros: [
           { key: 'buscar', label: 'Buscar', tipo: 'texto', campos: ['vendedor', 'cliente', 'comprobante', 'producto', 'lote', 'packing'], placeholder: 'Vendedor, cliente, comprobante, producto, lote o PK...' },
           _filtroVendedor(filasVend),
-          { key: 'rango', label: 'Emisión', tipo: 'rango', campo: 'fecha' }
+          { key: 'rango', label: 'Emisión', tipo: 'rango', campo: 'fecha' },
+          // Intervalo por fecha del PK, al costado del de emisión (2026-12-21).
+          { key: 'rango_pk', label: 'Fecha PK', tipo: 'rango', campo: 'fecha_pk' }
         ],
         kpisAlFinal: true,   // tarjetas debajo de la tabla, antes del gráfico
         agruparPorDefecto: ['vendedor', 'comprobante'],

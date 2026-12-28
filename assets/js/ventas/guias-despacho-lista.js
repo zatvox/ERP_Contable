@@ -1,24 +1,25 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // ventas/guias-despacho-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
-import { supabase } from '../supabase-client.js?v=25'
-import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=25'
-import { formatQty } from '../helpers.js?v=25'
-import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=25'
-import { _invalidarCacheVentas } from './anulacion.js?v=25'
-import '../shared/despacho-viaje.js?v=25'
-import { _esc } from './init.js?v=25'
-import { _guiaEstaVigente } from './ventas-editar.js?v=25'
-import { reduccionDespachoPorNC } from './despacho-nc.js?v=25'
-import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=25'
+import { S } from './state.js?v=34'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { supabase } from '../supabase-client.js?v=34'
+import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=34'
+import { formatQty } from '../helpers.js?v=34'
+import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=34'
+import { _invalidarCacheVentas } from './anulacion.js?v=34'
+import '../shared/despacho-viaje.js?v=34'
+import { _esc } from './init.js?v=34'
+import { _guiaEstaVigente } from './ventas-editar.js?v=34'
+import { reduccionDespachoPorNC } from './despacho-nc.js?v=34'
+import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=34'
 
 /** Compara lo despachado (detalle_guias_despacho_venta) contra lo vendido (detalle_ventas) y actualiza ventas.estado_despacho. */
 export async function _recalcularEstadoDespachoVenta(ventaId) {
@@ -236,6 +237,152 @@ window.ordenarGuiasDespacho = function (campo) {
   renderGuiasDespachoVenta(false)
 }
 
+// ── Buscador estilo Odoo de Guías de Despacho (2026-12-24) ─────────────────
+const FILTROS_GUIAS = [
+  { key: 'emitida',   label: 'Emitidas',   grupo: 'estado' },
+  { key: 'revertida', label: 'Revertidas', grupo: 'estado' },
+  { key: 'anulada',   label: 'Anuladas',   grupo: 'estado' },
+  { key: 'con_obs',   label: 'Con observaciones',  grupo: 'obs',  sep: true },
+  { key: 'sin_unid',  label: 'Sin N° de unidades', grupo: 'unid', sep: true }
+]
+
+const GRUPOS_GUIAS = [
+  { key: 'cliente',  label: 'Cliente',  valor: g => g.clienteNombre || '(sin cliente)' },
+  { key: 'empresa',  label: 'Empresa',  valor: g => textoEmpresa(g.empresa_id) || '-' },
+  { key: 'estado',   label: 'Estado',   valor: g => g.estado || '-' },
+  { key: 'mes',      label: 'Mes de guía',  valor: g => String(g.fecha_guia || '').slice(0, 7) || '-' },
+  { key: 'origen',   label: 'Zona origen',  valor: g => g._origen || '(sin zona)' },
+  { key: 'destino',  label: 'Zona destino', valor: g => g._destino || '(sin destino)' },
+  { key: 'serie',    label: 'Serie de guía', valor: g => String(g.numero_guia || '').split('-')[0] || '-' }
+]
+
+// Campos para filtro/grupo personalizado: también los que no son columnas.
+const CAMPOS_GUIAS = [
+  ...GRUPOS_GUIAS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero_guia', label: 'N° de guía',    valor: g => g.numero_guia || '' },
+  { key: 'venta',       label: 'N° de venta',   valor: g => g.ventaNumero || '' },
+  { key: 'fecha',       label: 'Fecha de guía', valor: g => g.fecha_guia || '' },
+  { key: 'observaciones', label: 'Observaciones', valor: g => g.observaciones || '' },
+  { key: 'direccion',   label: 'Dirección de entrega', valor: g => g.direccion_entrega || '' },
+  { key: 'distrito',    label: 'Distrito',      valor: g => g.distrito_entrega || '' },
+  { key: 'destino_kardex', label: 'Destino (kardex)', valor: g => g.destino_kardex || '' },
+  { key: 'kg',          label: 'Cantidad (kg)',  valor: g => String(g._kg ?? '') },
+  { key: 'unidades',    label: 'N° de unidades', valor: g => String(g._unid ?? '') }
+]
+
+function _testFiltroGuia(g, key) {
+  switch (key) {
+    case 'emitida': case 'revertida': case 'anulada': return String(g.estado || '') === key
+    case 'con_obs':  return !!String(g.observaciones || '').trim()
+    case 'sin_unid': return !(parseFloat(g._unid) > 0)
+    default: return true
+  }
+}
+
+function _textoBusquedaGuia(g) {
+  return `${g.numero_guia || ''} ${textoEmpresa(g.empresa_id)} ${g.clienteNombre || ''} ${g.ventaNumero || ''} ${g._origen || ''} ${g._destino || ''} ${g.observaciones || ''}`.toLowerCase()
+}
+
+function _montarBuscadorGuias() {
+  montarBuscadorOdoo('guiasBuscadorHost', {
+    id: 'guias',
+    placeholder: 'Buscar por N° guía, cliente, N° de venta, zona u observación...',
+    filtros: FILTROS_GUIAS,
+    grupos: GRUPOS_GUIAS,
+    campos: CAMPOS_GUIAS,
+    valoresDe: (key) => {
+      const def = CAMPOS_GUIAS.find(c => c.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const g of (S._guiasDespachoLista || [])) { const v = def.valor(g); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.filtrarGuiasDespacho()
+  })
+}
+
+// ── Agrupación con subtotal de kg (2026-12-24) ─────────────────────────────
+const _guiasGruposAbiertos = new Set()
+const _escGd = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+function _guiasHtmlAgrupado(lista, claves) {
+  const defs = claves.map(k => GRUPOS_GUIAS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const vis = c => !colStyle('guias-despacho', c)
+  const antes = ['sel', 'empresa', 'numero_guia', 'venta', 'cliente', 'fecha'].filter(vis).length || 1
+  const despues = ['unidades', 'origen', 'destino', 'estado', 'observaciones', 'acciones'].filter(vis).length
+
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(g => _guiaFilaHTML(g)).join('')
+    const mapa = new Map()
+    for (const g of filas) {
+      const k = String(def.valor(g) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(g)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _guiasGruposAbiertos.has(clave)
+      const kg = hijas.reduce((t, g) => t + (parseFloat(g._kg) || 0), 0)
+      out += `<tr class="gdg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._guiasToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escGd(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right; white-space:nowrap;">${kg ? formatQty(kg) : '-'}</td>
+        ${'<td></td>'.repeat(despues)}
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._guiasToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _guiasGruposAbiertos.has(clave) ? _guiasGruposAbiertos.delete(clave) : _guiasGruposAbiertos.add(clave)
+  window.filtrarGuiasDespacho()
+}
+
+/** Una fila <tr> de guía. Separada para reusarla al agrupar (2026-12-24). */
+function _guiaFilaHTML(g) {
+            const anulada   = estaAnulado(g)
+            const revertida = !anulada && g.estado === 'revertida'
+            const inactiva  = anulada || revertida
+            return `
+            <tr${anulada ? ` style="${ESTILO_FILA_ANULADA}"` : (revertida ? ' style="opacity:.7;"' : '')}>
+              <td data-col-tabla="guias-despacho" data-col="sel" style="text-decoration:none; opacity:1;${colStyle('guias-despacho','sel') ? ' display:none;' : ''}">${inactiva
+                ? `<input type="checkbox" disabled title="${anulada ? 'Guía anulada' : 'Guía revertida'}: su stock ya fue revertido">`
+                : `<input type="checkbox" class="gd-sel" value="${g.id}" onchange="window.actualizarBotonEliminarGuiasDespacho()">`}</td>
+              <td data-col-tabla="guias-despacho" data-col="empresa"${colStyle('guias-despacho','empresa')}>${badgeEmpresa(g.empresa_id)}</td>
+              <td data-col-tabla="guias-despacho" data-col="numero_guia"${colStyle('guias-despacho','numero_guia')}>${g.numero_guia}</td>
+              <td data-col-tabla="guias-despacho" data-col="venta"${colStyle('guias-despacho','venta')}>${g.ventaNumero}</td>
+              <td data-col-tabla="guias-despacho" data-col="cliente"${colStyle('guias-despacho','cliente')}>${g.clienteNombre}</td>
+              <td data-col-tabla="guias-despacho" data-col="fecha"${colStyle('guias-despacho','fecha')}>${fechaDMY(g.fecha_guia, '-')}</td>
+              <td data-col-tabla="guias-despacho" data-col="kg" style="text-align:right; white-space:nowrap;${colStyle('guias-despacho','kg') ? ' display:none;' : ''}">${g._kg ? formatQty(g._kg) : '-'}</td>
+              <td data-col-tabla="guias-despacho" data-col="unidades" style="text-align:right;${colStyle('guias-despacho','unidades') ? ' display:none;' : ''}">${g._unid ? formatQty(g._unid) : '-'}</td>
+              <td data-col-tabla="guias-despacho" data-col="origen" style="font-size:0.82rem;${colStyle('guias-despacho','origen') ? ' display:none;' : ''}">${_esc(g._origen || '-')}</td>
+              <td data-col-tabla="guias-despacho" data-col="destino" style="font-size:0.82rem;${colStyle('guias-despacho','destino') ? ' display:none;' : ''}">${_esc(g._destino || '-')}</td>
+              <td data-col-tabla="guias-despacho" data-col="estado"${colStyle('guias-despacho','estado')}>${anulada ? badgeAnulado(g) : (revertida ? `<span class="badge badge-warning" title="Su mercadería reingresó por una Nota de Crédito${g.motivo_anulacion ? ' — ' + _esc(g.motivo_anulacion) : ''}">REVERTIDA</span>` : '<span class="badge badge-success">Emitida</span>')}</td>
+              <td data-col-tabla="guias-despacho" data-col="observaciones"${colStyle('guias-despacho','observaciones')}>${g.observaciones ? _esc(g.observaciones) : (inactiva && g.motivo_anulacion ? `<em style="color:var(--text-secondary);">${anulada ? 'Anulado' : 'Revertida'}: ${_esc(g.motivo_anulacion)}</em>` : '-')}</td>
+              <td data-col-tabla="guias-despacho" data-col="acciones" class="col-acciones" style="text-decoration:none; opacity:1;${colStyle('guias-despacho','acciones') ? ' display:none;' : ''}">
+                ${menuAccionesFila(inactiva
+                  ? [{ label: anulada ? 'Ver motivo de anulación' : 'Ver detalle de reversión', icono: 'ℹ️', onclick: `window.verMotivoAnulacion('guia', ${g.id})` }]
+                  : [
+                      { label: 'Ver detalle', icono: '📋', onclick: `window.verDetalleGuiaDespachoVenta(${g.id})` },
+                      ...(g.hora_salida ? (g.hora_llegada ? [] : [{ label: 'Confirmar llegada', icono: '✅', onclick: `window.entregarGuia(${g.id})` }]) : [{ label: 'Despachar (inicia viaje)', icono: '🚚', onclick: `window.despacharGuia(${g.id})` }]),
+                      { label: 'Editar guía', icono: '✏️', onclick: `window.editarGuiaDespachoVenta(${g.id})` },
+                      { label: 'Anular guía', icono: '🚫', onclick: `window.anularGuiaDespachoVenta(${g.id})`, peligro: true },
+                      { label: 'Eliminar', icono: '🗑️', onclick: `window.eliminarGuiaDespachoVenta(${g.id})`, peligro: true }
+                    ])}
+              </td>
+            </tr>`
+}
+
 export async function renderGuiasDespachoVenta(forzar = false) {
   try {
     const container = document.getElementById('tabla-guias-despacho')
@@ -280,10 +427,11 @@ export async function renderGuiasDespachoVenta(forzar = false) {
       }).sort((a, b) => new Date(b.fecha_guia || 0) - new Date(a.fecha_guia || 0))
     }
 
-    const busqueda = (document.getElementById('buscarGuiaDespacho')?.value || '').trim().toLowerCase()
-    const lista = busqueda
-      ? S._guiasDespachoLista.filter(g => `${g.numero_guia || ''} ${textoEmpresa(g.empresa_id)} ${g.clienteNombre || ''} ${g.ventaNumero || ''}`.toLowerCase().includes(busqueda))
-      : [...S._guiasDespachoLista]
+    _montarBuscadorGuias()
+    const est = estadoBuscador('guias')
+    const busqueda = String(est.texto || '').trim().toLowerCase()
+    let lista = aplicarFiltros('guias', [...S._guiasDespachoLista], (g, k) => _testFiltroGuia(g, k))
+    if (busqueda) lista = lista.filter(g => _textoBusquedaGuia(g).includes(busqueda))
 
     if (_guiasDespachoSort.col) {
       lista.sort((a, b) => {
@@ -317,39 +465,7 @@ export async function renderGuiasDespachoVenta(forzar = false) {
           </tr>
         </thead>
         <tbody>
-          ${lista.map(g => {
-            const anulada   = estaAnulado(g)
-            const revertida = !anulada && g.estado === 'revertida'
-            const inactiva  = anulada || revertida
-            return `
-            <tr${anulada ? ` style="${ESTILO_FILA_ANULADA}"` : (revertida ? ' style="opacity:.7;"' : '')}>
-              <td data-col-tabla="guias-despacho" data-col="sel" style="text-decoration:none; opacity:1;${colStyle('guias-despacho','sel') ? ' display:none;' : ''}">${inactiva
-                ? `<input type="checkbox" disabled title="${anulada ? 'Guía anulada' : 'Guía revertida'}: su stock ya fue revertido">`
-                : `<input type="checkbox" class="gd-sel" value="${g.id}" onchange="window.actualizarBotonEliminarGuiasDespacho()">`}</td>
-              <td data-col-tabla="guias-despacho" data-col="empresa"${colStyle('guias-despacho','empresa')}>${badgeEmpresa(g.empresa_id)}</td>
-              <td data-col-tabla="guias-despacho" data-col="numero_guia"${colStyle('guias-despacho','numero_guia')}>${g.numero_guia}</td>
-              <td data-col-tabla="guias-despacho" data-col="venta"${colStyle('guias-despacho','venta')}>${g.ventaNumero}</td>
-              <td data-col-tabla="guias-despacho" data-col="cliente"${colStyle('guias-despacho','cliente')}>${g.clienteNombre}</td>
-              <td data-col-tabla="guias-despacho" data-col="fecha"${colStyle('guias-despacho','fecha')}>${fechaDMY(g.fecha_guia, '-')}</td>
-              <td data-col-tabla="guias-despacho" data-col="kg" style="text-align:right; white-space:nowrap;${colStyle('guias-despacho','kg') ? ' display:none;' : ''}">${g._kg ? formatQty(g._kg) : '-'}</td>
-              <td data-col-tabla="guias-despacho" data-col="unidades" style="text-align:right;${colStyle('guias-despacho','unidades') ? ' display:none;' : ''}">${g._unid ? formatQty(g._unid) : '-'}</td>
-              <td data-col-tabla="guias-despacho" data-col="origen" style="font-size:0.82rem;${colStyle('guias-despacho','origen') ? ' display:none;' : ''}">${_esc(g._origen || '-')}</td>
-              <td data-col-tabla="guias-despacho" data-col="destino" style="font-size:0.82rem;${colStyle('guias-despacho','destino') ? ' display:none;' : ''}">${_esc(g._destino || '-')}</td>
-              <td data-col-tabla="guias-despacho" data-col="estado"${colStyle('guias-despacho','estado')}>${anulada ? badgeAnulado(g) : (revertida ? `<span class="badge badge-warning" title="Su mercadería reingresó por una Nota de Crédito${g.motivo_anulacion ? ' — ' + _esc(g.motivo_anulacion) : ''}">REVERTIDA</span>` : '<span class="badge badge-success">Emitida</span>')}</td>
-              <td data-col-tabla="guias-despacho" data-col="observaciones"${colStyle('guias-despacho','observaciones')}>${g.observaciones ? _esc(g.observaciones) : (inactiva && g.motivo_anulacion ? `<em style="color:var(--text-secondary);">${anulada ? 'Anulado' : 'Revertida'}: ${_esc(g.motivo_anulacion)}</em>` : '-')}</td>
-              <td data-col-tabla="guias-despacho" data-col="acciones" class="col-acciones" style="text-decoration:none; opacity:1;${colStyle('guias-despacho','acciones') ? ' display:none;' : ''}">
-                ${menuAccionesFila(inactiva
-                  ? [{ label: anulada ? 'Ver motivo de anulación' : 'Ver detalle de reversión', icono: 'ℹ️', onclick: `window.verMotivoAnulacion('guia', ${g.id})` }]
-                  : [
-                      { label: 'Ver detalle', icono: '📋', onclick: `window.verDetalleGuiaDespachoVenta(${g.id})` },
-                      ...(g.hora_salida ? (g.hora_llegada ? [] : [{ label: 'Confirmar llegada', icono: '✅', onclick: `window.entregarGuia(${g.id})` }]) : [{ label: 'Despachar (inicia viaje)', icono: '🚚', onclick: `window.despacharGuia(${g.id})` }]),
-                      { label: 'Editar guía', icono: '✏️', onclick: `window.editarGuiaDespachoVenta(${g.id})` },
-                      { label: 'Anular guía', icono: '🚫', onclick: `window.anularGuiaDespachoVenta(${g.id})`, peligro: true },
-                      { label: 'Eliminar', icono: '🗑️', onclick: `window.eliminarGuiaDespachoVenta(${g.id})`, peligro: true }
-                    ])}
-              </td>
-            </tr>`
-          }).join('')}
+          ${est.grupos.length ? _guiasHtmlAgrupado(lista, est.grupos) : lista.map(g => _guiaFilaHTML(g)).join('')}
         </tbody>
       </table>
     `

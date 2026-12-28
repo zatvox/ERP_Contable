@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Cobranza y pagos</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -27,6 +27,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -110,48 +111,8 @@
               </div>
             </div>
             </div>
-            <div class="reporte-filtros">
-              <div class="reporte-filtro">
-                <label>Buscar</label>
-                <input type="text" id="cxc-buscar" placeholder="Cliente o comprobante..." oninput="window.cargarCxC()">
-              </div>
-              <div class="reporte-filtro">
-                <label>Estado</label>
-                <select id="cxc-filtro-estado" onchange="window.cargarCxC()">
-                  <option value="">Todos</option>
-                  <option value="pendiente" selected>Pendiente</option>
-                  <option value="parcial">Parcial</option>
-                  <option value="por_confirmar">⏳ Por confirmar (voucher de la app)</option>
-                  <option value="cobrado">Cobrado</option>
-                  <option value="anulado">Anulado</option>
-                </select>
-              </div>
-              <div class="reporte-filtro">
-                <label>Vencimiento</label>
-                <select id="cxc-filtro-venc" onchange="window.cargarCxC()">
-                  <option value="">Todos</option>
-                  <option value="vencido">Solo vencidos</option>
-                  <option value="porvencer">Por vencer (según config)</option>
-                  <option value="alcorriente">Al corriente</option>
-                </select>
-              </div>
-              <div class="reporte-filtro">
-                <label>Moneda</label>
-                <select id="cxc-filtro-moneda" onchange="window.cargarCxC()">
-                  <option value="">Todas</option>
-                  <option value="PEN">PEN</option>
-                  <option value="USD">USD</option>
-                </select>
-              </div>
-              <div class="reporte-filtro">
-                <label>Emitidas desde</label>
-                <input type="date" id="cxc-filtro-desde" onchange="window.cargarCxC()">
-              </div>
-              <div class="reporte-filtro">
-                <label>Hasta</label>
-                <input type="date" id="cxc-filtro-hasta" onchange="window.cargarCxC()">
-              </div>
-            </div>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza los 6 filtros. -->
+            <div id="cxcBuscadorHost"></div>
             <div class="table-container">
               <table>
                 <thead>
@@ -185,10 +146,11 @@
                 <button class="btn btn-primary btn-small" onclick="window.abrirRegistrarCobro()">+ Registrar Cobro</button>
               <button class="btn btn-secondary btn-small" onclick="window.abrirRefacturarMasivo()" title="Cancelar notas de venta (NV01) y/o letras nacidas de ellas emitiendo una factura nueva que absorbe esa deuda. No mueve stock.">🔄 Refacturar masivo</button>
               <button class="btn btn-danger btn-small" id="btnEliminarCobrosSel" style="display:none;" onclick="window.eliminarCobrosSeleccionados()" title="Elimina los cobros marcados. Un voucher de cobro masivo se deshace completo (mismo efecto que Deshacer).">🗑 Eliminar seleccionados (<span id="nCobrosSel">0</span>)</button>
-              <input type="text" id="buscarCobro" placeholder="Buscar N° recibo, cliente o referencia..." style="max-width:280px;" oninput="window.filtrarCobrosRecientes()">
+              <!-- el buscador Odoo va en su propia fila, debajo (2026-12-24) -->
             </div>
             </div>
-            <div class="table-container">
+            <div id="cobrosBuscadorHost"></div>
+              <div class="table-container">
               <table>
                 <thead>
                   <tr><th style="width:34px; text-align:center;"><input type="checkbox" id="chkCobrosTodos" onchange="window.marcarTodosCobros(this)" title="Marcar / desmarcar todo lo visible"></th><th>Empresa</th><th title="N° del recibo de cobranza físico — clic en la celda para escribirlo">N° Recibo</th><th title="Fecha en que se recibió el pago">F. Pago</th><th>Cliente</th><th>Documento</th><th title="Fecha de emisión del comprobante">F. Doc.</th><th>Packing</th><th>Moneda</th><th style="text-align:right;">Monto</th><th style="text-align:right;">Retención</th><th>Medio</th><th>Banco</th><th>Referencia</th><th title="Observaciones del cobro — incluye los avisos de N° duplicado guardados al registrar">Obs.</th><th>Asiento</th><th></th></tr>
@@ -214,49 +176,10 @@
               </div>
             </div>
             </div>
-            <div class="reporte-filtros">
-              <div class="reporte-filtro">
-                <label>Buscar</label>
-                <input type="text" id="cxp-buscar" placeholder="Proveedor o comprobante..." oninput="window.cargarCxP()">
-              </div>
-              <div class="reporte-filtro">
-                <label>Estado</label>
-                <select id="cxp-filtro-estado" onchange="window.cargarCxP()">
-                  <option value="">Todos menos pagados</option>
-                  <option value="pendiente">Pendiente</option>
-                  <option value="parcial">Parcial</option>
-                  <option value="pagado">Pagado</option>
-                  <option value="anulado">Anulado</option>
-                  <option value="_todos">Absolutamente todos</option>
-                </select>
-              </div>
-              <div class="reporte-filtro">
-                <label>Moneda</label>
-                <select id="cxp-filtro-moneda" onchange="window.cargarCxP()">
-                  <option value="">Todas</option>
-                  <option value="PEN">PEN</option>
-                  <option value="USD">USD</option>
-                </select>
-              </div>
-              <div class="reporte-filtro">
-                <label>🧾 Detracción</label>
-                <select id="cxp-filtro-detr" onchange="window.cargarCxP()">
-                  <option value="">Todas</option>
-                  <option value="pendiente">Por depositar</option>
-                  <option value="depositada">Depositadas</option>
-                  <option value="sin">Sin detracción</option>
-                </select>
-                <small id="cxp-detr-aviso" style="display:block; color:var(--text-secondary); font-size:0.72rem;"></small>
-              </div>
-              <div class="reporte-filtro">
-                <label>Emitidas desde</label>
-                <input type="date" id="cxp-filtro-desde" onchange="window.cargarCxP()">
-              </div>
-              <div class="reporte-filtro">
-                <label>Hasta</label>
-                <input type="date" id="cxp-filtro-hasta" onchange="window.cargarCxP()">
-              </div>
-            </div>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza buscar/estado/moneda/detracción/desde/hasta.
+                 El aviso de detracciones se conserva, lo pinta _avisoDetraccionesCxP(). -->
+            <div id="cxpBuscadorHost" style="border-bottom:1px solid var(--border-color);"></div>
+            <small id="cxp-detr-aviso" style="display:block; color:var(--text-secondary); font-size:0.72rem; padding:0 16px 8px;"></small>
             <div class="table-container">
               <table>
                 <thead>
@@ -288,9 +211,10 @@
               <h3 class="card-titulo-tab">Pagos Registrados</h3>
               <div class="card-acciones">
               <button class="btn btn-primary btn-small" onclick="window.abrirRegistrarPago()">+ Registrar Pago</button>
-              <input type="text" id="buscarPago" placeholder="Buscar proveedor o referencia..." style="max-width:280px;" oninput="window.filtrarPagosRecientes()">
             </div>
             </div>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza el input suelto -->
+            <div id="pagosBuscadorHost" style="border-bottom:1px solid var(--border-color);"></div>
             <div class="table-container">
               <table>
                 <thead>
@@ -317,6 +241,9 @@
               </div>
             </div>
             </div>
+            <!-- Buscador estilo Odoo (2026-12-24). El selector de PERIODO sigue arriba:
+                 es el periodo tributario del PDT 621, no un filtro más. -->
+            <div id="retencionesBuscadorHost" style="border-bottom:1px solid var(--border-color);"></div>
             <p style="padding:0 16px; color:var(--text-secondary); font-size:0.85rem;">
               Cada fila es una retención de IGV que hizo un cliente agente. Cuando te entregue su comprobante de retención (CRE),
               regístralo con <b>🧾 Registrar CRE</b> y súbele el PDF: lo <b>deducible</b> en el PDT 621 es la retención en soles de los CRE,
@@ -361,11 +288,10 @@
               Correlativo de los recibos de cobranza físicos: junta los <strong>cobros de facturas</strong> y los <strong>abonos de letras</strong>
               (cobro total, parcial, en banco, renovación o unificación). Un recibo puede agrupar varios vouchers del mismo cliente.
             </p>
-            <div style="display:flex; flex-wrap:wrap; gap:12px; padding:0 16px 12px; align-items:end;">
-              <div class="reporte-filtro"><label>Buscar</label><input type="text" id="rec-buscar" placeholder="N°, cliente, letra..." oninput="window.cargarRecibos()"></div>
-              <div class="reporte-filtro"><label>Desde</label><input type="date" id="rec-desde" onchange="window.cargarRecibos()"></div>
-              <div class="reporte-filtro"><label>Hasta</label><input type="date" id="rec-hasta" onchange="window.cargarRecibos()"></div>
-              <strong id="recibos-total" style="margin-left:auto; color:var(--text-secondary); font-size:0.85rem;"></strong>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza buscar + desde + hasta -->
+            <div id="recibosBuscadorHost" style="border-bottom:1px solid var(--border-color);"></div>
+            <div style="padding:6px 16px; text-align:right;">
+              <strong id="recibos-total" style="color:var(--text-secondary); font-size:0.85rem;"></strong>
             </div>
             <div id="recibos-avisos" style="display:flex; flex-direction:column; gap:8px; padding:0 16px 12px; font-size:0.85rem;"></div>
             <div class="table-container">
@@ -390,43 +316,10 @@
               <button class="btn btn-primary btn-small" onclick="window.abrirModalNuevaLetra()">+ Nueva Letra</button>
             </div>
             </div>
-            <!-- Filtros (2026-11-28: mismo panel que CxC/CxP) -->
-            <div class="reporte-filtros" style="align-items:flex-end;">
-              <div class="reporte-filtro" style="flex:1 1 340px; max-width:560px;">
-                <label>Buscar</label>
-                <div class="bsq-caja">
-                  <input type="text" id="let-buscar" class="bsq-input" autocomplete="off" placeholder="N° letra, cliente, comprobante, banco, estado, monto…"
-                    title="Busca en todas las columnas. Varias palabras = deben aparecer todas (ej: cotton usd cartera)"
-                    oninput="this.nextElementSibling.style.display = this.value ? '' : 'none'; window.filtrarLetras()">
-                  <button type="button" class="bsq-limpiar" title="Limpiar búsqueda" style="display:none;"
-                    onclick="const i = this.previousElementSibling; i.value = ''; this.style.display = 'none'; i.focus(); window.filtrarLetras()">✕</button>
-                </div>
-              </div>
-              <div class="reporte-filtro" style="min-width:170px;">
-                <label>Tipo</label>
-                <select id="let-filtro-tipo" onchange="window.cargarLetras()">
-                  <option value="">Todas</option>
-                  <option value="emitida">Emitidas (CxC)</option>
-                  <option value="recibida">Recibidas (CxP)</option>
-                </select>
-              </div>
-              <div class="reporte-filtro" style="min-width:190px;">
-                <label>Estado</label>
-                <select id="let-filtro-estado" onchange="window.cargarLetras()">
-                  <option value="">Todos</option>
-                  <option value="_abiertas">Con saldo (abiertas)</option>
-                  <option value="cartera">Cartera</option>
-                  <option value="banco">En banco</option>
-                  <option value="cobranza">En cobranza</option>
-                  <option value="parcial">Parcial (con abonos)</option>
-                  <option value="cobrada">Cobrada</option>
-                  <option value="protestada">Protestada</option>
-                  <option value="refinanciada">Refinanciada</option>
-                  <option value="refacturada">Refacturada</option>
-                  <option value="anulada">Anulada</option>
-                </select>
-              </div>
-              <div id="let-resumen" style="margin-left:auto; align-self:center; font-size:0.82rem; color:var(--text-secondary); text-align:right; line-height:1.4;"></div>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza buscar + tipo + estado -->
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div id="letrasBuscadorHost" style="flex:1; min-width:320px;"></div>
+              <div id="let-resumen" style="padding:0 16px; font-size:0.82rem; color:var(--text-secondary); text-align:right; line-height:1.4;"></div>
             </div>
             <details style="padding:8px 16px 10px; font-size:0.82rem; color:var(--text-secondary);">
               <summary style="cursor:pointer; user-select:none;">ⓘ ¿Cómo funcionan las letras?</summary>
@@ -1235,13 +1128,14 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/cobranzas.js?v=25"></script>
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/cobranzas.js?v=34"></script>
 </body>
 </html>

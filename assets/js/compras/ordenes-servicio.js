@@ -4,16 +4,17 @@
 // Estándares aplicados: buscador vivo (shared/buscador-vivo.js) en TODO selector, modales con info-card de contexto +
 // secciones en MAYÚSCULAS + tablas reales con borde + modal-footer, tabla operativa con filtros y ⋮ de columnas.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { getItems, getSuppliers, getAdjuntos, subirAdjuntos } from '../supabase-data.js?v=25'
-import { showToast, formatQty, fechaDMY } from '../helpers.js?v=25'
-import { crearBuscador } from '../shared/buscador-vivo.js?v=25'
-import { badgeEmpresa, nombreEmpresa } from '../empresa.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { columnasAuto } from '../col-menu.js?v=25'
-import * as L from './os-logica.js?v=25'
-import { conCarga as _cargar } from '../animaciones/cargador.js?v=25'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { getItems, getSuppliers, getAdjuntos, subirAdjuntos } from '../supabase-data.js?v=34'
+import { showToast, formatQty, fechaDMY } from '../helpers.js?v=34'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=34'
+import { badgeEmpresa, nombreEmpresa } from '../empresa.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { columnasAuto } from '../col-menu.js?v=34'
+import * as L from './os-logica.js?v=34'
+import { conCarga as _cargar } from '../animaciones/cargador.js?v=34'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const hoy = () => new Date().toISOString().slice(0, 10)
@@ -116,13 +117,133 @@ export async function renderOS() {
     _pintarOS()
   } catch (e) { console.error(e); host.innerHTML = `<p style="color:var(--color-danger);text-align:center;">No se pudo cargar: ${esc(e.message)}. ¿Corriste los SQL 180 y 191?</p>` }
 }
+// ── Buscador estilo Odoo en Órdenes de Servicio (2026-12-24) ────────────────
+const FILTROS_OS = [
+  { key: 'e_abierta',          label: 'Abierta',          grupo: 'estado' },
+  { key: 'e_enviada',          label: 'En el taller',     grupo: 'estado' },
+  { key: 'e_recibida_parcial', label: 'Recibida parcial', grupo: 'estado' },
+  { key: 'e_recibida',         label: 'Cerrada',          grupo: 'estado' },
+  { key: 'e_anulada',          label: 'Anulada',          grupo: 'estado' },
+  { key: 'pend_recibir', label: 'Pendientes de recibir', grupo: 'otros', sep: true },
+  { key: 'sin_enviar',   label: 'Sin enviar nada aún',   grupo: 'otros' },
+  { key: 'con_pk',       label: 'Ligadas a un PK / COT', grupo: 'otros' },
+  { key: 'sin_pk',       label: 'Sin PK / COT',          grupo: 'otros' }
+]
+
+const GRUPOS_OS = [
+  { key: 'taller',  label: 'Taller (proveedor)', valor: r => r.prov || '(sin taller)' },
+  { key: 'estado',  label: 'Estado',  valor: r => (L.ESTADOS_OS[r.o.estado] || [r.o.estado])[0] },
+  { key: 'empresa', label: 'Empresa', valor: r => nombreEmpresa(r.o.empresa_id) || '-' },
+  { key: 'mes',     label: 'Mes',     valor: r => String(r.o.fecha || '').slice(0, 7) || '-' },
+  { key: 'pk',      label: 'PK / COT', valor: r => r.cot || '(sin PK)' },
+  { key: 'diseno',  label: 'Diseño(s)', valor: r => r.dis || '-' }
+]
+
+const CAMPOS_OS = [
+  ...GRUPOS_OS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero',   label: 'N° de orden', valor: r => r.o.numero || '' },
+  { key: 'fecha',    label: 'Fecha',       valor: r => r.o.fecha || '' },
+  { key: 'origen',   label: 'Tela que se envía', valor: r => nomI(_item(r.o.item_origen_id)) || '' },
+  { key: 'destino',  label: 'Tela que vuelve',   valor: r => nomI(_item(r.o.item_destino_id)) || '' },
+  { key: 'enviado',  label: 'Metros enviados',   valor: r => String(r.env ?? '') },
+  { key: 'recibido', label: 'Metros recibidos',  valor: r => String(r.rec ?? '') },
+  { key: 'obs',      label: 'Observaciones', valor: r => r.o.observaciones || '' }
+]
+
+function _testFiltroOS(r, key) {
+  if (key.startsWith('e_')) return r.o.estado === key.slice(2)
+  const env = +r.env || 0, rec = +r.rec || 0
+  switch (key) {
+    case 'pend_recibir': return r.o.estado !== 'anulada' && rec < env - 0.005
+    case 'sin_enviar':   return env <= 0.005
+    case 'con_pk':       return !!String(r.cot || '').trim()
+    case 'sin_pk':       return !String(r.cot || '').trim()
+    default: return true
+  }
+}
+
+const _osGruposAbiertos = new Set()
+
+function _osHtmlAgrupado(lista, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_OS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(r => filaHTML(r)).join('')
+    const mapa = new Map()
+    for (const r of filas) {
+      const k = String(def.valor(r) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(r)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _osGruposAbiertos.has(clave)
+      // Subtotal en metros: lo anulado no cuenta.
+      const vivas = hijas.filter(r => r.o.estado !== 'anulada')
+      const env = vivas.reduce((t, r) => t + (+r.env || 0), 0)
+      const rec = vivas.reduce((t, r) => t + (+r.rec || 0), 0)
+      const falta = env - rec
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._osToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="7" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+          ${falta > 0.005 ? `<span style="font-weight:400; color:var(--color-warning); margin-left:10px; font-size:0.8rem;">faltan ${formatQty(falta, 2)} m por recibir</span>` : ''}
+        </td>
+        <td style="text-align:right; white-space:nowrap;">${env ? formatQty(env, 2) + ' m' : '—'}</td>
+        <td style="text-align:right; white-space:nowrap;">${rec ? formatQty(rec, 2) + ' m' : '—'}</td>
+        <td></td><td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._osToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _osGruposAbiertos.has(clave) ? _osGruposAbiertos.delete(clave) : _osGruposAbiertos.add(clave)
+  _pintarOS()
+}
+
+function _montarBuscadorOS() {
+  montarBuscadorOdoo('osBuscadorHost', {
+    id: 'os',
+    placeholder: 'Buscar N°, taller, RUC, diseño, PK…',
+    filtros: FILTROS_OS,
+    grupos: GRUPOS_OS,
+    campos: CAMPOS_OS,
+    rango: { label: '📅 Órdenes entre', campo: r => r.o.fecha },
+    valoresDe: (key) => {
+      const def = CAMPOS_OS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const r of (_osFilas || [])) { const v = def.valor(r); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => _pintarOS()
+  })
+}
+
 function _pintarOS() {
   const host = document.getElementById('tabla-os'); if (!host) return
-  const q = (document.getElementById('osFiltroTxt')?.value || '').trim().toLowerCase(), est = document.getElementById('osFiltroEstado')?.value || ''
-  const f = _osFilas.filter(r => (!est || r.o.estado === est) && (!q || q.split(/\s+/).every(w => r.q.includes(w))))
+  _montarBuscadorOS()
+  const estB = estadoBuscador('os')
+  const q = String(estB.texto || '').trim().toLowerCase()
+  let f = aplicarFiltros('os', _osFilas, (r, k) => _testFiltroOS(r, k))
+  if (q) f = f.filter(r => q.split(/\s+/).every(w => r.q.includes(w)))
   if (!f.length) { host.innerHTML = '<p style="text-align:center;color:var(--text-secondary);">Ninguna orden coincide con el filtro.</p>'; return }
   host.innerHTML = `<table id="tbl-os"><thead><tr><th>Empresa</th><th>N°</th><th>Fecha</th><th>Taller</th><th>Diseños</th><th>Tela → Estampada</th><th>PK / COT</th><th style="text-align:right;">Enviado</th><th style="text-align:right;">Recibido</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-    ${f.map(({ o, dis, cot, prov, env, rec }) => {
+    ${estB.grupos.length ? _osHtmlAgrupado(f, estB.grupos, _osFilaHTML) : f.map(_osFilaHTML).join('')}</tbody></table>`
+  try { columnasAuto(document.getElementById('tbl-os'), 'os_lista') } catch { /* sin menú ⋮ */ }
+}
+
+/** Una fila <tr> de OS. Separada para reusarla al agrupar (2026-12-24). */
+function _osFilaHTML(_fila) {
+  return (({ o, dis, cot, prov, env, rec }) => {
       const [t, cls] = L.ESTADOS_OS[o.estado] || [o.estado, 'badge-secondary']
       return `<tr><td>${badgeEmpresa(o.empresa_id)}</td><td><strong>${esc(o.numero)}</strong></td><td>${fechaDMY(o.fecha, '-')}</td><td>${esc(prov)}</td><td>${esc(dis)}</td>
         <td style="font-size:.85rem;">${esc(nomI(_item(o.item_origen_id)))}<br>→ ${esc(nomI(_item(o.item_destino_id)))}</td><td>${esc(cot)}</td>
@@ -135,8 +256,7 @@ function _pintarOS() {
           o.estado === 'abierta' ? { label: 'Anular', icono: '🚫', peligro: true, onclick: `window.osAnular(${o.id})` } : null,
           o.estado === 'abierta' ? { label: 'Eliminar', icono: '✕', peligro: true, onclick: `window.osEliminar(${o.id})` } : null
         ])}</td></tr>`
-    }).join('')}</tbody></table>`
-  try { columnasAuto(document.getElementById('tbl-os'), 'os_lista') } catch { /* sin menú ⋮ */ }
+    })(_fila)
 }
 window.osFiltrar = _pintarOS
 

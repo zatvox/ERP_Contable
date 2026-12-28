@@ -19,16 +19,16 @@
 //   sin IGV, gastos financieros)  ÷  FOB.   IGV, IPM y percepción NO entran.
 // ============================================================================
 
-import { query, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=25'
-import { ojoBtn } from '../shared/ver-editar.js?v=25'
-import { columnasAuto, colMenuHtml } from '../col-menu.js?v=25'
-import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=25'
-import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=25'
-import { sincronizarComprasCarpeta } from './ci-compra.js?v=25'
-import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=25'
+import { query, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=34'
+import { ojoBtn } from '../shared/ver-editar.js?v=34'
+import { columnasAuto, colMenuHtml } from '../col-menu.js?v=34'
+import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=34'
+import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=34'
+import { sincronizarComprasCarpeta } from './ci-compra.js?v=34'
+import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=34'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)
@@ -38,7 +38,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const dash = '<span style="color:var(--text-secondary);">—</span>'
 
 const CONCEPTOS_TRIB = { ad_valorem: 'Ad Valorem', igv: 'IGV', ipm: 'IPM', percepcion: 'Percepción' }
-const esAdic = c => /adicional/i.test(c.concepto || '') || c.concepto_codigo === 'ad_valorem_adic'
+// Qué línea del ledger vino de un ajuste de valor y no de la DAM original.
+// La percepción del ajuste se llama «Percepción IGV del ajuste …» (ver
+// enviarAjusteCosteo en dam-modal.js): no dice «adicional», así que sin el
+// /del ajuste/ caía como percepción original y se mezclaba con la de la DAM.
+// Era lo que Cristian reportó el 22/12 en las carpetas 6 y 7.
+const esAdic = c => /adicional|del ajuste/i.test(c.concepto || '') || c.concepto_codigo === 'ad_valorem_adic'
 
 const TH = 'padding:6px 10px; background:var(--bg-tertiary, #2a3447); color:var(--text-primary); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.02em; text-align:right;'
 const TD = 'padding:6px 10px; border-bottom:1px solid var(--border-color); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;'
@@ -190,7 +195,11 @@ async function _cargar(carpetaArg = null, ciArg = null) {
     Promise.all((pagos || []).map(p => getAdjuntos('importacion_pago', p.id).catch(() => []))).then(r => r.flat()),
     Promise.all([...docIds].map(id => getAdjuntos('documento_importacion', id).catch(() => []))).then(r => r.flat())
   ])
-  return { cis: cisL, damsAll, lineasPI: lineasPI || [], tcInfo, carpeta, ci, pi: piRow, costos: costosOk, pagos: pagos || [], remisiones, apps: appsRaw || [], contenedores: (contRaw || []).filter(c => (bls || []).some(b => b.id === c.bl_id)), dam: damRow, ajustes, liq, abonosAg, guias, lotesC, familias: familias || [], famLotes: famLotes || [], estadia, bls: bls || [], lineas: lineas || [], docs, mapaItems, adjuntos: [...(adjs || []), ...(adjLiq || []), ...advPagos, ...advDocs], vouchers, proveedor: (prov || [])[0] || null, estimado: !ci }
+  // Lo RECIBIDO sale del detalle de las guías, no de lotes.cantidad: esa columna
+  // es el stock que QUEDA (el trigger la recalcula desde el kardex), así que
+  // apenas se vende el lote el total recibido parecía bajar.
+  const guiasDet = (await Promise.all((guias || []).map(g => query('detalle_guias_ingreso_compra', { guia_id: g.id })))).flat().filter(Boolean)
+  return { guiasDet, cis: cisL, damsAll, lineasPI: lineasPI || [], tcInfo, carpeta, ci, pi: piRow, costos: costosOk, pagos: pagos || [], remisiones, apps: appsRaw || [], contenedores: (contRaw || []).filter(c => (bls || []).some(b => b.id === c.bl_id)), dam: damRow, ajustes, liq, abonosAg, guias, lotesC, familias: familias || [], famLotes: famLotes || [], estadia, bls: bls || [], lineas: lineas || [], docs, mapaItems, adjuntos: [...(adjs || []), ...(adjLiq || []), ...advPagos, ...advDocs], vouchers, proveedor: (prov || [])[0] || null, estimado: !ci }
 }
 
 /** Costo Perú por artículo de la HOJA DE COSTEO (US$/kg, costo de gestión) para cualquier carpeta; lo usa el Resumen final.
@@ -290,7 +299,7 @@ const _sumaDias = (iso, dias) => {
   const d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + parseInt(dias))
   return d.toISOString().slice(0, 10)
 }
-const _hoy = () => new Date().toISOString().slice(0, 10)
+const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // Lima, no UTC (2026-12-24): con toISOString, un registro hecho después de las 19:00 quedaba fechado al día siguiente.
 
 /** Fechas y montos del cronograma. Embarque estimado = fecha del anticipo (pagado o límite) + días de embarque de la PI. */
 export function calcularCronograma(d) {
@@ -446,7 +455,16 @@ function _diasHasta(iso) {
 function _llegadaHtml(d) {
   const { bls, dam, ci } = d
   if (!ci) return ''
-  const conFecha = (bls || []).map(b => ({ b, f: b.fecha_llegada || b.fecha_eta, real: !!b.fecha_llegada })).filter(x => x.f)
+  // Cuando ya hay guía de ingreso, la mercadería SALIÓ del puerto: esa fecha es
+  // la buena y manda sobre la ETA del B/L, que a esas alturas ya es historia.
+  // Así la línea de tiempo muestra siempre el dato vigente.
+  const fGuia = (d.guias || []).map(g => g.fecha_guia).filter(Boolean).sort()[0] || null
+  const conFecha = (bls || []).map(b => ({
+    b,
+    f: fGuia || b.fecha_llegada || b.fecha_eta,
+    real: !!(fGuia || b.fecha_llegada),
+    porGuia: !!fGuia
+  })).filter(x => x.f)
   if (!conFecha.length) {
     return `<div class="llg llg-vacio"><span class="llg-ico">🛳️</span><div class="llg-tx"><b>Falta la fecha de llegada (ETA) del B/L</b>
       <small>Con ella proyecto cuándo pagar los tributos y cuánta caja reservar.</small></div>
@@ -455,7 +473,7 @@ function _llegadaHtml(d) {
   conFecha.sort((a, b) => a.f.localeCompare(b.f))
   const trPag = dam?.estado === 'pagado'
   const lev = dam?.fecha_levante
-  const fila = ({ b, f, real }, i) => {
+  const fila = ({ b, f, real, porGuia }, i) => {
     const dias = _diasHasta(f)
     const trF = _sumaDias(String(f).slice(0, 10), -DIAS_TRIBUTOS_ANTES), lvF = _sumaDias(String(f).slice(0, 10), DIAS_LEVANTE_DESPUES)
     const diasTr = _diasHasta(trF)
@@ -464,8 +482,8 @@ function _llegadaHtml(d) {
     const tr = trPag ? '✓ Pagados' : (diasTr < 0 ? `¡Ya toca! (${-diasTr} d)` : diasTr === 0 ? 'Hoy' : `en ${diasTr} d`)
     return `<div class="llg llg-${cls}">
       <span class="llg-ico">🛳️</span>
-      <div class="llg-tx"><div class="llg-t">${real ? 'Llegada al Callao' : 'ETA al Callao'}${(bls || []).length > 1 ? ` <small>· B/L ${esc(String(b.nro_bill_lading || '').slice(-8))}</small>` : ''}</div>
-        <div class="llg-f">${fechaDMY(f)}</div><div class="llg-s">${real ? 'Fecha real de llegada' : 'Estimada: confirma cuando la nave arribe'}</div></div>
+      <div class="llg-tx"><div class="llg-t">${porGuia ? 'Ingreso al almacén' : real ? 'Llegada al Callao' : 'ETA al Callao'}${(bls || []).length > 1 && !porGuia ? ` <small>· B/L ${esc(String(b.nro_bill_lading || '').slice(-8))}</small>` : ''}</div>
+        <div class="llg-f">${fechaDMY(f)}</div><div class="llg-s">${porGuia ? 'Fecha de la guía de ingreso' + (b.fecha_llegada || b.fecha_eta ? ` · llegó al Callao el ${fechaDMY(b.fecha_llegada || b.fecha_eta)}` : '') : real ? 'Fecha real de llegada' : 'Estimada: confirma cuando la nave arribe'}</div></div>
       <span class="llg-chip">${chipTxt}</span>
       <div class="llg-pasos">
         <div class="llg-p ${trPag ? 'ok' : diasTr <= 0 ? 'warn' : ''}"><i>💰</i><b>Tributos</b><span>~ ${fechaDMY(trF)}</span><em>${tr}</em></div>
@@ -526,14 +544,14 @@ function _timelineHtml(d, c) {
   const sp = pref => L.find(x => String(x.tit).startsWith(pref))
   const conAsiento = costos.filter(k => k.asiento_id).length
   const G = [
-    { ico: '📄', tit: 'PI y anticipo', subs: [sp('Proforma (PI)'), sp('Anticipo')] },
-    { ico: '🚢', tit: 'CI, embarque y saldo', subs: [sp('Commercial'), sp('Embarque'), sp('Saldo')] },
-    { ico: '🏛️', tit: 'Despacho aduanero', subs: [sp('DAM'), sp('Tributos'), sp('Levante')] },
-    { ico: '🚚', tit: 'Llegada al almacén', subs: [sp('Guía de ingreso'), sp('Control de estadía')] },
-    { ico: '🧾', tit: 'Gastos locales', subs: [sp('Gastos locales')] },
-    { ico: '🧑‍💼', tit: 'Agente aduanero (proforma, liquidación, abonos)', subs: [sp('Proforma del agente'), sp('Abonos'), sp('Liquidación'), sp('Devolución')] },
-    { ico: '📦', tit: 'Costo al lote', subs: [sp('Costo final')] },
-    { ico: '🔒', tit: 'Cierre', subs: [sp('Cierre')] },
+    { ico: '📄', tit: 'PI y anticipo', man: 3, subs: [sp('Proforma (PI)'), sp('Anticipo')] },
+    { ico: '🚢', tit: 'CI, embarque y saldo', man: 4, subs: [sp('Commercial'), sp('Embarque'), sp('Saldo')] },
+    { ico: '🏛️', tit: 'Despacho aduanero', man: 5, subs: [sp('DAM'), sp('Tributos'), sp('Levante')] },
+    { ico: '🚚', tit: 'Llegada al almacén', man: 7, subs: [sp('Guía de ingreso'), sp('Control de estadía')] },
+    { ico: '🧾', tit: 'Gastos locales', man: 8, subs: [sp('Gastos locales')] },
+    { ico: '🧑‍💼', tit: 'Agente aduanero (proforma, liquidación, abonos)', man: 8, subs: [sp('Proforma del agente'), sp('Abonos'), sp('Liquidación'), sp('Devolución')] },
+    { ico: '📦', tit: 'Costo al lote', man: 9, subs: [sp('Costo final')] },
+    { ico: '🔒', tit: 'Cierre', man: 9, subs: [sp('Cierre')] },
     { ico: '📒', tit: 'Contabilización', subs: [{ tit: 'Asientos', ok: costos.length > 0 && conAsiento === costos.length, sub: costos.length ? `${conAsiento} de ${costos.length} movimientos con asiento` : 'Sin movimientos' }] }
   ].map(g => {
     g.subs = g.subs.filter(Boolean)
@@ -552,8 +570,11 @@ function _timelineHtml(d, c) {
   const fila = (x, i) => {
     const cls = x.ok ? 'ok' : i === iAct ? 'act' : 'pen'
     const marca = x.ok ? '✓' : x.warn ? '!' : i + 1
+    // El «?» lleva al paso del manual que explica esta etapa: la línea de tiempo
+    // dice QUÉ falta, el manual dice CÓMO se hace y qué suele atascarse ahí.
+    const ayuda = x.man ? ` <button type="button" class="tl-ayuda" onclick="window.abrirManualCarpeta(${x.man})" title="Ver en el manual cómo se hace este paso">?</button>` : ''
     return `<li class="tl-it ${cls}${x.warn ? ' warn' : ''}"><span class="tl-dot">${marca}</span>
-      <div class="tl-tx"><div class="tl-tit">${x.ico} ${x.tit}${x.fecha ? ` <span class="tl-f">${fechaDMY(x.fecha)}</span>` : ''}</div>${chips(x)}<div class="tl-sub">${x.sub || ''}</div></div>${x.btn || ''}</li>`
+      <div class="tl-tx"><div class="tl-tit">${x.ico} ${x.tit}${ayuda}${x.fecha ? ` <span class="tl-f">${fechaDMY(x.fecha)}</span>` : ''}</div>${chips(x)}<div class="tl-sub">${x.sub || ''}</div></div>${x.btn || ''}</li>`
   }
   const sig = L9[iAct]
   // Etapa del ciclo (las 4 del menú) a la que pertenece el primer paso pendiente
@@ -561,7 +582,8 @@ function _timelineHtml(d, c) {
   _etapaUlt = iAct < 0 ? { n: 4, nombre: 'Liquidación y cierre', paso: 'Carpeta completa', completa: true, hechos, total: L9.length }
     : { n: ET[iAct][0], nombre: ET[iAct][1], paso: sig.tit, falta: sig.sub || '', completa: false, hechos, total: L9.length }
   return `<div class="cr-wrap tl-wrap"><div class="cr-head">Línea de tiempo <span>· ${hechos} de ${L9.length} pasos</span>
-      <button type="button" class="btn btn-secondary btn-small" style="margin-left:auto;" onclick="window.abrirPagosProveedor()">Ver pagos</button></div>
+      <button type="button" class="btn btn-secondary btn-small" style="margin-left:auto;" onclick="window.abrirManualCarpeta()" title="Manual paso a paso de toda la carpeta">📖</button>
+      <button type="button" class="btn btn-secondary btn-small" onclick="window.abrirPagosProveedor()">Ver pagos</button></div>
     <div class="tl-barra"><i style="width:${Math.round(hechos / L9.length * 100)}%"></i></div>
     ${_llegadaHtml(d)}
     <div class="tl-sig">${sig ? `👉 <b>Sigue:</b> ${sig.tit}${sig.sub ? ' — ' + sig.sub : ''}` : '🎉 Carpeta completa'}</div>
@@ -606,7 +628,7 @@ function _slotsDocs(d) {
     { ico: '🏦', tit: 'Constancias de pago', sube: 'voucher', abrir: 'window.abrirPagosProveedor()', ok: (d.pagos || []).length > 0 || abAg.length > 0,
       sub: [(d.pagos || []).length ? `${d.pagos.length} pago${d.pagos.length > 1 ? 's' : ''} al proveedor` : '', abAg.length ? `${abAg.length} abono${abAg.length > 1 ? 's' : ''} al agente` : ''].filter(Boolean).join(' · ') || 'Sin pagos registrados',
       match: a => a.entidad === 'importacion_pago' || (['voucher', 'swift', 'correo'].includes(a.concepto) && ['carpeta_importacion', 'liquidacion_agente'].includes(a.entidad)) || String(a.entidad || '').startsWith('liq_abono_') },
-    { ico: '🚚', tit: 'Guía de ingreso', sube: 'guia', ok: gs.length > 0, abrir: 'window.abrirGuiaCarpeta()', match: car('guia'), sub: gs.length ? gs.map(g => esc(g.numero_guia)).join(', ') : 'Sin vincular', reg: _btnReg(gs.length ? '👁 Registro' : '🔗 Vincular', 'window.abrirGuiaCarpeta()') },
+    { ico: '🚚', tit: 'Guía de ingreso', sube: 'guia', ok: gs.length > 0, abrir: "window.conCarga(this, window.abrirGuiaCarpeta, 'Abriendo…')", match: car('guia'), sub: gs.length ? gs.map(g => esc(g.numero_guia)).join(', ') : 'Sin vincular', reg: _btnReg(gs.length ? '👁 Registro' : '🔗 Vincular', "window.conCarga(this, window.abrirGuiaCarpeta, 'Abriendo…')") },
     { ico: '⏱️', tit: 'Constancia de estadía', sube: 'estadia', opcional: true, abrir: 'window.abrirEstadia()', ok: !!d.estadia, match: car('estadia'), sub: d.estadia ? 'Días libres registrados' : '', reg: _btnReg(d.estadia ? '👁 Registro' : '+ Registrar', 'window.abrirEstadia()') },
     { ico: '📝', tit: 'Proforma del agente', subeFn: 'window.abrirLiquidacionAgente()', abrir: 'window.abrirLiquidacionAgente()', ok: !!d.liq?.proforma_numero, match: a => a.entidad === 'liquidacion_agente' && a.concepto === 'proforma', sub: d.liq?.proforma_numero ? `N° ${esc(d.liq.proforma_numero)}` : '', reg: _btnReg('👁 Registro', 'window.abrirLiquidacionAgente()') },
     { ico: '📑', tit: 'Liquidación del agente', subeFn: 'window.abrirLiquidacionAgente()', abrir: 'window.abrirLiquidacionAgente()', pago: abAg.length ? { txt: `${abAg.length} abono(s) al agente · ${fechaDMY(abAg.map(a => a.fecha).sort().pop())}`, fn: 'window.abrirLiquidacionAgente()' } : null, ok: !!d.liq?.numero, match: a => a.concepto === 'liquidacion', sub: d.liq?.numero ? `N° ${esc(d.liq.numero)}` : '', reg: _btnReg('👁 Registro', 'window.abrirLiquidacionAgente()') },
@@ -655,6 +677,24 @@ function _liqPanelHtml() {
   return `<div class="hc-liq-head"><div id="e4-liq-host"></div>
     <details class="hc-liq-av" id="hc-liq-av" hidden><summary id="hc-liq-av-s">Avisos</summary><div id="hc-estado-avisos" class="hc-avisos"></div></details></div>`
 }
+// Tile «Guía de ingreso» de la cabecera: fecha, N° de guía y N° de lotes a la
+// vista, sin tener que abrir el modal. El N° abre el modal CON animación de
+// carga (window.conCarga), que es lo que evita el doble clic que duplicaba guías.
+function _tileGuiaHtml(d) {
+  const gs = d.guias || []
+  const det = d.guiasDet || []
+  if (!gs.length) return `<div class="hcx-tile"><span class="hcx-ico">🚚</span><div class="hcx-tb"><div class="hcx-k">Guía de ingreso</div>
+    <div class="hcx-v"><button type="button" class="hc-lnk" onclick="window.conCarga(this, window.abrirGuiaCarpeta, 'Abriendo…')" title="Vincular la guía de ingreso a esta carpeta">Sin vincular</button></div></div></div>`
+  const lotes = new Set(det.filter(x => x.lote_id).map(x => x.lote_id)).size
+  const kg = det.reduce((t, x) => t + num(x.cantidad), 0)
+  const fecha = gs.map(g => g.fecha_guia).filter(Boolean).sort().pop()
+  return `<div class="hcx-tile"><span class="hcx-ico">🚚</span><div class="hcx-tb">
+    <div class="hcx-k">Guía de ingreso</div>
+    <div class="hcx-v">${gs.map(g => `<button type="button" class="hc-lnk" onclick="window.conCarga(this, window.abrirGuiaCarpeta, 'Abriendo…')" title="Abrir el registro de la guía de ingreso">${esc(g.numero_guia || '—')}</button>`).join(' · ')}</div>
+    <div class="hcx-sub">${fecha ? fechaDMY(fecha) : dash} · ${lotes} lote${lotes === 1 ? '' : 's'}${kg ? ' · ' + n2(kg) + ' kg' : ''}</div>
+  </div></div>`
+}
+
 // Tile DAM de la cabecera: número (clic = ver DAM), chips de estado y menú ⋯ con las acciones de Aduanas
 function _tileDamHtml(d) {
   const dam = d.dam
@@ -844,6 +884,7 @@ function _html(d, r) {
         ${tile('🚢', 'Embarque y origen', [ci?.puerto_embarque || pi?.puerto_embarque, ci?.pais_origen || pi?.pais_origen].filter(Boolean).map(esc).join(' → '))}
         ${tile('📅', 'Embarque / ETA', cr?.embFecha ? `${fechaDMY(cr.embFecha)} <small>${cr.embReal ? '(B/L)' : '(estimada)'}</small>${bls[0]?.fecha_eta ? ` · ETA <strong>${fechaDMY(bls[0].fecha_eta)}</strong>` : ''}` : '')}
         ${_tileDamHtml(d)}
+        ${_tileGuiaHtml(d)}
         ${tile('🔖', 'Canal y BL', [canalTxt, blTxt].filter(Boolean).join(' '))}
       </div>
     </div>`
@@ -914,7 +955,9 @@ function _html(d, r) {
       tribFis.map(t => fila([t.nombre, '$ ' + n2(t.u - t.adicional), masU(t.adicional), '$ ' + n2(t.u), t.p ? 'S/ ' + n2(t.p) : dash])).join('')
       + (intUsd ? fila(['Intereses de la liquidación', dash, masU(intUsd), '$ ' + n2(intUsd), 'S/ ' + n2(intPen)]) : '')
       + fila(['Total pagado a Aduanas', '$ ' + n2(totOrig), masU(totAdj), '$ ' + n2(totOrig + totAdj), 'S/ ' + n2(totPen)], TOT)
-      + (percep ? fila(['Percepción IGV <span style="color:var(--text-secondary); font-size:.78rem;">(anticipo, se recupera)</span>', dash, dash, '$ ' + n2(percep.u), percep.p ? 'S/ ' + n2(percep.p) : dash]) : '')) : sinRegistros()
+      + (percep ? fila(['Percepción IGV <span style="color:var(--text-secondary); font-size:.78rem;">(anticipo, se recupera)</span>',
+          percep.u - percep.adicional ? '$ ' + n2(percep.u - percep.adicional) : dash,
+          masU(percep.adicional), '$ ' + n2(percep.u), percep.p ? 'S/ ' + n2(percep.p) : dash]) : '')) : sinRegistros()
 
   // 3. Gastos de cadena local
   const docNum = c => { const x = docs[c.documento_id]; return x ? esc([x.serie, x.numero].filter(Boolean).join('-')) || dash : dash }
@@ -987,7 +1030,9 @@ function _html(d, r) {
       <div class="card-header-actions">
         <button class="btn btn-secondary btn-small" onclick="window.hcImprimir()" title="Imprimir la hoja de costeo completa (PDF y/o Excel) para gerencia">🖨️ Imprimir costeo</button>
         <button class="btn btn-primary btn-small" onclick="window.prepararModalNuevaImportacion()">+ Nueva</button>
-        ${ci ? '<button class="btn btn-danger btn-small" onclick="eliminarImportacion()" title="Elimina el Commercial Invoice y sus detalles">🗑️ Eliminar CI</button>' : ''}
+        ${ci ? `<details class="hcx-menu"><summary title="Más acciones de la carpeta">⋯</summary><div class="hcx-menu-b">
+          <button type="button" class="hcx-mi hcx-mi-peligro" onclick="this.closest('details').open=false; window.eliminarImportacion()" title="Elimina el Commercial Invoice y sus detalles">🗑️ Eliminar CI</button>
+        </div></details>` : ''}
       </div></div>
     <div style="padding:0 16px 16px;">
       <div class="hc-top"><div class="hc-cab">${_colapsable('prov', 'Proveedor y datos de la carpeta', resumenProv, cabecera)}
@@ -1055,7 +1100,7 @@ window.hcPills = function (btn) {
   mas.hidden = !abierto
   btn.textContent = abierto ? 'Ver menos' : `Ver más… (+${btn.dataset.n})`
 }
-window.hcImprimir = () => import('./costeo-imprimir.js?v=25').then(m => m.abrirImprimirCosteo()).catch(e => { console.error(e); showToast('No se pudo abrir la impresión: ' + e.message, 'danger') })
+window.hcImprimir = () => import('./costeo-imprimir.js?v=34').then(m => m.abrirImprimirCosteo()).catch(e => { console.error(e); showToast('No se pudo abrir la impresión: ' + e.message, 'danger') })
 export default { renderHojaCosteo }
 
 // ─── Datos para IMPRIMIR la hoja de costeo (PDF / Excel): costeo-imprimir.js ─────────────────
@@ -1091,7 +1136,7 @@ export async function datosImpresionCosteo(carpeta) {
     out.push({
       fam: _agrFam && FAM.hayFam ? FAM.filas : null,   // misma agrupación por familia que tiene la hoja en pantalla
       ci, d, r, tc, estado, cr: calcularCronograma(d), slots: _slotsDocs(d).map(sl => ({ ico: sl.ico, tit: sl.tit, opcional: !!sl.opcional, hecho: !!(sl.ok || (d.adjuntos || []).some(a => sl.match && sl.match(a))), sub: sl.sub || '', pago: sl.pago?.txt || '' })),
-      trib: { filas: tribFis.map(t => ({ nombre: t.nombre, original: t.u - t.adicional, ajuste: t.adicional, total: t.u, pen: t.p })), intUsd, intPen, percep: percep ? { usd: percep.u, pen: percep.p } : null },
+      trib: { filas: tribFis.map(t => ({ nombre: t.nombre, original: t.u - t.adicional, ajuste: t.adicional, total: t.u, pen: t.p })), intUsd, intPen, percep: percep ? { usd: percep.u, pen: percep.p, original: percep.u - percep.adicional, ajuste: percep.adicional } : null },
       pagosProv, locales: r.locales.map(gasto), financ: r.financ.map(gasto), emb: resumenEmbarcado(d.pi, d.cis || [])
     })
   }

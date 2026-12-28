@@ -7,9 +7,9 @@
 // por guía). Entidad = 'guia_remision' (ya permitida por el CHECK de adjuntos,
 // SQL 86/94/107/123) · entidad_id = guias_ingreso_compra.id.
 // ============================================================================
-import { getAdjuntos, subirAdjuntos, getUrlAdjunto, eliminarAdjunto, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast } from '../helpers.js?v=25'
+import { getAdjuntos, subirAdjuntos, getUrlAdjunto, eliminarAdjunto, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast } from '../helpers.js?v=34'
 
 export const ENTIDAD_ADJ_GUIA = 'guia_remision'
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -42,7 +42,7 @@ function _asegurarModal() {
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-adjunto-guia')">Cerrar</button>
-        <button class="btn btn-primary" id="btnSubirAdjGuia" onclick="window.guardarAdjuntoGuia()">Subir</button>
+        <button class="btn btn-primary" id="btnSubirAdjGuia" onclick="window.conCarga(this, window.guardarAdjuntoGuia)">Subir</button>
       </div>
     </div>`
   document.body.appendChild(div)

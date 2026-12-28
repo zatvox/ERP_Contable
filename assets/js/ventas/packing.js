@@ -1,6 +1,7 @@
-import { fechaDMY } from '../helpers.js?v=25'
-import { declararEmpresaModal, empresaById, badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
-import { exigirEmpresaDeTrabajo } from '../empresa.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
+import { declararEmpresaModal, empresaById, badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { exigirEmpresaDeTrabajo } from '../empresa.js?v=34'
 // ============================================================================
 // ventas/packing.js — TAB "Packing (PK)": cotización / orden de venta (2026-09-30)
 // ============================================================================
@@ -11,26 +12,26 @@ import { exigirEmpresaDeTrabajo } from '../empresa.js?v=25'
 // todo eso lo hace la factura (CxC, asiento) y su Guía de Despacho (kardex).
 // Serie/correlativo: tabla series_documentos (tipo 'PK', 6 dígitos, validez 15 días).
 // ============================================================================
-import { S } from './state.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { errorDocumentoContacto } from '../supabase-data.js?v=25'
-import { getTerminosPago, getContactById, subirAdjuntos, validarArchivoAdjunto, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjuntosDe } from '../supabase-data.js?v=25'
-import { supabase, insert, update, deleteRecord , empresaTrabajoCtx } from '../supabase-client.js?v=25'
-import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=25'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=25'
-import { serieDefault, siguienteCorrelativo, formatearNumero, registrarUsoSerie, getSerie } from '../series.js?v=25'
-import { _nombreCliente, _nombreVendedor, _stockTotalPorItem, _refrescarStockLoteEnVivo, calcLineaIGV, tipoIGVUI, precioUI, NOMBRE_TIPO_IGV } from './helpers.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { registrarPesaje, cargarPesaje, sugerirPesoPlaceholder, pintarPanelStock } from './linea-pesaje.js?v=25'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
-import { getTCVenta, textoAvisoTC } from '../sunat-api.js?v=25'
-import { vincularTCEnVivo } from '../tc-en-vivo.js?v=25'
-import { estaAnulado } from '../anulacion.js?v=25'
-import { descargarPDFDesdeHTML as _descargarPDFDesdeHTML, cuentasDepositoPDF, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=25'   // PDF A4 con saltos de página limpios
+import { S } from './state.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { errorDocumentoContacto } from '../supabase-data.js?v=34'
+import { getTerminosPago, getContactById, subirAdjuntos, validarArchivoAdjunto, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjuntosDe } from '../supabase-data.js?v=34'
+import { supabase, insert, update, deleteRecord , empresaTrabajoCtx } from '../supabase-client.js?v=34'
+import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=34'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=34'
+import { serieDefault, siguienteCorrelativo, formatearNumero, registrarUsoSerie, getSerie } from '../series.js?v=34'
+import { _nombreCliente, _nombreVendedor, _stockTotalPorItem, _refrescarStockLoteEnVivo, calcLineaIGV, tipoIGVUI, precioUI, NOMBRE_TIPO_IGV } from './helpers.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { registrarPesaje, cargarPesaje, sugerirPesoPlaceholder, pintarPanelStock } from './linea-pesaje.js?v=34'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=34'
+import { getTCVenta, textoAvisoTC } from '../sunat-api.js?v=34'
+import { vincularTCEnVivo } from '../tc-en-vivo.js?v=34'
+import { estaAnulado } from '../anulacion.js?v=34'
+import { descargarPDFDesdeHTML as _descargarPDFDesdeHTML, cuentasDepositoPDF, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=34'   // PDF A4 con saltos de página limpios
 // Despacho + PV de lista + efecto de margen (SQL 136) y campanita de avisos (2026-11-05)
-import { htmlDespacho, ATR_PANEL_GAN, HTML_GAN_EXTRA, HTML_PV_HINT, iniciarDespacho, validarDespacho, pendientesDespacho, confirmarDireccionDespacho, leerDespacho, alCambiarLineas, pintarPistaPV, lineasBajoPV, pintarGanancia } from './packing-despacho.js?v=25'
-import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js?v=25'
-import { montarConexiones } from '../shared/detalle-conectado.js?v=25'
+import { htmlDespacho, ATR_PANEL_GAN, HTML_GAN_EXTRA, HTML_PV_HINT, iniciarDespacho, validarDespacho, pendientesDespacho, confirmarDireccionDespacho, leerDespacho, alCambiarLineas, pintarPistaPV, lineasBajoPV, pintarGanancia } from './packing-despacho.js?v=34'
+import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js?v=34'
+import { montarConexiones } from '../shared/detalle-conectado.js?v=34'
 
 // Datos del emisor para el PDF (mismos del PDF de Odoo). Logo: assets/img/logo-jhiro.png
 const EMPRESA = {
@@ -209,10 +210,89 @@ async function _maxCotPK() {
 const _numeroCot = n => `COT-${String(n).padStart(4, '0')}`
 
 // ─── Lista ──────────────────────────────────────────────────────────────────
+// ── Buscador estilo Odoo de la tabla de Packing (2026-12-24) ────────────────
+const _pkAbierto = p => ['cotizacion', 'borrador', 'enviado', 'parcial'].includes(p.estado)
+const _pkFact = p => p.estado === 'facturado' ? 'facturado' : ((p.estado === 'parcial' || p._facturas?.length) ? 'parcial' : 'sin')
+const _pkVencida = p => !!(_pkAbierto(p) && p.fecha_validez && p.fecha_validez < _hoy())
+
+const FILTROS_PK = [
+  ...Object.entries(ESTADOS).filter(([k]) => k !== 'anulado').map(([k, [l]]) => ({ key: 'e_' + k, label: l, grupo: 'estado' })),
+  { key: 'f_sin',       label: 'Sin facturar',      grupo: 'factura', sep: true },
+  { key: 'f_parcial',   label: 'Facturado parcial', grupo: 'factura' },
+  { key: 'f_facturado', label: 'Facturado',         grupo: 'factura' },
+  { key: 'v_vigente',   label: 'Validez vigente',   grupo: 'validez', sep: true },
+  { key: 'v_vencida',   label: 'Validez vencida',   grupo: 'validez' },
+  { key: 'sin_vendedor', label: 'Sin vendedor',     grupo: 'vend', sep: true },
+  { key: 'con_anulados', label: 'Incluir anulados', grupo: 'anul', sep: true },
+  { key: 'e_anulado',    label: 'Solo anulados',    grupo: 'anul' }
+]
+
+const GRUPOS_PK = [
+  { key: 'cliente',  label: 'Cliente',  valor: p => p._cliente || '(sin cliente)' },
+  { key: 'vendedor', label: 'Vendedor', valor: p => _nombreVendedor(p.vendedor_id) || '(sin vendedor)' },
+  { key: 'estado',   label: 'Estado',   valor: p => (ESTADOS[p.estado] || [p.estado])[0] },
+  { key: 'factura',  label: 'Facturación', valor: p => ({ sin: 'Sin facturar', parcial: 'Parcial', facturado: 'Facturado' })[_pkFact(p)] },
+  { key: 'empresa',  label: 'Empresa',  valor: p => textoEmpresa(p.empresa_id) || '-' },
+  { key: 'mes',      label: 'Mes de emisión', valor: p => String(p.fecha_emision || '').slice(0, 7) || '-' },
+  { key: 'moneda',   label: 'Moneda',   valor: p => p.moneda || 'PEN' },
+  { key: 'validez',  label: 'Validez',  valor: p => _pkVencida(p) ? 'Vencida' : (_pkAbierto(p) ? 'Vigente' : 'No aplica') }
+]
+
+// Campos para filtro/grupo personalizado: incluye los que NO son columnas.
+const CAMPOS_PK = [
+  ...GRUPOS_PK.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero',      label: 'N° de PK / COT',   valor: p => p.numero || '' },
+  { key: 'oc',          label: 'O/C del cliente',  valor: p => p.orden_compra_cliente || '' },
+  { key: 'factura_num', label: 'N° de factura',    valor: p => (p._facturas || []).map(f => f.numero).join(' / ') },
+  { key: 'fecha',       label: 'Fecha de emisión', valor: p => p.fecha_emision || '' },
+  { key: 'fecha_validez', label: 'Válido hasta',   valor: p => p.fecha_validez || '' },
+  { key: 'termino',     label: 'Término de pago',  valor: p => _pkTerminos.find(t => t.id === p.termino_pago_id)?.nombre || '' },
+  { key: 'despacho',    label: 'Término de despacho',   valor: p => p.termino_despacho || '' },
+  { key: 'direccion',   label: 'Dirección de despacho', valor: p => p.despacho_direccion || '' },
+  { key: 'distrito',    label: 'Distrito de despacho',  valor: p => p.despacho_distrito || '' },
+  { key: 'observaciones', label: 'Observaciones',  valor: p => p.observaciones || '' },
+  { key: 'tipo_cambio', label: 'Tipo de cambio',   valor: p => String(p.tipo_cambio ?? '') },
+  { key: 'total',       label: 'Total',            valor: p => String(p.total ?? '') }
+]
+
+function _testFiltroPK(p, key) {
+  if (key.startsWith('e_')) return p.estado === key.slice(2)
+  switch (key) {
+    case 'f_sin': case 'f_parcial': case 'f_facturado': return _pkFact(p) === key.slice(2)
+    case 'v_vigente': return _pkAbierto(p) && !_pkVencida(p)
+    case 'v_vencida': return _pkVencida(p)
+    case 'sin_vendedor': return !p.vendedor_id
+    case 'con_anulados': return true
+    default: return true
+  }
+}
+
+function _textoBusquedaPK(p) {
+  return `${p.numero} ${textoEmpresa(p.empresa_id)} ${p._cliente || ''} ${_nombreVendedor(p.vendedor_id) || ''} ${p.orden_compra_cliente || ''} ${p.moneda || ''} ${(p._facturas || []).map(f => f.numero).join(' ')} ${(ESTADOS[p.estado] || [''])[0]}`.toLowerCase()
+}
+
+function _montarBuscadorPacking() {
+  montarBuscadorOdoo('packingBuscadorHost', {
+    id: 'packing',
+    placeholder: 'Buscar por N° PK/COT, cliente, vendedor, O/C, moneda o factura...',
+    filtros: FILTROS_PK,
+    grupos: GRUPOS_PK,
+    campos: CAMPOS_PK,
+    valoresDe: (key) => {
+      const def = CAMPOS_PK.find(c => c.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const p of (_pkLista || [])) { const v = def.valor(p); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.filtrarPacking()
+  })
+}
+
 export async function renderPacking(forzar = true) {
   const cont = document.getElementById('content-packing')
   if (!cont) return
-  if (!document.getElementById('buscarPacking')) {
+  if (!document.getElementById('packingBuscadorHost')) {
     cont.innerHTML = `
       <div class="card-header">
         <h3 class="card-title">Packing (PK) — Cotizaciones / Órdenes de venta</h3>
@@ -234,33 +314,8 @@ export async function renderPacking(forzar = true) {
           </div>
         </div>
       </div>
-      <div style="padding:12px 16px; border-bottom:1px solid var(--border-color); display:flex; gap:12px; flex-wrap:wrap;">
-        <input type="text" id="buscarPacking" placeholder="Buscar por N° PK/COT, cliente, vendedor, O/C, moneda o factura..." style="flex:1; min-width:260px; max-width:420px;" oninput="window.filtrarPacking()">
-        <select id="filtroEstadoPacking" onchange="window.filtrarPacking()" style="max-width:190px;">
-          <option value="">Estado: todos</option>
-          ${Object.entries(ESTADOS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}
-        </select>
-        <select id="filtroAnuladosPacking" onchange="window.filtrarPacking()" style="max-width:210px;" title="Los PK anulados se conservan pero no cuentan">
-          <option value="activos" selected>Solo vigentes</option>
-          <option value="todos">Vigentes y anulados</option>
-          <option value="anulados">Solo anulados</option>
-        </select>
-        <select id="filtroFacturaPacking" onchange="window.filtrarPacking()" style="max-width:190px;" title="Avance de facturación del PK">
-          <option value="">Facturación: todos</option>
-          <option value="sin">Sin facturar</option>
-          <option value="parcial">Parcial</option>
-          <option value="por_facturar">Sin facturar + Parcial</option>
-          <option value="facturado">Facturado</option>
-        </select>
-        <select id="filtroValidezPacking" onchange="window.filtrarPacking()" style="max-width:170px;" title="Según la fecha 'Válido hasta'">
-          <option value="">Validez: todas</option>
-          <option value="vigente">Vigente</option>
-          <option value="vencida">Vencida</option>
-        </select>
-        <select id="filtroVendedorPacking" onchange="window.filtrarPacking()" style="max-width:220px;">
-          <option value="">Vendedor: todos</option>
-        </select>
-      </div>
+      <!-- Buscador único estilo Odoo (2026-12-24): reemplaza los 5 selects. -->
+      <div id="packingBuscadorHost" style="border-bottom:1px solid var(--border-color);"></div>
       <div class="table-container"><table>
         <thead><tr>
           ${_th('sel', '<input type="checkbox" id="selTodosPK" style="width:auto; margin:0;" onchange="window.toggleSelTodosPK(this.checked)" title="Seleccionar todos los eliminables">', 'width:32px;')}
@@ -297,6 +352,7 @@ export async function renderPacking(forzar = true) {
         p._sinEmitir = p.estado === 'anulado' && !p.contact_id && /^ANULADO SIN EMITIR/.test(p.observaciones || '')
       }
     }
+    _montarBuscadorPacking()
     window.filtrarPacking()
     // Auto-corrección: PK "Parcial" que ya está 100 % facturado (por valor) se
     // recalcula una vez por sesión — corrige estados que quedaron desfasados.
@@ -393,47 +449,14 @@ window.eliminarPackingSeleccionados = async function () {
 window.filtrarPacking = function () {
   const tbody = document.getElementById('tabla-packing-body')
   if (!tbody) return
-  const q = (document.getElementById('buscarPacking')?.value || '').toLowerCase().trim()
-  const fe = document.getElementById('filtroEstadoPacking')?.value || ''
-  const fAnul = document.getElementById('filtroAnuladosPacking')?.value || 'activos'
-  const fFact = document.getElementById('filtroFacturaPacking')?.value || ''
-  const fVal = document.getElementById('filtroValidezPacking')?.value || ''
-  const selVend = document.getElementById('filtroVendedorPacking')
-  const fVend = selVend?.value || ''
+  const est = estadoBuscador('packing')
+  const q = String(est.texto || '').toLowerCase().trim()
   const hoy = _hoy()
-  // Vendedor: opciones según los PK cargados (conserva la selección)
-  if (selVend) {
-    const vends = [...new Set(_pkLista.map(p => p.vendedor_id).filter(Boolean))]
-      .map(id => [String(id), _nombreVendedor(id)]).sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'es'))
-    const firma = vends.map(v => v[0]).join(',')
-    if (selVend.dataset.firma !== firma) {
-      selVend.innerHTML = '<option value="">Vendedor: todos</option>' + vends.map(([id, n]) => `<option value="${id}">${_esc(n)}</option>`).join('') + '<option value="__sin">(sin vendedor)</option>'
-      selVend.value = fVend; selVend.dataset.firma = firma
-    }
-  }
-  const _abierto = p => ['cotizacion', 'borrador', 'enviado', 'parcial'].includes(p.estado)
-  const _fact = p => p.estado === 'facturado' ? 'facturado' : (p.estado === 'parcial' || p._facturas?.length) ? 'parcial' : 'sin'
-  const lista = _pkLista.filter(p => {
-    const anulado = p.estado === 'anulado'
-    if (fAnul === 'activos' && anulado && fe !== 'anulado') return false
-    if (fAnul === 'anulados' && !anulado) return false
-    if (fe && p.estado !== fe) return false
-    if (fFact) {
-      if (anulado) return false
-      const f = _fact(p)
-      if (fFact === 'por_facturar' ? f === 'facturado' : f !== fFact) return false
-    }
-    if (fVal) {
-      const vencida = _abierto(p) && p.fecha_validez && p.fecha_validez < hoy
-      if (fVal === 'vencida' ? !vencida : (vencida || !_abierto(p))) return false
-    }
-    if (fVend && (fVend === '__sin' ? p.vendedor_id : String(p.vendedor_id) !== fVend)) return false
-    if (q) {
-      const texto = `${p.numero} ${textoEmpresa(p.empresa_id)} ${p._cliente || ''} ${_nombreVendedor(p.vendedor_id) || ''} ${p.orden_compra_cliente || ''} ${p.moneda || ''} ${(p._facturas || []).map(f => f.numero).join(' ')} ${(ESTADOS[p.estado] || [''])[0]}`
-      if (!texto.toLowerCase().includes(q)) return false
-    }
-    return true
-  })
+  // Sin un filtro de anulados elegido, no se muestran (igual que antes).
+  const tocaAnulados = est.filtros.some(k => k === 'anulados' || k === 'con_anulados' || k === 'e_anulado')
+  let lista = _pkLista.filter(p => tocaAnulados || p.estado !== 'anulado')
+  lista = aplicarFiltros('packing', lista, (p, k) => _testFiltroPK(p, k))
+  if (q) lista = lista.filter(p => _textoBusquedaPK(p).includes(q))
   if (_pkSort.col) {
     const k = _pkSort.dir === 'asc' ? 1 : -1
     lista.sort((a, b) => {
@@ -448,8 +471,19 @@ window.filtrarPacking = function () {
   })
   const selTodos = document.getElementById('selTodosPK'); if (selTodos) selTodos.checked = false
   window.actualizarBotonEliminarPK?.()
-  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;">Sin PK registrados</td></tr>'; window.actualizarBotonEliminarPK(); return }
-  tbody.innerHTML = lista.map(p => {
+  if (!lista.length) {
+    tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;">${q || est.filtros.length ? 'Sin resultados con los filtros actuales' : 'Sin PK registrados'}</td></tr>`
+    window.actualizarBotonEliminarPK(); return
+  }
+  // Agrupado por chips, con subtotal del Total por grupo.
+  if (est.grupos.length) { tbody.innerHTML = _pkHtmlAgrupado(lista, est.grupos); window.actualizarBotonEliminarPK(); return }
+  tbody.innerHTML = lista.map(p => _pkFilaHTML(p, hoy)).join('')
+  window.actualizarBotonEliminarPK?.()
+}
+
+/** Una fila <tr> de PK. Separada para reusarla al agrupar (2026-12-24). */
+function _pkFilaHTML(p, hoy) {
+  return (p => {
     const [lbl, cls] = ESTADOS[p.estado] || [p.estado, 'badge-secondary']
     const esCot = p.estado === 'cotizacion'
     const abierto = esCot || p.estado === 'borrador' || p.estado === 'enviado' || p.estado === 'parcial'
@@ -487,7 +521,65 @@ window.filtrarPacking = function () {
         elim ? { separador: true } : null,
         elim ? { icono: '✕', label: 'Eliminar', onclick: `window.eliminarPacking(${p.id})`, peligro: true } : null
       ])}</td></tr>`
-  }).join('')
+  })(p)
+}
+
+// ── Agrupación con subtotales (2026-12-24) ─────────────────────────────────
+// Mismo criterio que la tabla de Ventas: fila de grupo colapsable con el
+// conteo y el subtotal de la columna Total.
+const _pkGruposAbiertos = new Set()
+
+function _pkHtmlAgrupado(lista, claves) {
+  const defs = claves.map(k => GRUPOS_PK.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const hoy = _hoy()
+  const antes = ['sel', 'empresa', 'numero', 'emision', 'validez', 'cliente', 'vendedor', 'oc', 'moneda'].filter(c => !_pkColOculta(c)).length || 1
+  const despues = ['estado', 'factura', 'acciones'].filter(c => !_pkColOculta(c)).length
+
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(p => _pkFilaHTML(p, hoy)).join('')
+    const mapa = new Map()
+    for (const p of filas) {
+      const k = String(def.valor(p) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(p)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _pkGruposAbiertos.has(clave)
+      // Subtotal por moneda: un PK en USD y otro en PEN no se suman (2026-12-24).
+      const porMon = {}
+      for (const x of hijas) { const m = x.moneda || 'PEN'; porMon[m] = (porMon[m] || 0) + (parseFloat(x.total) || 0) }
+      const txtTotal = Object.entries(porMon).filter(([, v]) => Math.abs(v) > 0.009)
+        .map(([m, v]) => `${m === 'USD' ? 'US$' : 'S/'} ${formatNumber(v)}`).join('<br>') || '-'
+      out += `<tr class="pkg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._pkToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_esc(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+        </td>
+        <td style="text-align:right; white-space:nowrap;">${txtTotal}</td>
+        ${'<td></td>'.repeat(despues)}
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+/** ¿La columna está oculta por el menú ⋮? (para que el subtotal calce) */
+function _pkColOculta(col) {
+  const th = document.querySelector(`#tabla-packing-body`)?.closest('table')?.querySelector(`[data-col="${col}"]`)
+  return th ? getComputedStyle(th).display === 'none' : false
+}
+
+window._pkToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _pkGruposAbiertos.has(clave) ? _pkGruposAbiertos.delete(clave) : _pkGruposAbiertos.add(clave)
+  window.filtrarPacking()
 }
 
 // ─── Modal ──────────────────────────────────────────────────────────────────
@@ -1470,7 +1562,7 @@ function _asegurarModalAnularCorr() {
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="closeModal('modal-pk-anular-corr')">Cancelar</button>
-        <button class="btn btn-danger" id="pkAcBtn" onclick="window.guardarAnularCorrelativoPK()">🚫 Anular correlativo</button>
+        <button class="btn btn-danger" id="pkAcBtn" onclick="window.conCarga(this, window.guardarAnularCorrelativoPK)">🚫 Anular correlativo</button>
       </div>
     </div>`
   document.body.appendChild(div)
@@ -1959,6 +2051,6 @@ window._pkPrevDescargar = async function () {
 
 /** Ventas → Orden de Servicio (estampado): carga la pantalla de Compras solo cuando se necesita. */
 window.crearOSdesdeCOT = async function (packingId) {
-  try { await import('../compras/ordenes-servicio.js?v=25'); await window.osNuevaDesdeCOT(packingId) }
+  try { await import('../compras/ordenes-servicio.js?v=34'); await window.osNuevaDesdeCOT(packingId) }
   catch (e) { console.error(e); showToast('No se pudo abrir la orden de servicio: ' + e.message, 'danger', 7000) }
 }

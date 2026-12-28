@@ -19,16 +19,16 @@
 //   sin IGV, gastos financieros)  ÷  FOB.   IGV, IPM y percepción NO entran.
 // ============================================================================
 
-import { query, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=25'
-import { ojoBtn } from '../shared/ver-editar.js?v=25'
-import { columnasAuto, colMenuHtml } from '../col-menu.js?v=25'
-import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=25'
-import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=25'
-import { sincronizarComprasCarpeta } from './ci-compra.js?v=25'
-import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=25'
+import { query, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { getItems, getFamilias, getFamiliaLotes, getAdjuntos, getConteoAdjuntos, subirAdjuntos } from '../supabase-data.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { formatNumber, fechaDMY, showToast, hacerTablaOrdenable } from '../helpers.js?v=34'
+import { ojoBtn } from '../shared/ver-editar.js?v=34'
+import { columnasAuto, colMenuHtml } from '../col-menu.js?v=34'
+import { CONCEPTOS_CARPETA } from './adjuntos-carpeta.js?v=34'
+import { anticipoDeCI, resumenEmbarcado } from './ci-multi.js?v=34'
+import { sincronizarComprasCarpeta } from './ci-compra.js?v=34'
+import { cargarObservaciones, observacionesHtml, resumenObservaciones } from './observaciones-carpeta.js?v=34'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)
@@ -290,7 +290,7 @@ const _sumaDias = (iso, dias) => {
   const d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + parseInt(dias))
   return d.toISOString().slice(0, 10)
 }
-const _hoy = () => new Date().toISOString().slice(0, 10)
+const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // Lima, no UTC (2026-12-24): con toISOString, un registro hecho después de las 19:00 quedaba fechado al día siguiente.
 
 /** Fechas y montos del cronograma. Embarque estimado = fecha del anticipo (pagado o límite) + días de embarque de la PI. */
 export function calcularCronograma(d) {

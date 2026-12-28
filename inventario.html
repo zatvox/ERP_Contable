@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Inventario</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
 </head>
 <body class="mod-inventario ui-moderna">
   <div class="app-container">
@@ -27,6 +27,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -75,37 +76,18 @@
           <div class="card">
             <div class="card-header">
               <h3 class="card-title">Productos</h3>
+              <div style="display:flex; gap:8px; align-items:center;">
               <button class="btn btn-primary btn-small" onclick="window.abrirModalNuevoProducto()">+ Nuevo Producto</button>
-            </div>
-            <!-- FILTROS PRODUCTOS -->
-            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; padding:12px 16px; border-bottom:1px solid var(--border-color, #e0e0e0);">
-              <div class="form-group" style="margin:0; min-width:220px; flex:1;">
-                <label style="font-size:0.8rem;">Buscar</label>
-                <input type="text" id="buscarProducto" placeholder="Nombre o SKU..." oninput="window.aplicarFiltrosProductos()">
+              <div class="col-menu menu-tuerca">
+                <button type="button" class="card-menu-btn" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open')" title="Más acciones">⚙️</button>
+                <div class="col-menu-dropdown">
+                  <label onclick="this.closest('.col-menu').classList.remove('open'); window.abrirModalImportarMaestros('items')">📥 Importar masivo</label>
+                </div>
               </div>
-              <div class="form-group" style="margin:0; min-width:180px;">
-                <label style="font-size:0.8rem;">Categoría</label>
-                <select id="filtroProdCategoria" onchange="window.aplicarFiltrosProductos()">
-                  <option value="">Todas</option>
-                </select>
-              </div>
-              <div class="form-group" style="margin:0; min-width:160px;">
-                <label style="font-size:0.8rem;">Stock Total</label>
-                <select id="filtroProdStock" onchange="window.aplicarFiltrosProductos()">
-                  <option value="con" selected>Con stock (&gt; 0)</option>
-                  <option value="sin">Sin stock (= 0)</option>
-                  <option value="">Todos</option>
-                </select>
-              </div>
-              <div class="form-group" style="margin:0; min-width:140px;">
-                <label style="font-size:0.8rem;">Estado</label>
-                <select id="filtroProdEstado" onchange="window.aplicarFiltrosProductos()">
-                  <option value="activo" selected>Activo</option>
-                  <option value="inactivo">Inactivo</option>
-                  <option value="">Todos</option>
-                </select>
               </div>
             </div>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza buscar + categoría + stock + estado -->
+            <div id="productosBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-productos" class="table-container">
               <p style="text-align: center; color: var(--text-secondary); padding: 20px;">Cargando...</p>
             </div>
@@ -123,9 +105,8 @@
               <h3 class="card-title">Lotes</h3>
               <!-- 2026-09-25: "+ Nuevo Lote" retirado — el stock entra por Guía de Remisión o Ajuste de Inventario (lotes.cantidad se calcula del Kardex). -->
             </div>
-            <div style="padding:12px 16px; border-bottom:1px solid var(--border-color, #e0e0e0);">
-              <input type="text" id="buscarLote" placeholder="Buscar por N° de lote, partida o producto..." style="width:100%; max-width:420px;" oninput="window.filtrarLotes()">
-            </div>
+              <!-- Buscador estilo Odoo (2026-12-24) -->
+              <div id="lotesBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-lotes" class="table-container">
               <p style="text-align: center; color: var(--text-secondary); padding: 20px;">Cargando...</p>
             </div>
@@ -767,7 +748,7 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" id="almBtnUbic" onclick="var i=document.getElementById('almId').value; i ? (window.closeModal('modal-nuevo-almacen'), window.abrirUbicacionAlmacen(+i)) : window.showToast && window.showToast('Guarda el almacén primero y luego ubícalo en el mapa','warning')">📍 Ubicar en mapa</button>
         <button class="btn btn-secondary" onclick="window.closeModal('modal-nuevo-almacen')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarAlmacen()">Guardar</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarAlmacen)">Guardar</button>
       </div>
     </div>
   </div>
@@ -809,7 +790,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-nueva-zona')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarZona()">Guardar</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarZona)">Guardar</button>
       </div>
     </div>
   </div>
@@ -877,7 +858,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-traslado-interno')">Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarTrasladoInterno" onclick="window.guardarTrasladoInterno()">Trasladar</button>
+        <button class="btn btn-primary" id="btnGuardarTrasladoInterno" onclick="window.conCarga(this, window.guardarTrasladoInterno)">Trasladar</button>
       </div>
     </div>
   </div>
@@ -961,75 +942,185 @@
   </div>
 
   <!-- MODAL: Ajuste de Inventario (Kardex) -->
+  <!-- ══ AJUSTE DE INVENTARIO (multi-línea desde 2026-12-21) ══════════════ -->
+  <!-- Cabecera común (tipo, fecha, zona, motivo) + tabla de líneas. Cada línea
+       se agrega desde un sub-modal, mismo patrón que Nueva Venta
+       (project_estandar_diseno_modales). -->
   <div id="modal-ajuste-kardex" class="modal">
-    <div class="modal-content" style="width:min(96vw, 620px); max-width:min(96vw, 620px); max-height:calc(100vh - 48px); overflow-y:auto;">
+    <div class="modal-content ui-moderna" style="width:min(96vw, 1040px); max-width:min(96vw, 1040px); max-height:calc(100vh - 48px); overflow-y:auto;">
       <div class="modal-header">
         <h3>Ajuste de Inventario</h3>
         <button class="modal-close" onclick="window.closeModal('modal-ajuste-kardex')">&times;</button>
       </div>
-      <div style="padding:15px; display:flex; flex-direction:column; gap:10px;">
-        <div class="form-group">
-          <label>Ítem</label>
-          <select id="ajusteKardexItem">
-            <option value="">-- Selecciona ítem --</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Almacén / Zona *</label>
-          <select id="ajusteKardexZona">
-            <option value="">-- Selecciona zona --</option>
-          </select>
-          <small style="color:var(--text-secondary); display:block; margin-top:4px;">
-            El ajuste también corrige el stock de esta zona (tabla "Por Zona"), no solo el total del lote.
-          </small>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+
+      <div style="padding:16px; display:flex; flex-direction:column; gap:16px;">
+        <!-- ── Cabecera: aplica a TODAS las líneas ── -->
+        <div style="display:grid; grid-template-columns:minmax(160px,0.8fr) minmax(140px,0.7fr) minmax(260px,1.4fr); gap:12px;">
           <div class="form-group">
-            <label>Tipo de Ajuste</label>
-            <select id="ajusteKardexTipo">
+            <label>Tipo de Ajuste *</label>
+            <select id="ajusteKardexTipo" onchange="window._ajusteKardexCambioTipo()">
               <option value="ajuste_entrada">Ajuste Entrada (+)</option>
-              <option value="ajuste_salida">Ajuste Salida (-)</option>
+              <option value="ajuste_salida">Ajuste Salida (−)</option>
             </select>
           </div>
           <div class="form-group">
-            <label>Fecha</label>
+            <label>Fecha *</label>
             <input type="date" id="ajusteKardexFecha">
           </div>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
           <div class="form-group">
-            <label>Cantidad</label>
-            <input type="number" id="ajusteKardexCant" step="0.001" min="0" placeholder="0.000">
-            <small style="color:var(--text-secondary);">Déjala en 0 si solo vas a corregir N° de Unidades sin mover peso.</small>
-          </div>
-          <div class="form-group">
-            <label>N° Unidades (opcional)</label>
-            <input type="number" id="ajusteKardexUnidades" step="1" min="0" placeholder="0">
-          </div>
-          <div class="form-group">
-            <label>Costo Unitario</label>
-            <input type="number" id="ajusteKardexCosto" step="0.000001" min="0" placeholder="0.000000">
+            <label>Almacén / Zona *</label>
+            <select id="ajusteKardexZona">
+              <option value="">-- Selecciona zona --</option>
+            </select>
           </div>
         </div>
         <div class="form-group">
-          <label>Concepto / Motivo</label>
+          <label>Concepto / Motivo *</label>
           <input type="text" id="ajusteKardexConcepto" placeholder="Ej: Ajuste por conteo físico">
+          <small style="color:var(--text-secondary);">Tipo, fecha, zona y motivo se aplican a todas las líneas. El ajuste se guarda con un N° de documento único.</small>
+        </div>
+
+        <!-- ── Líneas ── -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:.9rem;">Productos a ajustar</strong>
+            <button type="button" class="btn btn-small btn-primary" onclick="window.abrirSubmodalLineaAjuste()">+ Agregar producto</button>
+          </div>
+          <div id="ajusteKardexTablaLineas" class="table-container"></div>
         </div>
       </div>
+
       <div class="modal-footer">
         <button class="btn" onclick="window.closeModal('modal-ajuste-kardex')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarAjusteKardex()">Guardar Ajuste</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarAjusteKardex, 'Guardando ajuste…')">Guardar Ajuste</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/inventario.js?v=25"></script>
+  <!-- ══ SUB-MODAL: una línea del ajuste ══════════════════════════════════ -->
+  <div id="modal-linea-ajuste" class="modal">
+    <div class="modal-content ui-moderna" style="width:min(96vw, 720px); max-width:min(96vw, 720px); max-height:calc(100vh - 48px); overflow-y:auto;">
+      <div class="modal-header">
+        <h3 id="tituloLineaAjuste">Agregar producto</h3>
+        <button class="modal-close" onclick="window.closeModal('modal-linea-ajuste')">&times;</button>
+      </div>
+
+      <div style="padding:16px; display:flex; flex-direction:column; gap:14px;">
+        <!-- Dos pasos a propósito (2026-12-21): primero el ÍTEM, después el
+             LOTE. Antes era un solo desplegable "ítem · lote" y la opción de
+             crear lote solo aparecía en ítems SIN lotes, así que no había
+             forma de agregarle un lote nuevo a un ítem que ya tenía (p. ej.
+             el índigo). -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Ítem *</label>
+            <select id="ajusteKardexItem">
+              <option value="">-- Selecciona ítem --</option>
+            </select>
+            <small style="color:var(--text-secondary);">Busca por nombre, SKU o marca.</small>
+          </div>
+          <div class="form-group">
+            <label>Lote *</label>
+            <select id="ajusteKardexLote" onchange="window._ajusteKardexCambioLote()">
+              <option value="">-- Elige primero el ítem --</option>
+            </select>
+            <small id="ajusteKardexLoteHint" style="color:var(--text-secondary);">Elige un lote existente o crea uno nuevo.</small>
+          </div>
+        </div>
+
+        <!-- Bloque que aparece solo al elegir un ítem SIN lotes (divulgación
+             progresiva): el ajuste crea el lote en el acto junto con su fila
+             de kardex. Crear lotes sueltos sigue deshabilitado (ver
+             guardarLote en inventario/lotes.js, decisión 2026-09-25). -->
+        <div id="ajusteKardexNuevoLote" style="display:none; border:1px solid var(--border-color); border-radius:10px; padding:14px; background:rgba(127,127,127,.07); flex-direction:column; gap:12px;">
+          <div id="ajusteKardexNLTitulo" style="font-weight:600; font-size:.85rem;">Se creará un lote nuevo con este ajuste</div>
+          <div style="display:grid; grid-template-columns:minmax(170px,1.2fr) minmax(95px,.5fr) minmax(95px,.5fr) minmax(140px,.9fr); gap:12px;">
+            <div class="form-group">
+              <label>N° de Lote *</label>
+              <input type="text" id="ajusteKardexNLNumero" placeholder="Ej: LT-00123" oninput="window._ajusteKardexPreviewLotes()">
+            </div>
+            <div class="form-group">
+              <label>¿Cuántos?</label>
+              <input type="number" id="ajusteKardexNLCantidadLotes" min="1" step="1" value="1" oninput="window._ajusteKardexPreviewLotes()">
+            </div>
+            <div class="form-group">
+              <label>Empezar en</label>
+              <input type="number" id="ajusteKardexNLDesde" min="0" step="1" placeholder="1" oninput="window._ajusteKardexPreviewLotes()">
+            </div>
+            <div class="form-group">
+              <label>Marca</label>
+              <select id="ajusteKardexNLMarca"><option value="">-- Sin marca --</option></select>
+            </div>
+          </div>
+          <!-- Vista previa de los N° que se van a generar: ver antes de crear
+               26 lotes es más barato que deshacerlos después. -->
+          <div id="ajusteKardexNLPreview" style="font-size:.8rem; color:var(--text-secondary);"></div>
+          <div style="display:grid; grid-template-columns:minmax(110px,.6fr) minmax(120px,.7fr) minmax(140px,.9fr); gap:12px;">
+            <div class="form-group">
+              <label>Moneda *</label>
+              <select id="ajusteKardexNLMoneda">
+                <option value="PEN">PEN</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>T.C. *</label>
+              <input type="number" id="ajusteKardexNLTC" step="0.0001" min="0" placeholder="1.0000">
+            </div>
+            <div class="form-group">
+              <label>Peso por unidad</label>
+              <input type="number" id="ajusteKardexNLPesoUnidad" step="0.0001" min="0" placeholder="opcional">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:minmax(200px,1.3fr) minmax(150px,1fr); gap:12px;">
+            <div class="form-group">
+              <label>Proveedor</label>
+              <select id="ajusteKardexNLProveedor"><option value="">-- Sin proveedor --</option></select>
+            </div>
+            <div class="form-group">
+              <label>N° de factura</label>
+              <input type="text" id="ajusteKardexNLFactura" placeholder="opcional">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Partida arancelaria</label>
+            <select id="ajusteKardexNLPartida"><option value="">-- Sin partida --</option></select>
+          </div>
+          <small style="color:var(--text-secondary);">Los campos sin * los puedes completar después desde Inventario → Lotes.</small>
+        </div>
+
+        <div style="display:grid; grid-template-columns:minmax(140px,1fr) minmax(130px,.85fr) minmax(150px,1fr); gap:12px;">
+          <div class="form-group">
+            <label>Cantidad *</label>
+            <input type="number" id="ajusteKardexCant" step="0.001" min="0" placeholder="0.000" oninput="window._sugerirUnidadesAjusteKardex()">
+            <small id="ajusteKardexCantHint" style="color:var(--text-secondary);">Déjala en 0 si solo corriges N° de Unidades.</small>
+          </div>
+          <div class="form-group">
+            <label>N° Unidades</label>
+            <input type="number" id="ajusteKardexUnidades" step="1" min="0" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label>Costo Unitario *</label>
+            <input type="number" id="ajusteKardexCosto" step="0.000001" min="0" placeholder="0.000000">
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" onclick="window.closeModal('modal-linea-ajuste')">Cancelar</button>
+        <button class="btn btn-primary" onclick="window.guardarLineaAjuste()">Agregar a la lista</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/inventario.js?v=34"></script>
 </body>
 </html>

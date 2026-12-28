@@ -19,11 +19,12 @@
 //
 // Los importes NO van en rojo: en el Excel el rojo no significaba nada.
 // ============================================================================
-import { supabase, update, empresasActivasCtx, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=25'
-import { showToast, formatNumber } from '../helpers.js?v=25'
-import { empresaById } from '../empresa.js?v=25'
-import { excelDesdeModelo, temaPDF } from '../shared/reporte-estilo.js?v=25'
-import { descargarPDFDesdeHTML, emisorPDF } from '../shared/pdf-documento.js?v=25'
+import { hoyLima } from '../shared/fecha-lima.js?v=34'
+import { supabase, update, empresasActivasCtx, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=34'
+import { showToast, formatNumber } from '../helpers.js?v=34'
+import { empresaById } from '../empresa.js?v=34'
+import { excelDesdeModelo, temaPDF } from '../shared/reporte-estilo.js?v=34'
+import { descargarPDFDesdeHTML, emisorPDF } from '../shared/pdf-documento.js?v=34'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const n = v => parseFloat(v) || 0
@@ -394,7 +395,7 @@ window.cxcExcel = async () => {
     const { columnas, filas } = _modeloExport()
     const emp = empresaById(_empresa)?.nombre || ''
     await excelDesdeModelo({
-      archivo: `Cuentas x Cobrar Saldos - ${emp} - ${new Date().toISOString().slice(0, 10)}.xlsx`,
+      archivo: `Cuentas x Cobrar Saldos - ${emp} - ${hoyLima()}.xlsx`,
       empresaId: _empresa,
       hojas: [{ titulo: 'Cuentas x Cobrar — Saldos', subtitulo: `${emp} · al ${new Date().toLocaleDateString('es-PE')} · ${_leyendaRango()}`, columnas, filas, orientacion: 'landscape' }]
     })
@@ -445,7 +446,7 @@ window.cxcPDF = async () => {
       <tbody>${cuerpo}
         <tr class="tot"><td>TOTAL GENERAL</td>${cols.slice(1).map(c => `<td class="r">${fmt(tg[c.k])}</td>`).join('')}<td></td><td></td></tr>
       </tbody></table></body></html>`
-    await descargarPDFDesdeHTML(html, `Cuentas x Cobrar Saldos - ${new Date().toISOString().slice(0, 10)}.pdf`,
+    await descargarPDFDesdeHTML(html, `Cuentas x Cobrar Saldos - ${hoyLima()}.pdf`,
       { numerar: 'Cuentas x Cobrar — Saldos', orientacion: 'landscape' })
   } catch (e) { console.error('cxcPDF:', e); showToast('No se pudo generar el PDF: ' + e.message, 'danger', 8000) }
 }

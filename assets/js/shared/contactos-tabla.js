@@ -7,13 +7,14 @@
 //
 //   montarTablaContactos('card-contactos-clientes', { tabla: 'contactos-clientes', rol: 'cliente', titulo: 'Clientes' })
 // ============================================================================
-import { getContacts, deleteContact, updateContact, tiposDeContacto, ultimoErrorDelete } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { registrarColumnas, colMenuHtml, colStyle, colsVisibles } from '../col-menu.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { supabase } from '../supabase-client.js?v=25'
-import { estaAnulado } from '../anulacion.js?v=25'
-import { abrirModalContacto, ROLES_CONTACTO, linkWhatsApp, esLinkMaps, telefonoDe } from './contacto-modal.js?v=25'
+import { getContacts, deleteContact, updateContact, tiposDeContacto, ultimoErrorDelete } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { registrarColumnas, colMenuHtml, colStyle, colsVisibles } from '../col-menu.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { supabase } from '../supabase-client.js?v=34'
+import { estaAnulado } from '../anulacion.js?v=34'
+import { abrirModalContacto, ROLES_CONTACTO, linkWhatsApp, esLinkMaps, telefonoDe } from './contacto-modal.js?v=34'
+import './importar-maestros.js?v=34'   // expone window.abrirModalImportarMaestros
 
 const POR_PAGINA = 50
 const _inst = {}   // instId → { opts, f: filtros, sort, pagina, lista }
@@ -142,6 +143,7 @@ function _esqueleto(card, id) {
             <button type="button" class="card-menu-btn" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open')" title="Más acciones">⚙️</button>
             <div class="col-menu-dropdown">
               <label onclick="this.closest('.col-menu').classList.remove('open'); window._ctTabla('${id}','excel')">📊 Exportar Excel</label>
+              <label onclick="this.closest('.col-menu').classList.remove('open'); window.abrirModalImportarMaestros('contactos')">📥 Importar masivo</label>
             </div>
           </div>
         </div>
@@ -330,7 +332,7 @@ async function _exportar(id) {
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: cols.length - 1 } }) }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, st.opts.titulo.slice(0, 31))
-    await (await import('./reporte-estilo.js?v=25')).escribirLibroXLSX(XLSX, wb, `${nombre}.xlsx`)
+    await (await import('./reporte-estilo.js?v=34')).escribirLibroXLSX(XLSX, wb, `${nombre}.xlsx`)
   } catch (e) {
     console.warn('SheetJS no cargó, exporto CSV:', e)
     const csv = aoa.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n')
@@ -344,3 +346,12 @@ async function _exportar(id) {
 window.addEventListener('contacto-guardado', () => {
   Object.keys(_inst).forEach(id => refrescarTablaContactos(id, true))
 })
+
+// Refresca todas las tablas de contactos montadas en la página. Lo usa el
+// importador masivo, que no sabe si está en Ventas, en Compras o en ambas.
+window.refrescarTodasTablasContactos = async function () {
+  const ids = Object.keys(_inst)
+  for (let i = 0; i < ids.length; i++) {
+    try { await refrescarTablaContactos(ids[i], true) } catch (e) { console.warn('refrescar contactos', ids[i], e) }
+  }
+}

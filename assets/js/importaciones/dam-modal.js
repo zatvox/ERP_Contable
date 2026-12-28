@@ -12,17 +12,17 @@
 //     IGV/IPM = crédito fiscal, intereses = gasto financiero).
 // Guarda con tolerancia: si el SQL 104 aún no se corrió, graba lo básico y avisa.
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
-import { declararEmpresaModal } from '../empresa.js?v=25'
-import { getTipoCambioDia } from '../sunat-api.js?v=25'
-import { crearLineaCosto } from './costos-ledger.js?v=25'
-import { getContacts } from '../supabase-data.js?v=25'
-import { MONTOS_FIJOS_PERCEPCION, PERCEPCION_NORMA } from './percepcion-montos-fijos.js?v=25'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=25'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=25'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=34'
+import { declararEmpresaModal } from '../empresa.js?v=34'
+import { getTipoCambioDia } from '../sunat-api.js?v=34'
+import { crearLineaCosto } from './costos-ledger.js?v=34'
+import { getContacts } from '../supabase-data.js?v=34'
+import { MONTOS_FIJOS_PERCEPCION, PERCEPCION_NORMA } from './percepcion-montos-fijos.js?v=34'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=34'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=34'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -169,7 +169,7 @@ function _asegurarModalDAM() {
         <button class="btn btn-secondary" data-solo-lectura onclick="window.cerrarDAM()">Cerrar</button>
         <button class="btn btn-primary" data-solo-lectura onclick="window.dmEditar()">✏️ Editar</button>
         <button class="btn btn-secondary" data-solo-edicion onclick="window.dmCancelar()">Cancelar</button>
-        <button class="btn btn-primary" data-solo-edicion onclick="window.guardarDAMCarpeta()">💾 Guardar DAM</button>
+        <button class="btn btn-primary" data-solo-edicion onclick="window.conCarga(this, window.guardarDAMCarpeta)">💾 Guardar DAM</button>
       </div>
     </div>
   </div>`)
@@ -591,7 +591,7 @@ function _asegurarModalAjuste() {
         <button class="btn btn-secondary" data-solo-lectura onclick="window.cerrarAjusteValor()">Cerrar</button>
         <button class="btn btn-primary" data-solo-lectura onclick="window.ajEditar()">✏️ Editar</button>
         <button class="btn btn-secondary" data-solo-edicion onclick="window.ajCancelar()">Cancelar</button>
-        <button class="btn btn-primary" data-solo-edicion onclick="window.guardarAjusteValor()">💾 Guardar ajuste</button>
+        <button class="btn btn-primary" data-solo-edicion onclick="window.conCarga(this, window.guardarAjusteValor)">💾 Guardar ajuste</button>
       </div>
     </div>
   </div>`)
@@ -768,7 +768,7 @@ window.enviarAjusteCosteo = async function (ajusteId) {
     if (a.enviada_costeo) { showToast('Este ajuste ya está en el costeo', 'info'); return }
     if (a.estado !== 'pagada') throw new Error('Solo se envía al costeo un ajuste pagado')
     const c = carpeta(); if (!c) throw new Error('Sin carpeta de importación')
-    const tc = n0(a.tipo_cambio); if (tc < 1) throw new Error('El ajuste no tiene T.C.: edítalo y usa ⟳')
+    const tc = n0(a.tipo_cambio)
     const lineas = [
       ['ad_valorem_adic', 'Ad Valorem adicional (' + (MOTIVOS[a.motivo] || 'ajuste') + ')', 'tributos', 'inventario', n0(a.ad_valorem_usd)],
       ['igv', 'IGV adicional (' + (MOTIVOS[a.motivo] || 'ajuste') + ')', 'tributos', 'credito_fiscal', n0(a.igv_usd)],
@@ -777,6 +777,10 @@ window.enviarAjusteCosteo = async function (ajusteId) {
       ['percepcion', 'Percepción IGV del ajuste ' + (a.liquidacion_percepcion || a.numero || ''), 'tributos', 'percepcion', n0(a.percepcion_pen), 'PEN']
     ].filter(l => l[4] > 0)
     if (!lineas.length) throw new Error('El ajuste no tiene montos que enviar')
+    // El T.C. solo hace falta para convertir las líneas en USD. Un ajuste que es
+    // puramente diferencia de percepción tiene su único monto en soles, así que
+    // exigirle T.C. lo bloqueaba sin motivo (INC-0001, carpeta 7).
+    if (tc < 1 && lineas.some(l => l[5] !== 'PEN')) throw new Error('El ajuste no tiene T.C.: edítalo y usa ⟳')
     const total = lineas.filter(l => l[5] !== 'PEN').reduce((t, l) => t + l[4], 0)
     const lista = lineas.map(l => `  · ${l[1]}: ${l[5] === 'PEN' ? 'S/' : '$'} ${n2(l[4])}`).join('\n')
     if (!confirm(`Se crearán ${lineas.length} línea(s) en el costeo de la carpeta ${c.numero_carpeta}:\n${lista}\n\nTotal $ ${n2(total)} · T.C. ${tc}. ¿Continuar?`)) return
@@ -784,7 +788,7 @@ window.enviarAjusteCosteo = async function (ajusteId) {
     const fechaDoc = a.fecha_pago || a.fecha
     const doc = {
       tipo: 'autoliquidacion', tipo_comprobante: '50', numero: a.numero, proveedor_id: null, fecha_emision: fechaDoc,
-      moneda: 'USD', tipo_cambio: tc, monto_sin_igv: total, igv_monto: 0, monto_total: total, estado_pago: 'pagado',
+      moneda: 'USD', tipo_cambio: tc || 1, monto_sin_igv: total, igv_monto: 0, monto_total: total, estado_pago: 'pagado',
       es_provisional: false, sustentado: true, observaciones: 'Liquidación SUNAT · ' + (MOTIVOS[a.motivo] || a.motivo) + (a.numero_notificacion ? ' · Notif. ' + a.numero_notificacion : ''),
       empresa_id: c.empresa_id ?? undefined
     }
@@ -792,7 +796,7 @@ window.enviarAjusteCosteo = async function (ajusteId) {
     for (const [cod, nombre, grupo, clasif, monto, mon] of lineas) {
       const linea = {
         carpeta_importacion_id: c.id, grupo, concepto: nombre, concepto_codigo: cod, clasificacion: clasif,
-        moneda: mon || 'USD', tipo_cambio: tc, monto_moneda: monto, igv_monto: 0, base_prorrateo: 'valor_fob',
+        moneda: mon || 'USD', tipo_cambio: tc || 1, monto_moneda: monto, igv_monto: 0, base_prorrateo: 'valor_fob',
         es_provisional: false, observaciones: 'Generado desde el ajuste de valor de la DAM'
       }
       const r = await crearLineaCosto(documentoId ? { id: documentoId } : doc, linea, user?.db_id)

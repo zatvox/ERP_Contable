@@ -7,10 +7,10 @@
 // Compra), el estado (Confirmar Proforma) y el incoterm cuando ya hay CI (se
 // cambia en "Editar CI" para no descuadrar el desglose de flete y seguro).
 // ============================================================================
-import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
-import { validarCamposPI } from './pi-validaciones.js?v=25'
+import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=34'
+import { validarCamposPI } from './pi-validaciones.js?v=34'
 
 const MODAL = 'modal-ver-pi'
 const INCOTERMS = ['EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CIP', 'CPT', 'DAP', 'DDP']
@@ -55,7 +55,7 @@ function _asegurarModal() {
         <button class="btn btn-secondary" data-solo-lectura onclick="closeModal('${MODAL}')">Cerrar</button>
         <button class="btn btn-primary" data-solo-lectura onclick="window.activarEdicionPI()">✏️ Editar</button>
         <button class="btn btn-secondary" data-solo-edicion onclick="window.verPI()">Cancelar</button>
-        <button class="btn btn-primary" data-solo-edicion onclick="window.guardarPI()">💾 Guardar</button>
+        <button class="btn btn-primary" data-solo-edicion onclick="window.conCarga(this, window.guardarPI)">💾 Guardar</button>
       </div>
     </div>
   </div>`)

@@ -2,15 +2,17 @@
 // compras/compras-editar.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { updateCompra, getCompraDetalles, updateCompraDetalle, getLoteById, deleteLote, getGuiasIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, updateCuentaPagar, getLoteBultosByLote } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=25'
-import { renderCompras } from './compras-lista.js?v=25'
-import { _aplicarReversionGuiaIngreso, _planRevertirGuiaIngreso } from './guias-ingreso-lista.js?v=25'
-import { _aplicarRecepcionesAGuiaIngreso } from './guias-ingreso-nueva.js?v=25'
+import { S } from './state.js?v=34'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { updateCompra, getCompraDetalles, updateCompraDetalle, getLoteById, deleteLote, getGuiasIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, updateCuentaPagar, getLoteBultosByLote } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=34'
+import { renderCompras } from './compras-lista.js?v=34'
+import { renderEditorCronograma, actualizarCronograma, leerCronograma, cargarCuotasExistentes } from '../cronograma.js?v=34'
+import { addCuotaPagar, deleteCuotaPagar } from '../supabase-data.js?v=34'
+import { _aplicarReversionGuiaIngreso, _planRevertirGuiaIngreso } from './guias-ingreso-lista.js?v=34'
+import { _aplicarRecepcionesAGuiaIngreso } from './guias-ingreso-nueva.js?v=34'
 
 // ── Patrón Ver Detalle / Editar (toggle) ───────────────────────────────────
 // El modal abre SIEMPRE en modo lectura (Ver Detalle): título dinámico,
@@ -46,6 +48,8 @@ window.activarEdicionCompra = function () {
   S._ecModoVista = false
   _aplicarModoVistaEdicionCompra()
   _pintarLineasEdicionCompra()
+  // El cronograma pasa de solo lectura a editable (si no está bloqueado).
+  _pintarCronogramaEdicionCompra()
 }
 
 window.cancelarEdicionCompra = function () {
@@ -227,6 +231,108 @@ async function _recostearGuiasPorCambioTC(compraId, compraParaCosteo, userId) {
   return { guiasRecosteadas: guias.length, lineasRecosteadas }
 }
 
+/**
+ * Cronograma de pago de la compra (2026-12-25) — espejo de Editar Venta.
+ * La fecha de vencimiento de la CxP no se teclea: es la de la ÚLTIMA cuota.
+ * Lo que se edita es el cronograma; el vencimiento sale de ahí.
+ */
+export async function _pintarCronogramaEdicionCompra() {
+  const c = S._ecContexto
+  const cont = document.getElementById('ec-cronograma')
+  if (!cont || !c) return
+
+  if (!c.cxp) {
+    cont.innerHTML = '<p style="color:var(--text-secondary); font-size:.85rem;">Esta compra no generó Cuenta por Pagar (solo las facturas, boletas y las de importación la generan), así que no tiene cronograma.</p>'
+    return
+  }
+
+  await renderEditorCronograma('ec-cronograma', {
+    total: parseFloat(c.cxp.monto_total) || 0,
+    fechaEmision: c.compra.fecha_emision,
+    terminoId: c.cxp.termino_pago_id || null,
+    aplicaA: 'compra',
+    soloLectura: S._ecModoVista !== false || c.bloqueos.cronograma
+  })
+
+  // Si ya hay cuotas guardadas se muestran ESAS, no un cronograma
+  // recalculado: son la verdad del documento, incluidas las fechas que se
+  // negociaron a mano en su momento.
+  if (c.cuotas?.length) cargarCuotasExistentes('ec-cronograma', c.cuotas)
+
+  if (c.bloqueos.cronograma) {
+    const motivos = (c.bloqueos.motivosCronograma || []).join(' · ')
+    cont.insertAdjacentHTML('beforeend',
+      `<div style="margin-top:6px; font-size:.78rem; color:var(--color-warning);">Cronograma en solo lectura: ${_escEc(motivos)}.
+       Para reprogramarlo hay que revertir primero esos movimientos en Cobranzas → Cuentas por Pagar, o refinanciar la letra.</div>`)
+  }
+}
+
+/** ¿El cronograma editado difiere del guardado? Evita borrar y recrear las
+ *  cuotas cuando el usuario no las tocó (y con ello perder sus `hito`). */
+function _cronogramaCambio(viejas, nuevas) {
+  if ((viejas || []).length !== (nuevas || []).length) return true
+  const ord = a => [...a].sort((x, y) => (x.numero_cuota || 0) - (y.numero_cuota || 0))
+  const v = ord(viejas), n = ord(nuevas)
+  for (let i = 0; i < v.length; i++) {
+    if (String(v[i].fecha_vencimiento) !== String(n[i].fecha_vencimiento)) return true
+    if (Math.abs((parseFloat(v[i].monto) || 0) - (parseFloat(n[i].monto) || 0)) > 0.005) return true
+  }
+  return false
+}
+
+const _escEc = t => String(t ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+
+/**
+ * Reemplaza las cuotas de la CxP por las del cronograma editado y deja la
+ * fecha de vencimiento de la CxP en la de la última cuota.
+ *
+ * Se borran y se vuelven a crear enteras en vez de reconciliar una por una:
+ * es menos frágil, y para llegar acá ya se validó que NINGUNA cuota tiene
+ * pago, canje, letra girada ni pago imputado. Esa validación vive en
+ * `editarCompra` (compras-lista.js) y es la que decide `bloqueos.cronograma`.
+ */
+async function _regenerarCuotasCxP(c, crono) {
+  if (!c?.cxp || !crono?.cuotas?.length) return { ok: false, motivo: 'sin cronograma' }
+
+  // Segunda barrera, por si el contexto quedó viejo entre que se abrió el
+  // modal y se guardó: se vuelve a mirar la cuota antes de borrarla.
+  const conDinero = (c.cuotas || []).filter(q =>
+    (parseFloat(q.monto_pagado) || 0) > 0.009 || (parseFloat(q.monto_canjeado) || 0) > 0.009)
+  if (conDinero.length) return { ok: false, motivo: `${conDinero.length} cuota(s) ya tienen dinero aplicado` }
+
+  const total = parseFloat(c.cxp.monto_total) || 0
+  const suma = crono.cuotas.reduce((t, q) => t + (parseFloat(q.monto) || 0), 0)
+  if (total > 0 && Math.abs(suma - total) > 0.05) {
+    return { ok: false, motivo: `las cuotas suman ${suma.toFixed(2)} y la CxP es ${total.toFixed(2)}` }
+  }
+
+  for (const q of (c.cuotas || [])) {
+    const r = await deleteCuotaPagar(q.id)
+    if (r === null) {
+      const { ultimoErrorDelete } = await import('../supabase-data.js?v=34')
+      const e = ultimoErrorDelete?.()
+      return { ok: false, motivo: `no se pudo borrar la cuota ${q.numero_cuota}${e?.mensaje ? ': ' + e.mensaje : ''}` }
+    }
+  }
+  for (const q of crono.cuotas) {
+    await addCuotaPagar({
+      cxp_id: c.cxp.id,
+      numero_cuota: q.numero_cuota,
+      fecha_vencimiento: q.fecha_vencimiento,
+      monto: parseFloat((parseFloat(q.monto) || 0).toFixed(2)),
+      monto_pagado: 0,
+      estado: 'pendiente',
+      hito: q.hito || null
+    })
+  }
+  await updateCuentaPagar(c.cxp.id, {
+    fecha_vencimiento: crono.cuotas[crono.cuotas.length - 1].fecha_vencimiento,
+    termino_pago_id: crono.terminoId ?? null,
+    cronograma_personalizado: !!crono.personalizado
+  })
+  return { ok: true, n: crono.cuotas.length }
+}
+
 window.guardarEdicionCompra = async function () {
   try {
     const c = S._ecContexto
@@ -368,6 +474,25 @@ window.guardarEdicionCompra = async function () {
       }
     }
 
+    // ── Cronograma de pago ────────────────────────────────────────────
+    // Solo si está desbloqueado y el usuario realmente lo cambió. El
+    // vencimiento de la CxP sale de la última cuota: no se teclea aparte.
+    let cronoMsg = null
+    if (c.cxp && !c.bloqueos.cronograma) {
+      try {
+        const crono = leerCronograma('ec-cronograma')
+        if (crono?.cuotas?.length && _cronogramaCambio(c.cuotas || [], crono.cuotas)) {
+          const r = await _regenerarCuotasCxP(c, crono)
+          cronoMsg = r.ok
+            ? `Cronograma reprogramado: ${r.n} cuota(s), vence el ${crono.cuotas[crono.cuotas.length - 1].fecha_vencimiento}.`
+            : `⚠️ El cronograma NO se reprogramó (${r.motivo}).`
+        }
+      } catch (e) {
+        console.warn('Cronograma no regenerado:', e.message)
+        cronoMsg = '⚠️ El cronograma no se pudo reprogramar: ' + e.message
+      }
+    }
+
     // Mensaje final: conclusión de qué cambió y qué impactó, no un genérico
     // "Compra actualizada" — hay demasiadas cosas relacionadas (inventario,
     // CxP, contabilidad) como para no decir explícitamente qué se tocó.
@@ -379,6 +504,7 @@ window.guardarEdicionCompra = async function () {
       partes.push(`Inventario recosteado con el TC nuevo: ${recosteo.guiasRecosteadas} guía(s), ${recosteo.lineasRecosteadas} línea(s) de lote/Kardex.`)
     }
     if (cxpSincronizada) partes.push('Cuenta por Pagar sincronizada.')
+    if (cronoMsg) partes.push(cronoMsg)
     if (c.compra.asiento_id) {
       partes.push('⚠️ Esta compra ya tiene asiento contable generado: los montos en Contabilidad NO se actualizaron automáticamente (pendiente hasta activar ese módulo).')
     }

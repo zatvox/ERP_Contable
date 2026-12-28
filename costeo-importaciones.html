@@ -6,9 +6,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Costeo de Importaciones</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
-  <link rel="stylesheet" href="assets/css/costeo-styles.css?v=25">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
+  <link rel="stylesheet" href="assets/css/costeo-styles.css?v=34">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -29,6 +29,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" class="active" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -92,6 +93,7 @@
             </select>
           </div>
           <span id="costeoAlertasChip" style="display:inline-flex; gap:6px; align-items:center;" title="Avisos de la carpeta"></span>
+          <button class="btn btn-secondary btn-small" onclick="window.abrirManualCarpeta()" title="Manual paso a paso: cómo registrar una carpeta completa y qué revisar si algo no cuadra">📖 Manual</button>
           <button class="btn btn-primary btn-small" onclick="window.abrirModalNuevaCarpeta()">+ Nueva carpeta</button>
           <button class="btn btn-secondary btn-small" onclick="exportarPDF()" id="btnExportar" style="display:none;">📥 PDF</button>
         </div>
@@ -1370,31 +1372,33 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/costeo-importaciones.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/costos-ledger.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/resumen-analisis.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/campos-obligatorios.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/carpeta-nueva.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/ci-nuevo-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/adjuntos-carpeta.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/adjuntos-bloque.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/pagos-proveedor.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/bl-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/dam-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/dam-declaracion.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/boletin-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/liquidacion-agente-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/guia-carpeta-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/costos-lote-carpeta.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/estadia-modal.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/hoja-costeo.js?v=25"></script>
-  <script type="module" src="assets/js/importaciones/pi-modal.js?v=25"></script>
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/costeo-importaciones.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/manual-carpeta.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/costos-ledger.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/resumen-analisis.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/campos-obligatorios.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/carpeta-nueva.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/ci-nuevo-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/adjuntos-carpeta.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/adjuntos-bloque.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/pagos-proveedor.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/bl-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/dam-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/dam-declaracion.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/boletin-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/liquidacion-agente-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/guia-carpeta-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/costos-lote-carpeta.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/estadia-modal.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/hoja-costeo.js?v=34"></script>
+  <script type="module" src="assets/js/importaciones/pi-modal.js?v=34"></script>
 </body>
 </html>

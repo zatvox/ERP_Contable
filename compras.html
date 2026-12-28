@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Compras</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -28,6 +28,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -74,6 +75,8 @@
               <h3 class="card-title">Órdenes de Compra</h3>
               <button class="btn btn-primary btn-small" onclick="window.ocNueva()">+ Nueva Orden de Compra</button>
             </div>
+            <!-- Buscador estilo Odoo (2026-12-24): OC no tenía ningún filtro -->
+            <div id="ocBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-oc" class="table-container">
               <p style="text-align: center; color: var(--text-secondary);">Cargando...</p>
             </div>
@@ -87,10 +90,8 @@
               <h3 class="card-title">Órdenes de Servicio (estampado / transformación)</h3>
               <button class="btn btn-primary btn-small" onclick="window.osNueva()">+ Nueva Orden de Servicio</button>
             </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;padding:0 16px 12px;">
-              <input type="text" id="osFiltroTxt" placeholder="🔎 Buscar N°, taller, RUC, diseño, PK…" oninput="window.osFiltrar()" style="flex:1;min-width:240px;">
-              <select id="osFiltroEstado" onchange="window.osFiltrar()"><option value="">Todos los estados</option><option value="abierta">Abierta</option><option value="enviada">En el taller</option><option value="recibida_parcial">Recibida parcial</option><option value="recibida">Cerrada</option><option value="anulada">Anulada</option></select>
-            </div>
+            <!-- Buscador estilo Odoo (2026-12-24) -->
+            <div id="osBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-os" class="table-container"><p style="text-align:center;color:var(--text-secondary);">Cargando...</p></div>
           </div>
         </div>
@@ -115,20 +116,8 @@
                 </div>
               </div>
             </div>
-            <div style="padding:12px 16px; border-bottom:1px solid var(--border-color, #e0e0e0); display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-              <input type="text" id="buscarCompra" placeholder="Buscar por proveedor, referencia, comprobante o descripción..." style="flex:1; min-width:260px; max-width:420px;" oninput="window.filtrarCompras()">
-              <select id="filtroAnuladasCompras" onchange="window.filtrarCompras()" style="max-width:210px;" title="Los comprobantes anulados se conservan pero no suman en reportes ni en el crédito fiscal">
-                <option value="activos" selected>Solo vigentes</option>
-                <option value="todos">Vigentes y anulados</option>
-                <option value="anulados">Solo anulados</option>
-              </select>
-              <!-- Moneda: las opciones las llena renderCompras() con las monedas que existen en la data -->
-              <select id="filtroMonedaCompras" onchange="window.filtrarCompras()" style="max-width:190px;" title="Filtrar por la moneda del comprobante">
-                <option value="">-- Todas las monedas --</option>
-              </select>
-              <!-- Filtro multiselect de la columna Stock (shared/filtro-multi.js) -->
-              <span id="filtroStockComprasWrap"></span>
-            </div>
+            <!-- Buscador estilo Odoo (2026-12-24): reemplaza buscar + anuladas + moneda + multiselect de Stock -->
+            <div id="comprasBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-compras" class="table-container">
               <p style="text-align: center; color: var(--text-secondary);">Cargando...</p>
             </div>
@@ -169,9 +158,8 @@
                 </div>
               </div>
             </div>
-            <div style="padding:12px 16px; border-bottom:1px solid var(--border-color, #e0e0e0);">
-              <input type="text" id="buscarGuia" placeholder="Buscar por N° guía, proveedor, referencia de compra u observaciones..." style="width:100%; max-width:420px;" oninput="window.filtrarGuias()">
-            </div>
+            <!-- Buscador estilo Odoo (2026-12-24) -->
+            <div id="guiasRemBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-guias" class="table-container">
               <p style="text-align: center; color: var(--text-secondary);">Cargando...</p>
             </div>
@@ -800,7 +788,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modal-nueva-compra-mercaderia')">Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarCompraMercaderia" onclick="window.guardarCompraUnificada()">Guardar Compra</button>
+        <button class="btn btn-primary" id="btnGuardarCompraMercaderia" onclick="window.conCarga(this, window.guardarCompraUnificada)">Guardar Compra</button>
       </div>
     </div>
   </div>
@@ -1033,7 +1021,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.cerrarModalNuevaGuia()">Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarGuiaIngresoCompra" onclick="window.guardarGuiaIngresoCompra()">Guardar Guía (ingresa stock)</button>
+        <button class="btn btn-primary" id="btnGuardarGuiaIngresoCompra" onclick="window.conCarga(this, window.guardarGuiaIngresoCompra)">Guardar Guía (ingresa stock)</button>
       </div>
     </div>
   </div>
@@ -1066,7 +1054,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-editar-guia')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarEdicionGuia()">Guardar Cambios</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarEdicionGuia)">Guardar Cambios</button>
       </div>
     </div>
   </div>
@@ -1108,7 +1096,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.cerrarModalGuiaDevolucion()">Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarGuiaDevolucion" onclick="window.guardarGuiaDevolucionCompra()">Guardar Guía (retira stock)</button>
+        <button class="btn btn-primary" id="btnGuardarGuiaDevolucion" onclick="window.conCarga(this, window.guardarGuiaDevolucionCompra)">Guardar Guía (retira stock)</button>
       </div>
     </div>
   </div>
@@ -1141,7 +1129,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-editar-guia-devolucion')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarEdicionGuiaDevolucion()">Guardar Cambios</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarEdicionGuiaDevolucion)">Guardar Cambios</button>
       </div>
     </div>
   </div>
@@ -1230,12 +1218,18 @@
           La cantidad de cada línea no se edita aquí (ya afectó el stock). Si necesitas corregir cantidades/lotes,
           usa "Editar Guía de Ingreso" (si aún no hay ventas de ese lote) o elimina la compra y regístrala de nuevo.
         </p>
+
+        <!-- Cronograma de pago (2026-12-25) — espejo de Editar Venta.
+             La fecha de vencimiento de la CxP NO se teclea: sale de la última
+             cuota del cronograma, que es lo que de verdad mueve la deuda. -->
+        <h4 style="margin:16px 0 6px; font-size:.95rem;">Cronograma de pago</h4>
+        <div id="ec-cronograma"></div>
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modal-editar-compra')">Cerrar</button>
         <button class="btn btn-primary" id="ecBtnEditar" onclick="window.activarEdicionCompra()">✏️ Editar</button>
         <button class="btn btn-secondary" id="ecBtnCancelarEdicion" style="display:none;" onclick="window.cancelarEdicionCompra()">✕ Cancelar</button>
-        <button class="btn btn-primary" id="ecBtnGuardar" style="display:none;" onclick="window.guardarEdicionCompra()">💾 Guardar Cambios</button>
+        <button class="btn btn-primary" id="ecBtnGuardar" style="display:none;" onclick="window.conCarga(this, window.guardarEdicionCompra)">💾 Guardar Cambios</button>
       </div>
     </div>
   </div>
@@ -1358,7 +1352,7 @@
       <div class="modal-footer">
         <button class="btn btn-danger" id="btnEliminarAdjunto" onclick="window.eliminarAdjuntoCompraActual()" style="display:none;">Eliminar adjunto</button>
         <button class="btn btn-secondary" onclick="closeModal('modal-adjunto-compra')">Cerrar</button>
-        <button class="btn btn-primary" onclick="window.guardarAdjuntoCompra()">Subir</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarAdjuntoCompra)">Subir</button>
       </div>
     </div>
   </div>
@@ -1370,13 +1364,14 @@
   </div>
   -->
 
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/compras.js?v=25"></script>
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/compras.js?v=34"></script>
 </body>
 </html>

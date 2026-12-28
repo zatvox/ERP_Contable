@@ -4,9 +4,9 @@
 // cada importe/nombre es un enlace (.ob-ref) que abre el modal donde se origina.
 // carpeta_observaciones guarda solo: notas manuales y el estado «resuelta» por regla (codigo).
 // ============================================================================
-import { supabase, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { limiteDeposito } from '../shared/detraccion.js?v=25'
+import { supabase, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { limiteDeposito } from '../shared/detraccion.js?v=34'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const num = v => Number(v) || 0
@@ -87,6 +87,15 @@ function _reglas(d) {
     const menos = (d.apps || []).filter(x => ['ajuste_valor', 'ajuste_percepcion'].includes(x.doc_tipo) && /\[cierra: pagado/.test(x.concepto || ''))
     if (menos.length) add('ajuste_pagado_menos', 'alerta', 'Aduanas', `Ajuste pagado por menos que la orden (${menos.length})`,
       menos.map(x => `${esc(String(x.concepto).replace(/\s*\[cierra:[^\]]*\]/, ''))}: ${esc((String(x.concepto).match(/\[cierra: (pagado[^\]]*)\]/) || [])[1] || '')}`).join('<br>') + ' · Confirma con el agente si queda saldo por cobrar.')
+    // Un ajuste PAGADO que no se envió al costeo no suma sus tributos ni su
+    // percepción a la hoja: los números salen cortos y nada lo avisaba. Solo
+    // aparecía en la línea «Sigue:», que muestra UN paso y suele estar ocupada
+    // por otro. Era el INC-0001 de la carpeta 7.
+    const ajSinCosteo = (d.ajustes || []).filter(a => a.estado === 'pagada' && !a.enviada_costeo)
+    if (ajSinCosteo.length) add('ajuste_sin_costeo', 'alerta', 'Aduanas', `Ajuste pagado sin enviar al costeo (${ajSinCosteo.length})`,
+      ajSinCosteo.map(a => `Liquidación ${esc(a.numero || a.liquidacion_percepcion || '—')}: sus tributos y su percepción todavía NO están en la hoja de costeo `
+        + ref('Ver ajuste', `window.abrirAjusteValor(${a.id})`, 'Abrir el ajuste y pulsar «➡ Enviar al costeo»')).join('<br>'))
+
     const ajPend = (d.ajustes || []).filter(a => a.estado === 'pendiente')
     if (ajPend.length) add('ajuste_por_pagar', 'alerta', 'Aduanas', `Ajuste de valor por pagar (${ajPend.length})`,
       ajPend.map(a => a.numero ? `Liquidación ${esc(a.numero)} · ${usd(tribAj(a))} por pagar en el banco ${ref('Ver ajuste', `window.abrirAjusteValor(${a.id})`, 'Abrir el ajuste de valor')}`
@@ -159,9 +168,16 @@ function _reglas(d) {
   if (trasPend.length) add('traslado_pendiente', 'info', 'Ingreso', `Traslado en estado pendiente (${trasPend.length})`,
     `Falta transportista o placa en ${rGuia(trasPend.map(r => r.numero_guia).filter(Boolean).join(', ') || 'la guía')}.`)
   // Guías parciales: lo recibido no cubre el CI
-  const kgCI = num(ci?.cantidad_total_neto), kgLotes = lotesC.reduce((t, l) => t + num(l.cantidad ?? l.cantidad_inicial ?? 0), 0)
-  if (guias.length && kgCI && kgLotes && kgLotes < kgCI * 0.995) add('guias_parciales', 'info', 'Ingreso', 'Guías parciales: falta recibir parte del CI',
-    `Recibido ${rGuia(kg(kgLotes))} de ${rCI(kg(kgCI))} (faltan ${kg(kgCI - kgLotes)}).`)
+  // RECIBIDO = lo que dicen las guías de ingreso. Antes se sumaba lotes.cantidad,
+  // que es el stock que QUEDA: en cuanto se vendía la mercadería el aviso decía
+  // que faltaba recibirla. Con los lotes de la carpeta 7 ya vendidos daba
+  // «recibido 2,408 de 21,114» mientras la guía mostraba los 21,114 completos.
+  const kgCI = num(ci?.cantidad_total_neto)
+  const kgRecibido = (d.guiasDet || []).length
+    ? (d.guiasDet || []).reduce((t, x) => t + num(x.cantidad), 0)
+    : lotesC.reduce((t, l) => t + num(l.cantidad || 0), 0)   // respaldo si aún no cargó el detalle
+  if (guias.length && kgCI && kgRecibido && kgRecibido < kgCI * 0.995) add('guias_parciales', 'info', 'Ingreso', 'Guías parciales: falta recibir parte del CI',
+    `Recibido ${rGuia(kg(kgRecibido))} de ${rCI(kg(kgCI))} (faltan ${kg(kgCI - kgRecibido)}).`)
   // Comprobante ya en Compras pero sin Cuenta por Pagar (ej. RH): un solo registro → se completa con un clic
   const sinCxp = Object.values(docs || {}).filter(x => x.compra_id && !x.cxp_id && ['01', '02'].includes(x.tipo_comprobante || '01'))
   for (const x of sinCxp) add('gasto_sin_cxp_' + x.id, 'alerta', 'Costos', 'Comprobante en Compras sin Cuenta por Pagar',

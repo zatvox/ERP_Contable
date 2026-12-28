@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Configuración</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
 </head>
 <body>
   <div class="app-container">
@@ -26,6 +26,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" class="active" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -53,6 +54,7 @@
           </div>
           <button type="button" class="tab-btn" data-tab="multiempresa">🏢 Multiempresa</button>
           <button type="button" class="tab-btn" data-tab="tenants" id="tabBtnTenants" style="display:none">🏢 Clientes</button>
+          <button type="button" class="tab-btn" data-tab="auditoria">🗂️ Auditoría</button>
           <button type="button" class="tab-btn" data-tab="comandos">🖥️ Comandos</button>
         </nav>
 
@@ -94,7 +96,7 @@
                   <small style="color:var(--text-secondary);">Solo un administrador puede cambiar roles.</small>
                 </div>
                 <div class="cfg-acciones">
-                  <button class="btn btn-primary btn-small" onclick="window.guardarPerfil()">💾 Guardar cambios</button>
+                  <button class="btn btn-primary btn-small" onclick="window.conCarga(this, window.guardarPerfil)">💾 Guardar cambios</button>
                   <span id="perfil-guardado-msg" class="cfg-ok">✓ Guardado</span>
                 </div>
               </div>
@@ -191,6 +193,11 @@
           </div>
         </div>
 
+        <!-- TAB: AUDITORÍA (log de cambios del sistema, SQL 219) -->
+        <div id="tab-auditoria" class="tab-content">
+          <div id="perfil-auditoria-container"></div>
+        </div>
+
         <!-- TAB: PREFERENCIAS -->
         <div id="tab-configuracion" class="tab-content">
           <div id="perfil-config-container"></div>
@@ -215,13 +222,14 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/perfil.js?v=25"></script>
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/perfil.js?v=34"></script>
 </body>
 </html>

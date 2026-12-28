@@ -7,8 +7,8 @@
 // ============================================================================
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/+esm'
-import { SUPABASE_CONFIG } from './config.js?v=25'
-import { invalidarPorEscritura } from './data-cache.js?v=25'
+import { SUPABASE_CONFIG } from './config.js?v=34'
+import { invalidarPorEscritura } from './data-cache.js?v=34'
 
 // Clientes premium: login.html guarda su proyecto propio en localStorage['erp_proyecto'] ({url,key,nombre}). Sin eso, proyecto base.
 const _proy = (() => { try { return JSON.parse(localStorage.getItem('erp_proyecto') || 'null') } catch { return null } })()
@@ -233,7 +233,19 @@ export async function getById(table, id) {
 // del genérico "no se pudo crear" que obligaba a abrir la consola.
 let _ultimoErrorInsert = null
 
-export function ultimoErrorInsert() { return _ultimoErrorInsert }
+export function ultimoErrorInsert() { return _conAlias(_ultimoErrorInsert) }
+
+// El objeto de error usa `mensaje` (español), pero medio ERP lo lee como
+// `.message`: 32 sitios contra 30, casi todos en Importaciones. Donde se leía
+// mal el error real salía `undefined` y se mostraba el texto de respaldo, que
+// suele culpar a un SQL que sí estaba corrido — fue exactamente lo que escondió
+// el bug de `created_by` en guias_remision (reportado por Cristian el 22/12 como
+// «Carpeta 8 - Error al ingresar»). Se expone el alias en el origen en vez de
+// tocar 32 llamadas: así ambas formas funcionan y ninguna vuelve a mentir.
+function _conAlias(err) {
+  if (!err || err.message === err.mensaje) return err
+  return { ...err, message: err.mensaje, mensaje: err.mensaje }
+}
 
 export async function insert(table, data) {
   _enVuelo.clear()
@@ -286,7 +298,7 @@ function _interpretarErrorInsert(error, tabla) {
 }
 
 let _ultimoErrorUpdate = null
-export function ultimoErrorUpdate() { return _ultimoErrorUpdate }
+export function ultimoErrorUpdate() { return _conAlias(_ultimoErrorUpdate) }
 
 export async function update(table, id, data) {
   _enVuelo.clear()
@@ -307,7 +319,7 @@ export async function update(table, id, data) {
 // obligaba a abrir la consola.
 let _ultimoErrorDelete = null
 
-export function ultimoErrorDelete() { return _ultimoErrorDelete }
+export function ultimoErrorDelete() { return _conAlias(_ultimoErrorDelete) }
 
 export async function deleteRecord(table, id) {
   _enVuelo.clear()

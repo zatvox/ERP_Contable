@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Ventas</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=25">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=25">
+  <link rel="stylesheet" href="assets/css/styles.css?v=34">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -27,6 +27,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -91,9 +92,8 @@
                 </div>
               </div>
             </div>
-            <div style="padding:12px 16px; border-bottom:1px solid var(--border-color, #e0e0e0);">
-              <input type="text" id="buscarGuiaDespacho" placeholder="Buscar por N° guía, cliente o N° de venta..." style="width:100%; max-width:420px;" oninput="window.filtrarGuiasDespacho()">
-            </div>
+            <!-- Buscador estilo Odoo (2026-12-24) -->
+            <div id="guiasBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
             <div id="tabla-guias-despacho" class="table-container">
               <p style="text-align: center; color: var(--text-secondary);">Cargando...</p>
             </div>
@@ -250,7 +250,8 @@
 
   <!-- MODAL: Nueva Guía de Despacho de Venta (espejo de Nueva Guía de Remisión en Compras) -->
   <div id="modal-nueva-guia-despacho" class="modal">
-    <div class="modal-content" style="width:min(96vw, 1200px); max-width:min(96vw, 1200px); max-height:calc(100vh - 48px); overflow-y:auto; overflow-x: hidden;">
+    <!-- 2026-12-22: más ancho (1200 → 1400) para que el N° de lote no se corte. -->
+    <div class="modal-content" style="width:min(98vw, 1400px); max-width:min(98vw, 1400px); max-height:calc(100vh - 48px); overflow-y:auto; overflow-x: hidden;">
       <div class="modal-header">
         <h3 class="modal-title" id="gd-titulo-modal">Nueva Guía de Despacho de Venta</h3>
         <button class="modal-close" onclick="window.cerrarModalNuevaGuiaDespacho()">✕</button>
@@ -327,7 +328,7 @@
       </form>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.cerrarModalNuevaGuiaDespacho()">Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarGuiaDespachoVenta" onclick="window.guardarGuiaDespachoVenta()">Guardar Guía (descuenta stock)</button>
+        <button class="btn btn-primary" id="btnGuardarGuiaDespachoVenta" onclick="window.conCarga(this, window.guardarGuiaDespachoVenta)">Guardar Guía (descuenta stock)</button>
       </div>
     </div>
   </div>
@@ -567,7 +568,7 @@
 
       <div class="modal-footer">
         <button class="btn" onclick="window.closeModal('modal-nueva-venta')">Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarNuevaVenta" onclick="window.guardarVentaUnificada()">💾 Guardar Venta</button>
+        <button class="btn btn-primary" id="btnGuardarNuevaVenta" onclick="window.conCarga(this, window.guardarVentaUnificada)">💾 Guardar Venta</button>
       </div>
     </div>
   </div>
@@ -806,7 +807,7 @@
         <button class="btn btn-secondary" onclick="window.closeModal('modal-editar-venta')">Cerrar</button>
         <button class="btn btn-primary" id="evBtnEditar" onclick="window.activarEdicionVenta()">✏️ Editar</button>
         <button class="btn btn-secondary" id="evBtnCancelarEdicion" style="display:none;" onclick="window.cancelarEdicionVenta()">✕ Cancelar</button>
-        <button class="btn btn-primary" id="btnGuardarEdicionVenta" style="display:none;" onclick="window.guardarEdicionVenta()">Guardar y propagar cambios</button>
+        <button class="btn btn-primary" id="btnGuardarEdicionVenta" style="display:none;" onclick="window.conCarga(this, window.guardarEdicionVenta)">Guardar y propagar cambios</button>
       </div>
     </div>
   </div>
@@ -994,14 +995,15 @@
       </div>
     </div>
   </div>
-  <script type="module" src="assets/js/config.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=25"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=25"></script>
-  <script type="module" src="assets/js/auth-init.js?v=25"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=25"></script>
-  <script type="module" src="assets/js/helpers.js?v=25"></script>
-  <script type="module" src="assets/js/main.js?v=25"></script>
-  <script type="module" src="assets/js/sunat-api.js?v=25"></script>
-  <script type="module" src="assets/js/ventas.js?v=25"></script>
+  <script type="module" src="assets/js/config.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
+  <script type="module" src="assets/js/auth-init.js?v=34"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
+  <script type="module" src="assets/js/helpers.js?v=34"></script>
+  <script type="module" src="assets/js/main.js?v=34"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
+  <script type="module" src="assets/js/sunat-api.js?v=34"></script>
+  <script type="module" src="assets/js/ventas.js?v=34"></script>
 </body>
 </html>

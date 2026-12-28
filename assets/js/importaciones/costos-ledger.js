@@ -17,16 +17,16 @@
 //          documentos_importacion.compra_id → compras (Registro de Compras)
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=25'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=25'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=25'
+import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=34'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=34'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=34'
 import { getSuppliers, addCuentaPagar, subirAdjuntos, getAdjuntos, getUrlAdjunto,
-         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=25'
-import { getTipoCambioDia } from '../sunat-api.js?v=25'
-import { columnasAuto } from '../col-menu.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
+         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=34'
+import { getTipoCambioDia } from '../sunat-api.js?v=34'
+import { columnasAuto } from '../col-menu.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CATÁLOGO DE CONCEPTOS
@@ -724,7 +724,7 @@ function _asegurarModalLinea() {
 
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.cerrarModalLineaCosto()">Cancelar</button>
-        <button class="btn btn-primary" id="lcBtnGuardar" onclick="window.guardarLineaCosto()">💾 Guardar costo</button>
+        <button class="btn btn-primary" id="lcBtnGuardar" onclick="window.conCarga(this, window.guardarLineaCosto, 'Guardando costo…')">💾 Guardar costo</button>
       </div>
     </div>
   </div>`

@@ -2,7 +2,7 @@
 // SUPABASE-DATA.JS - Gestión de datos con Supabase
 // ============================================================================
 
-import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=25'
+import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=34'
 
 // Se re-exporta para que los módulos puedan explicar en pantalla por qué
 // falló un borrado (qué tabla sigue referenciando el registro).
@@ -2750,6 +2750,7 @@ export async function getKardexById(id) { return await getById('kardex', id) }
 export async function getKardexByItem(itemId) { return await query('kardex', { item_id: itemId }) }
 export async function getKardexByCompra(compraId) { return await query('kardex', { compra_id: compraId }) }
 export async function getKardexByVenta(ventaId) { return await query('kardex', { venta_id: ventaId }) }
+export async function getKardexByLote(loteId) { return await query('kardex', { lote_id: loteId }) }
 export async function addKardexMovimiento(k) { return await insert('kardex', k) }
 export async function deleteKardexMovimiento(id) { return await deleteRecord('kardex', id) }
 
@@ -2936,7 +2937,7 @@ export async function generarAsientoVenta(ventaId, userId) {
 //   pago : debe CxP   (USD × T.C. compra) vs  haber banco (USD × T.C. pago)
 // La diferencia va a 776111 (ganancia) o 6761111 (pérdida). Mismo T.C. → nada.
 // Cuentas del módulo Cobranzas, editables en ⚙️ Configuración (2026-10-07).
-import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=25'
+import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=34'
 export function ctaCob(key, porDefecto) {
   try { return String(_cfgModulo('cobranzas')?.[key] || porDefecto || '').trim() || porDefecto } catch (_) { return porDefecto }
 }

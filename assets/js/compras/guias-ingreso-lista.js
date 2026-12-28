@@ -1,23 +1,24 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // compras/guias-ingreso-lista.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { colStyle } from '../col-menu.js?v=25'
-import { getCompraById, getLoteById, updateLote, deleteLote, getItems, getItemById, getMarcas, getGuiasIngresoCompra, getGuiaIngresoCompraById, updateGuiaIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, getUbicacionVendors, addKardexMovimiento, getKardexByCompra, deleteKardexMovimiento, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, recalcularLoteDesdeBultos, getLoteBultosByLote, deleteLoteBulto } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=25'
-import { _invalidarCacheCompras } from './anulacion.js?v=25'
-import { _escCompras } from './buscadores.js?v=25'
-import { _compararValoresOrden, _thOrdenable, renderCompras } from './compras-lista.js?v=25'
-import { renderDevolucionesPendientes } from './devolucion-proveedor.js?v=25'
-import { conteoAdjuntosGuias, alCambiarAdjuntosGuia } from './adjuntos-guia.js?v=25'
-import { eliminarAdjuntosDe } from '../supabase-data.js?v=25'
-import { query } from '../supabase-client.js?v=25'
+import { S } from './state.js?v=34'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { colStyle } from '../col-menu.js?v=34'
+import { getCompraById, getLoteById, updateLote, deleteLote, getItems, getItemById, getMarcas, getGuiasIngresoCompra, getGuiaIngresoCompraById, updateGuiaIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, getUbicacionVendors, addKardexMovimiento, getKardexByCompra, deleteKardexMovimiento, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, recalcularLoteDesdeBultos, getLoteBultosByLote, deleteLoteBulto } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=34'
+import { _invalidarCacheCompras } from './anulacion.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { _escCompras } from './buscadores.js?v=34'
+import { _compararValoresOrden, _thOrdenable, renderCompras } from './compras-lista.js?v=34'
+import { renderDevolucionesPendientes } from './devolucion-proveedor.js?v=34'
+import { conteoAdjuntosGuias, alCambiarAdjuntosGuia } from './adjuntos-guia.js?v=34'
+import { eliminarAdjuntosDe } from '../supabase-data.js?v=34'
+import { query } from '../supabase-client.js?v=34'
 
 // ============================================================================
 // GUÍA DE REMISIÓN (recepción de mercadería de una compra ya registrada)
@@ -75,6 +76,123 @@ window.ordenarGuias = async function (campo) {
     _guiaSort.dir = 'asc'
   }
   await renderGuias()
+}
+
+
+// ── Buscador estilo Odoo en Guía de Remisión (2026-12-24) ───────────────────
+const FILTROS_GUIAS = [
+  { key: 'vigentes', label: 'Solo vigentes', grupo: 'anul' },
+  { key: 'anuladas', label: 'Solo anuladas', grupo: 'anul' },
+  { key: 'con_adj', label: '📎 Con documento adjunto', grupo: 'extra', sep: true },
+  { key: 'sin_adj', label: 'Sin documento adjunto',    grupo: 'extra' },
+  { key: 'con_obs', label: 'Con observaciones',        grupo: 'extra' },
+  { key: 'multi',   label: 'De varios productos (2+)', grupo: 'extra' },
+  { key: 'un_prod', label: 'De un solo producto',      grupo: 'extra' }
+]
+
+const GRUPOS_GUIAS = [
+  { key: 'proveedor', label: 'Proveedor', valor: f => f.compra?.proveedor_nombre || '(sin proveedor)' },
+  { key: 'empresa',   label: 'Empresa',   valor: f => textoEmpresa(f.g.empresa_id) || '-' },
+  { key: 'mes',       label: 'Mes de la guía', valor: f => String(f.g.fecha_guia || '').slice(0, 7) || '-' },
+  { key: 'compra',    label: 'Compra (referencia)', valor: f => f.compra?.referencia || `Compra #${f.g.compra_id}` },
+  { key: 'zona',      label: 'Almacén / Zona', valor: f => f.zonasTexto || '-' },
+  { key: 'marca',     label: 'Marca(s)',  valor: f => f.marcasTexto || '-' },
+  { key: 'estado',    label: 'Estado',    valor: f => estaAnulado(f.g) ? 'Anulada' : 'Emitida' }
+]
+
+const CAMPOS_GUIAS = [
+  ...GRUPOS_GUIAS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero',   label: 'N° de guía',    valor: f => f.g.numero_guia || '' },
+  { key: 'fecha',    label: 'Fecha de la guía', valor: f => f.g.fecha_guia || '' },
+  { key: 'productos', label: 'Producto(s) / Lote(s)', valor: f => f.productosLote || '' },
+  { key: 'nprod',    label: '# de productos', valor: f => String((f.detalles || []).length) },
+  { key: 'obs',      label: 'Observaciones',  valor: f => f.g.observaciones || '' },
+  { key: 'motivo',   label: 'Motivo de anulación', valor: f => f.g.motivo_anulacion || '' }
+]
+
+function _testFiltroGuia(f, key) {
+  const n = (f.detalles || []).length
+  switch (key) {
+    case 'vigentes': return !estaAnulado(f.g)
+    case 'anuladas': return estaAnulado(f.g)
+    case 'con_adj':  return (_adjGuias[f.g.id] || 0) > 0
+    case 'sin_adj':  return !(_adjGuias[f.g.id] || 0)
+    case 'con_obs':  return !!String(f.g.observaciones || '').trim()
+    case 'multi':    return n > 1
+    case 'un_prod':  return n === 1
+    default: return true
+  }
+}
+
+function _textoBusquedaGuia({ g, compra }) {
+  return `${g.numero_guia || ''} ${textoEmpresa(g.empresa_id)} ${g.fecha_guia || ''} ${fechaDMY(g.fecha_guia, '')} ${g.observaciones || ''} ${compra?.referencia || ''} ${compra?.proveedor_nombre || ''}`.toLowerCase()
+}
+
+function _montarBuscadorGuias() {
+  montarBuscadorOdoo('guiasRemBuscadorHost', {
+    id: 'guias-rem',
+    placeholder: 'Buscar por N° guía, proveedor, referencia u observaciones...',
+    filtros: FILTROS_GUIAS,
+    grupos: GRUPOS_GUIAS,
+    campos: CAMPOS_GUIAS,
+    rango: { label: '📅 Guías entre', campo: f => f.g.fecha_guia },
+    valoresDe: (key) => {
+      const def = CAMPOS_GUIAS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const f of (_guiasListaEnriquecida || [])) { const v = def.valor(f); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.filtrarGuias()
+  })
+}
+
+const _GUIAS_ANTES = ['sel', 'empresa', 'numero_guia', 'fecha', 'referencia', 'proveedor']
+const _GUIAS_DESPUES = ['productos', 'marcas', 'zonas', 'observaciones', 'estado', 'acciones']
+const _guiasGruposAbiertos = new Set()
+
+function _guiasHtmlAgrupado(lista, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_GUIAS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const vis = cols => cols.filter(c => !colStyle('guias-ingreso', c)).length
+  const antes = vis(_GUIAS_ANTES), despues = vis(_GUIAS_DESPUES)
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(f => filaHTML(f)).join('')
+    const mapa = new Map()
+    for (const f of filas) {
+      const k = String(def.valor(f) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(f)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _guiasGruposAbiertos.has(clave)
+      // Subtotal: productos ingresados por el grupo (las anuladas no suman,
+      // su stock ya se retiró).
+      const nProd = hijas.reduce((n, f) => n + (estaAnulado(f.g) ? 0 : (f.detalles || []).length), 0)
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._guiasToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escCompras(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length} guía${hijas.length === 1 ? '' : 's'})</span>
+        </td>
+        <td data-col-tabla="guias-ingreso" data-col="num_productos" style="text-align:center;${colStyle('guias-ingreso','num_productos') ? ' display:none;' : ''}"
+            title="Productos ingresados (sin contar guías anuladas)">${nProd}</td>
+        ${'<td></td>'.repeat(despues)}
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._guiasToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _guiasGruposAbiertos.has(clave) ? _guiasGruposAbiertos.delete(clave) : _guiasGruposAbiertos.add(clave)
+  window.filtrarGuias()
 }
 
 export async function renderGuias(forzar = false) {
@@ -149,13 +267,13 @@ export async function renderGuias(forzar = false) {
       return
     }
 
-    const busqueda = (document.getElementById('buscarGuia')?.value || '').trim().toLowerCase()
-    const listaFiltrada = busqueda
-      ? _guiasListaEnriquecida.filter(({ g, compra }) => {
-          return `${g.numero_guia || ''} ${textoEmpresa(g.empresa_id)} ${g.fecha_guia || ''} ${fechaDMY(g.fecha_guia, '')} ${g.observaciones || ''} ${compra?.referencia || ''} ${compra?.proveedor_nombre || ''}`
-            .toLowerCase().includes(busqueda)
-        })
-      : _guiasListaEnriquecida
+    _montarBuscadorGuias()
+    const est = estadoBuscador('guias-rem')
+    const busqueda = String(est.texto || '').trim().toLowerCase()
+    // Default sin filtro de anulación: se muestran todas (las anuladas salen
+    // tachadas, como siempre en esta tabla).
+    let listaFiltrada = aplicarFiltros('guias-rem', _guiasListaEnriquecida, (f, k) => _testFiltroGuia(f, k))
+    if (busqueda) listaFiltrada = listaFiltrada.filter(f => _textoBusquedaGuia(f).includes(busqueda))
 
     if (listaFiltrada.length === 0) {
       container.innerHTML = '<p style="text-align:center; color:var(--text-secondary); padding:20px;">Sin resultados para la búsqueda</p>'
@@ -191,9 +309,10 @@ export async function renderGuias(forzar = false) {
         <tbody>
     `
 
-    listaFiltrada.forEach(({ g, compra, detalles, productosLote, marcasTexto, zonasTexto }) => {
+    // Una fila <tr>. Separada para reusarla al agrupar (2026-12-24).
+    const _guiaFilaHTML = ({ g, compra, detalles, productosLote, marcasTexto, zonasTexto }) => {
       const gAnulada = estaAnulado(g)
-      html += `
+      return `
         <tr${gAnulada ? ` style="${ESTILO_FILA_ANULADA}"` : ''}>
           <td data-col-tabla="guias-ingreso" data-col="sel" style="text-decoration:none; opacity:1;${colStyle('guias-ingreso','sel') ? ' display:none;' : ''}">${gAnulada
             ? `<input type="checkbox" disabled title="Guía anulada: su stock ya fue retirado">`
@@ -223,7 +342,12 @@ export async function renderGuias(forzar = false) {
           </td>
         </tr>
       `
-    })
+    }
+
+    html += est.grupos.length
+      ? _guiasHtmlAgrupado(listaFiltrada, est.grupos, _guiaFilaHTML)
+      : listaFiltrada.map(_guiaFilaHTML).join('')
+
     html += '</tbody></table>'
     container.innerHTML = html
   } catch (error) {

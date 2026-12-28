@@ -7,7 +7,7 @@
 <meta name="description" content="Sistema de gestión multiempresa adaptado a cómo se trabaja en Perú. Stock, cobranzas, caja, compras e importaciones en tiempo real. Hecho y usado todos los días por un contador.">
 <link rel="icon" href="../assets/img/genko-favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="../assets/img/genko-favicon.png">
-<link rel="stylesheet" href="assets/genko.css?v=25">
+<link rel="stylesheet" href="assets/genko.css?v=34">
 </head>
 <body>
 
@@ -24,6 +24,7 @@
     <div class="nav__links">
       <a href="#dolor">El problema</a>
       <a href="#modulos">Módulos</a>
+      <a href="#planes">Planes</a>
       <a href="#porque">Por qué Genko</a>
       <a class="btn btn--o" id="btn-login" href="../login.html">Ingresar</a>
       <a class="btn btn--l" href="#contacto" data-wsp><span class="solo-pc">Hablar con un asesor</span><span class="solo-movil">Contactar</span></a>
@@ -36,6 +37,7 @@
   <div class="wrap hero__grid">
     <div>
       <span class="cejilla">ERP multiempresa · Perú</span>
+      <span class="cejilla cejilla--precio">Desde S/ 99 al mes</span>
       <h1>No se te vuelve a pasar una letra, una cobranza ni una declaración.</h1>
       <p class="hero__sub">
         Genko es el sistema de gestión que te dice cómo está tu empresa <em>ahorita</em>:
@@ -44,9 +46,9 @@
       </p>
       <div class="hero__cta">
         <a class="btn btn--l btn--lg" href="#contacto" data-wsp>Pedir una demo por WhatsApp</a>
-        <a class="btn btn--o btn--lg" href="#modulos">Ver qué incluye</a>
+        <a class="btn btn--o btn--lg" href="#planes">Ver planes y precios</a>
       </div>
-      <p class="hero__nota">Multiempresa, cualquier rubro. Hecho en Perú.</p>
+      <p class="hero__nota">Multiempresa, cualquier rubro. Sin costo de implementación y sin permanencia.</p>
     </div>
 
     <!-- Ventana de la app -->
@@ -75,6 +77,23 @@
   </div>
 </header>
 
+
+<!-- CINTA DE PLANES -->
+<section class="cinta" aria-label="Resumen de planes">
+  <div class="wrap cinta__in">
+    <span class="cinta__t">Planes</span>
+    <a class="cinta__p" href="paquete-basico.html" style="--pq:#F59E0B">
+      <span class="cinta__n">Básico</span><b>S/ 99</b><small>/mes</small>
+    </a>
+    <a class="cinta__p" href="paquete-premium.html" style="--pq:#6366F1">
+      <span class="cinta__n">Premium</span><b>S/ 179</b><small>/mes</small>
+    </a>
+    <a class="cinta__p" href="paquete-modulos.html" style="--pq:#F97316">
+      <span class="cinta__n">Módulos</span><b>S/ 29</b><small>/mes c/u</small>
+    </a>
+    <a class="cinta__v" href="#planes">Comparar los tres →</a>
+  </div>
+</section>
 <!-- DOLOR -->
 <section class="sec sec--alt" id="dolor">
   <div class="wrap wrap--ancho golpe">
@@ -163,12 +182,54 @@
   </div>
 </section>
 
+<!-- PLANES -->
+<section class="sec" id="planes">
+  <div class="wrap">
+    <div class="head rv">
+      <h2>Cuánto cuesta</h2>
+      <p>Un sistema que solo emite comprobantes cuesta desde S/ 189 al mes en el mercado peruano. Acá tienes el negocio entero.</p>
+    </div>
+    <div class="planes rv">
+
+      <a class="plan" href="paquete-basico.html" style="--pq:#F59E0B">
+        <span class="plan__sello">Básico</span>
+        <span class="plan__p"><b>S/ 99</b> <small>/ mes</small></span>
+        <span class="plan__antes">antes S/ 129</span>
+        <p>Inventario con kardex, ventas, compras, usuarios y reportes.</p>
+        <span class="plan__ver">Ver qué incluye →</span>
+      </a>
+
+      <a class="plan plan--destacado" href="paquete-premium.html" style="--pq:#6366F1">
+        <span class="plan__cinta">El más completo</span>
+        <span class="plan__sello">Premium</span>
+        <span class="plan__p"><b>S/ 179</b> <small>/ mes</small></span>
+        <span class="plan__antes">antes S/ 229</span>
+        <p>Todo lo anterior más cobranzas con letras, tesorería, contabilidad y catálogo web.</p>
+        <span class="plan__ver">Ver qué incluye →</span>
+      </a>
+
+      <a class="plan" href="paquete-modulos.html" style="--pq:#F97316">
+        <span class="plan__sello">Contratables</span>
+        <span class="plan__p"><b>desde S/ 29</b> <small>/ mes</small></span>
+        <span class="plan__antes">por módulo</span>
+        <p>Costeo de importaciones, Inmuebles, RRHH y Tareas. Se encienden solo si los usas.</p>
+        <span class="plan__ver">Ver los módulos →</span>
+      </a>
+
+    </div>
+    <p class="planes__nota rv">
+      Precio de lanzamiento para los primeros 10 clientes, congelado mientras sigan con nosotros.
+      Sin costo de implementación y sin permanencia.
+    </p>
+  </div>
+</section>
+
 <!-- POR QUÉ -->
 <section class="sec" id="porque">
   <div class="wrap">
     <div class="head rv">
       <h2>Por qué este y no otro</h2>
-      <p>Odoo te lo tiene que adaptar un partner, y eso cuesta miles de soles y meses de espera. Genko ya viene adaptado.</p>
+      <p>Los ERP internacionales te los tiene que adaptar un consultor, y eso cuesta miles de soles y meses de espera. Genko ya viene adaptado.</p>
     </div>
     <div class="difs rv">
       <div class="dif"><span class="dif__n">01</span><div>
@@ -255,6 +316,9 @@
       </div>
       <div><h4>Producto</h4><ul>
         <li><a href="#modulos">Módulos</a></li>
+        <li><a href="paquete-basico.html">Plan Básico</a></li>
+        <li><a href="paquete-premium.html">Plan Premium</a></li>
+        <li><a href="paquete-modulos.html">Módulos contratables</a></li>
         <li><a href="#porque">Por qué Genko</a></li>
         <li><a href="#contacto" data-wsp>Pedir demo</a></li>
         <li><a href="../login.html">Ingresar al sistema</a></li>
@@ -269,6 +333,6 @@
   </div>
 </footer>
 
-<script src="assets/genko.js?v=25"></script>
+<script src="assets/genko.js?v=34"></script>
 </body>
 </html>

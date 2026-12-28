@@ -8,12 +8,12 @@
 //     una, se desmarca la anterior.
 //   · no se elimina una serie ya usada (tiene documentos) → se desactiva.
 // ============================================================================
-import { getSeries, addSerie, updateSerie, deleteSerie, siguienteCorrelativo, formatearNumero, NOMBRE_TIPO_SERIE, parseNumeroGuia } from '../series.js?v=25'
+import { getSeries, addSerie, updateSerie, deleteSerie, siguienteCorrelativo, formatearNumero, NOMBRE_TIPO_SERIE, parseNumeroGuia } from '../series.js?v=34'
 
 const NOMBRE_TIPO_IGV_SERIE = { gravada: 'Gravada 18%', gravada_incluido: '18% incluido', exonerada: 'Exonerada', inafecta: 'Inafecta' }
-import { getVentas, getUbicaciones, getAlmacenes } from '../supabase-data.js?v=25'
-import { supabase , empresaTrabajoCtx } from '../supabase-client.js?v=25'
-import { showToast } from '../helpers.js?v=25'
+import { getVentas, getUbicaciones, getAlmacenes } from '../supabase-data.js?v=34'
+import { supabase , empresaTrabajoCtx } from '../supabase-client.js?v=34'
+import { showToast } from '../helpers.js?v=34'
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 let _containerId = null
@@ -226,7 +226,7 @@ function _asegurarModalSerie() {
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="closeModal('modal-serie-doc')">Cancelar</button>
-        <button class="btn btn-primary" onclick="window.guardarSerie()">💾 Guardar serie</button>
+        <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarSerie)">💾 Guardar serie</button>
       </div>
     </div>`
   document.body.appendChild(div)

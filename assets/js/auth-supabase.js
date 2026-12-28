@@ -7,7 +7,7 @@
 // el rol 'authenticated' en las políticas RLS.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=25'
+import { supabase } from './supabase-client.js?v=34'
 
 let _userCache = null  // { id, email, nombre, foto_url, estado }
 
@@ -49,7 +49,7 @@ async function _populateCache(session) {
   // Lee perfil desde public.users (vinculado por auth_id = auth.uid())
   const { data: perfil } = await supabase
     .from('users')
-    .select('id, email, nombre, role, active, tenant_id, es_superadmin')
+    .select('id, email, nombre, role, active, tenant_id, es_superadmin, es_desarrollador')
     .eq('auth_id', session.user.id)
     .maybeSingle()
 
@@ -61,7 +61,10 @@ async function _populateCache(session) {
     role:    perfil?.role   || session.user.user_metadata?.role   || 'user',
     active:  perfil?.active ?? true,
     tenant_id: perfil?.tenant_id ?? null,
-    es_superadmin: !!perfil?.es_superadmin
+    es_superadmin: !!perfil?.es_superadmin,
+    // Privilegio de PRODUCTO (módulo de Soporte), independiente de role: el
+    // front tiene `role === 'admin'` cableado en varios sitios (SQL 221).
+    es_desarrollador: !!perfil?.es_desarrollador
   }
   return perfil
 }

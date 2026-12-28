@@ -13,13 +13,13 @@
 // Analogía: el cuadro 1 es lo que el cliente compró; el 2, cómo lo está pagando.
 // ============================================================================
 
-import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=25'
-import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=25'
-import { getModuloConfig } from './config-modulo.js?v=25'
+import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=34'
+import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=34'
+import { getModuloConfig } from './config-modulo.js?v=34'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const _n = v => Math.round((parseFloat(v) || 0) * 100) / 100
-const _hoy = () => new Date().toISOString().slice(0, 10)
+const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // Lima, no UTC (2026-12-24): con toISOString, un registro hecho después de las 19:00 quedaba fechado al día siguiente.
 const _dias = (desde, hasta) => (desde && hasta) ? Math.round((new Date(hasta + 'T00:00:00') - new Date(desde + 'T00:00:00')) / 86400000) : null
 const _SIMB = m => (m === 'USD' ? 'US$' : 'S/')
 const _ABIERTAS = ['cartera', 'banco', 'cobranza', 'parcial', 'protestada']

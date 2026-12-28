@@ -1,17 +1,17 @@
-import { ultimoErrorInsert, query, update } from './supabase-client.js?v=25'
-import { llenarSelectorLote, leerSelectorLote, validarLoteCI, esAviso } from './shared/lote-selector.js?v=25'
-import { renderResumenFinal } from './importaciones/resumen-analisis.js?v=25'
-import { renderAuditoria } from './importaciones/auditoria-ventas.js?v=25'
-import { renderConsolidado } from './importaciones/consolidado.js?v=25'
-import { renderCostosLedger } from './importaciones/costos-ledger.js?v=25'
-import { fechaDMY } from './helpers.js?v=25'
-import { initModuleNavDropdowns } from './main.js?v=25'
-import { incluyeFlete } from './importaciones/carpeta-nueva.js?v=25'
+import { ultimoErrorInsert, query, update } from './supabase-client.js?v=34'
+import { llenarSelectorLote, leerSelectorLote, validarLoteCI, esAviso } from './shared/lote-selector.js?v=34'
+import { renderResumenFinal } from './importaciones/resumen-analisis.js?v=34'
+import { renderAuditoria } from './importaciones/auditoria-ventas.js?v=34'
+import { renderConsolidado } from './importaciones/consolidado.js?v=34'
+import { renderCostosLedger } from './importaciones/costos-ledger.js?v=34'
+import { fechaDMY } from './helpers.js?v=34'
+import { initModuleNavDropdowns } from './main.js?v=34'
+import { incluyeFlete } from './importaciones/carpeta-nueva.js?v=34'
 // ============================================================================
 // COSTEO-IMPORTACIONES.JS - Módulo Costeo de Importaciones (Async/Await)
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=34'
 import { getLotes, getItems,
   /*Comercial Invoice*/addComercialInvoice, getComercialInvoiceById, updateComercialInvoice, getComercialInvoices, deleteComercialInvoice,
   /*Bill Of Lading*/getBillOfLadings, getBillOfLadingById, addBillOfLading, updateBillOfLading, deleteBillOfLading, 
@@ -24,11 +24,11 @@ import { getLotes, getItems,
   /*Asientos contables*/generarAsientoFacturaImportacion, generarAsientoLiquidacionDAM,
   generarAsientoGuiaRemision, getJournalEntryByReferencia, eliminarAsientoContable,
   /*Ordenes de Compra y detalles*/getOrderCompras, getOrderCompraById, getOrderCompraDetalles, getOrderCompraDetalleById
-} from './supabase-data.js?v=25'
-import { getTCCompra, getTCVenta, textoAvisoTC } from './sunat-api.js?v=25'
-import { showToast, formatNumber, formatQty } from './helpers.js?v=25'
-import { convertirEnBuscador } from './shared/buscador-vivo.js?v=25'
-import { abrirModalContacto } from './shared/contacto-modal.js?v=25'
+} from './supabase-data.js?v=34'
+import { getTCCompra, getTCVenta, textoAvisoTC } from './sunat-api.js?v=34'
+import { showToast, formatNumber, formatQty } from './helpers.js?v=34'
+import { convertirEnBuscador } from './shared/buscador-vivo.js?v=34'
+import { abrirModalContacto } from './shared/contacto-modal.js?v=34'
 
 // ─── TC COMPRA automático para DAM ───────────────────────────────────────────
 
@@ -915,7 +915,7 @@ window.guardarCambiosImportacion = async function () {
     window.costeoActual = resultado
  
     // Actualizar UI
-    try { const m = await import('./importaciones/ci-compra.js?v=25'); await m.sincronizarCompraCI(window.costeoActual.id, { silencioso: false }) } catch (e) { console.warn('CI→Compras', e) }
+    try { const m = await import('./importaciones/ci-compra.js?v=34'); await m.sincronizarCompraCI(window.costeoActual.id, { silencioso: false }) } catch (e) { console.warn('CI→Compras', e) }
     await cargarCabecera()
     await cargarImportacionesList()
  
@@ -936,10 +936,18 @@ window.eliminarImportacion = async function () {
       return
     }
  
-    // Confirmar eliminación
-    const confirmMsg = `¿Estás seguro que deseas eliminar la importación "${window.costeoActual.invoice_number}"?\n\nEsta acción también eliminará todos los detalles, Bill of Lading, DAM, gastos locales y pagos asociados.`
-    
-    if (!confirm(confirmMsg)) {
+    // Doble confirmación: borrar un CI arrastra BL, DAM, gastos y pagos, y no se
+    // puede deshacer. El primer confirm explica el alcance; el segundo pide
+    // escribir el número del CI, para que un clic de casualidad no baste.
+    const num = String(window.costeoActual.invoice_number || '').trim()
+    if (!confirm(`¿Eliminar el Commercial Invoice "${num}"?\n\n`
+      + 'Se borran también sus detalles, el Bill of Lading, la DAM, los gastos de cadena local y los pagos asociados.\n\n'
+      + 'ESTO NO SE PUEDE DESHACER.')) return
+
+    const escrito = prompt(`Para confirmar, escribe el N° del CI exactamente como aparece:\n\n${num}`)
+    if (escrito === null) return
+    if (String(escrito).trim() !== num) {
+      showToast('El número no coincide: no se eliminó nada', 'warning')
       return
     }
  

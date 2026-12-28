@@ -1,23 +1,24 @@
-import { fechaDMY } from '../helpers.js?v=25'
-import { declararEmpresaModal, badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
+import { declararEmpresaModal, badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
 // ============================================================================
 // compras/compras-lista.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
-import { getCompras, getCompraById, updateOrderCompra, deleteCompra, getCompraDetalles, getLotesByCompraId, deleteLote, getItems, getItemById, getGuiasIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getKardexByCompra, deleteKardexMovimiento, getTipoDocumentosMap, getNombreTipoDocumentoSync, getCuentasPagarByCompra, deleteCuentaPagar, getTodosComprasAnticiposAplicados, getPagosProveedoresByCompra, getPagosProveedoresByCxP, deletePagoProveedor, ultimoErrorDelete } from '../supabase-data.js?v=25'
-import { showToast, formatNumber } from '../helpers.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { badgeDetraccion, abrirModalDetraccion } from '../shared/detraccion.js?v=25'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=25'
-import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=25'
-import { getModuloConfig } from '../config-modulo.js?v=25'
-import { _invalidarCacheCompras } from './anulacion.js?v=25'
-import { _aplicarModoVistaEdicionCompra, _pintarLineasEdicionCompra } from './compras-editar.js?v=25'
-import { _cargarComprasConGuia } from './guias-ingreso-lista.js?v=25'
-import { montarConexiones } from '../shared/detalle-conectado.js?v=25'
-import { registrarFiltroMulti, htmlFiltroMulti, aplicaFiltroMulti } from '../shared/filtro-multi.js?v=25'
+import { S } from './state.js?v=34'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=34'
+import { getCompras, getCompraById, updateOrderCompra, deleteCompra, getCompraDetalles, getLotesByCompraId, deleteLote, getItems, getItemById, getGuiasIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getKardexByCompra, deleteKardexMovimiento, getTipoDocumentosMap, getNombreTipoDocumentoSync, getCuentasPagarByCompra, deleteCuentaPagar, getTodosComprasAnticiposAplicados, getPagosProveedoresByCompra, getPagosProveedoresByCxP, deletePagoProveedor, ultimoErrorDelete, getCuotasPagarByCxP, getLetrasCambio, getPagosProveedores } from '../supabase-data.js?v=34'
+import { showToast, formatNumber } from '../helpers.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { badgeDetraccion, abrirModalDetraccion } from '../shared/detraccion.js?v=34'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=34'
+import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=34'
+import { getModuloConfig } from '../config-modulo.js?v=34'
+import { _invalidarCacheCompras } from './anulacion.js?v=34'
+import { _aplicarModoVistaEdicionCompra, _pintarLineasEdicionCompra, _pintarCronogramaEdicionCompra } from './compras-editar.js?v=34'
+import { _cargarComprasConGuia } from './guias-ingreso-lista.js?v=34'
+import { montarConexiones } from '../shared/detalle-conectado.js?v=34'
+import { registrarFiltroMulti, htmlFiltroMulti, aplicaFiltroMulti } from '../shared/filtro-multi.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
 
 // ============================================================================
 // COMPRAS - Obteniendo desde Journal Entries (Asientos Contables) filtrando tipo_movimiento 'Compra' para mostrar en la pestaña de Compras
@@ -146,6 +147,172 @@ function _valorOrdenCompra(c, campo) {
   }
 }
 
+
+// ── Buscador estilo Odoo en Compras (2026-12-24) ────────────────────────────
+// Reemplaza buscarCompra + filtroAnuladasCompras + filtroMonedaCompras +
+// el multiselect de Stock. El rango de fechas (emisión) va dentro del panel.
+const FILTROS_COMPRAS = [
+  { key: 'activos',      label: 'Solo vigentes',       grupo: 'anul' },
+  { key: 'anulados',     label: 'Solo anulados',       grupo: 'anul' },
+  { key: 'PEN', label: 'Soles (PEN)',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'EUR', label: 'Euros (EUR)',   grupo: 'moneda' },
+  ...ESTADOS_STOCK.map((e, i) => ({ key: 'st_' + e.k, label: e.label, grupo: 'stock', ...(i === 0 ? { sep: true } : {}) })),
+  { key: 'pg_pendiente', label: 'Pago pendiente', grupo: 'pago', sep: true },
+  { key: 'pg_parcial',   label: 'Pago parcial',   grupo: 'pago' },
+  { key: 'pg_pagado',    label: 'Pagado',         grupo: 'pago' },
+  { key: 'notas',    label: 'Solo notas (NC/ND)',   grupo: 'tipo', sep: true },
+  { key: 'sin_notas', label: 'Sin notas',          grupo: 'tipo' },
+  { key: 'importacion', label: 'De importación',   grupo: 'tipo' },
+  { key: 'con_detr', label: '🧾 Con detracción',    grupo: 'extra', sep: true },
+  { key: 'con_adj',  label: '📎 Con documento adjunto', grupo: 'extra' },
+  { key: 'sin_oc',   label: 'Sin orden de compra',  grupo: 'extra' },
+  { key: 'con_carpeta', label: 'Ligadas a carpeta de importación', grupo: 'extra' }
+]
+
+const GRUPOS_COMPRAS = [
+  { key: 'proveedor', label: 'Proveedor', valor: c => c.proveedor_nombre || '(sin proveedor)' },
+  { key: 'empresa',   label: 'Empresa',   valor: c => textoEmpresa(c.empresa_id) || '-' },
+  { key: 'periodo',   label: 'Periodo',   valor: c => `${c.periodo_ano}-${String(c.periodo_mes).padStart(2, '0')}` },
+  { key: 'mes_em',    label: 'Mes de emisión', valor: c => String(c.fecha_emision || '').slice(0, 7) || '-' },
+  { key: 'moneda',    label: 'Moneda',    valor: c => c.currency || 'PEN' },
+  { key: 'tipo',      label: 'Tipo de documento', valor: c => c.tipo_comprobante ? `${c.tipo_comprobante} - ${getNombreTipoDocumentoSync(c.tipo_comprobante)}` : '-' },
+  { key: 'pago',      label: 'Estado de pago', valor: c => c.estado_pago || 'pendiente' },
+  { key: 'stock',     label: 'Estado de stock', valor: c => _labelEstadoStock(_compEstadoStock.get(c.id)) || '-' },
+  { key: 'tipo_compra', label: 'Tipo de compra', valor: c => c.tipo_compra || '-' }
+]
+
+const CAMPOS_COMPRAS = [
+  ...GRUPOS_COMPRAS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'comprobante', label: 'N° de comprobante', valor: c => c.serie ? `${c.serie}-${c.numero}` : (c.numero || '') },
+  { key: 'serie',       label: 'Serie',       valor: c => c.serie || '' },
+  { key: 'referencia',  label: 'Referencia',  valor: c => c.referencia || '' },
+  { key: 'descripcion', label: 'Descripción', valor: c => c.descripcion || '' },
+  { key: 'fecha_em',    label: 'Fecha de emisión', valor: c => c.fecha_emision || '' },
+  { key: 'total',       label: 'Total',       valor: c => String(c.total ?? '') },
+  { key: 'base',        label: 'Base imponible gravada', valor: c => String(c.base_imponible_gravada ?? '') },
+  { key: 'igv',         label: 'IGV gravado', valor: c => String(c.igv_gravado ?? '') },
+  { key: 'exonerado',   label: 'Monto exonerado', valor: c => String(c.monto_exonerado ?? '') },
+  { key: 'tc',          label: 'Tipo de cambio',  valor: c => String(c.tipo_cambio ?? '') },
+  { key: 'unidades',    label: 'Total de unidades', valor: c => String(c.total_unidades ?? '') },
+  { key: 'oc',          label: 'Orden de compra', valor: c => c.orden_compra_id ? `OC-${c.orden_compra_id}` : '' },
+  { key: 'carpeta',     label: 'Carpeta de importación', valor: c => c.carpeta_importacion_id ? `C${c.carpeta_importacion_id}` : '' },
+  { key: 'motivo_anul', label: 'Motivo de anulación', valor: c => c.motivo_anulacion || '' }
+]
+
+function _testFiltroCompra(c, key) {
+  if (key.startsWith('st_')) return _compEstadoStock.get(c.id) === key.slice(3)
+  if (key.startsWith('pg_')) return (c.estado_pago || 'pendiente') === key.slice(3)
+  switch (key) {
+    case 'activos':  return !estaAnulado(c)
+    case 'anulados': return estaAnulado(c)
+    case 'PEN': case 'USD': case 'EUR': return (c.currency || 'PEN') === key
+    case 'notas':       return esNota(c.tipo_comprobante)
+    case 'sin_notas':   return !esNota(c.tipo_comprobante)
+    case 'importacion': return c.tipo_compra === 'importacion' || c.tipo_comprobante === '91'
+    case 'con_detr':    return !!c.detraccion_aplica
+    case 'con_adj':     return !!c.adjunto_url
+    case 'sin_oc':      return !c.orden_compra_id
+    case 'con_carpeta': return !!c.carpeta_importacion_id
+    default: return true
+  }
+}
+
+function _textoBusquedaCompra(c) {
+  const comprobante = c.serie ? `${c.serie}-${c.numero}` : (c.numero || '')
+  return `${c.proveedor_nombre || ''} ${textoEmpresa(c.empresa_id)} ${c.referencia || ''} ${comprobante} ${c.descripcion || ''}`.toLowerCase()
+}
+
+function _montarBuscadorCompras() {
+  montarBuscadorOdoo('comprasBuscadorHost', {
+    id: 'compras',
+    placeholder: 'Buscar por proveedor, referencia, comprobante o descripción...',
+    filtros: FILTROS_COMPRAS,
+    grupos: GRUPOS_COMPRAS,
+    campos: CAMPOS_COMPRAS,
+    rango: { label: '📅 Emitidas entre', campo: c => c.fecha_emision },
+    valoresDe: (key) => {
+      const def = CAMPOS_COMPRAS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const c of (_compLista || [])) { const v = def.valor(c); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => { _compPagina = 1; window.filtrarCompras() }
+  })
+}
+
+// Columnas visibles ANTES de Total: el <td colspan> de la fila de grupo tiene
+// que valer eso o la fila se desalinea cuando se ocultan columnas con el ⋮.
+const _COLS_ANTES_TOTAL = ['sel', 'empresa', 'id', 'proveedor', 'fecha', 'comprobante', 'referencia', 'descripcion', 'periodo', 'tipo', 'moneda']
+const _COLS_DESPUES_TOTAL = ['estado_pago', 'stock', 'acciones']
+const _colsVisibles = cols => cols.filter(c => !colStyle('compras', c)).length
+
+const _comprasGruposAbiertos = new Set()
+
+function _comprasHtmlAgrupado(lista, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_COMPRAS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const antes = _colsVisibles(_COLS_ANTES_TOTAL)
+  const despues = _colsVisibles(_COLS_DESPUES_TOTAL)
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(c => filaHTML(c)).join('')
+    const mapa = new Map()
+    for (const c of filas) {
+      const k = String(def.valor(c) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(c)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _comprasGruposAbiertos.has(clave)
+      // Base / IGV / Total POR MONEDA: la tabla mezcla PEN y USD, y sumarlas
+      // en una sola cifra daría un crédito fiscal falso. Las notas van en
+      // negativo (mismo signo que la columna Total) para poder leerlo como suma.
+      const porMon = {}
+      for (const c of hijas) {
+        if (estaAnulado(c)) continue
+        const m = c.currency || 'PEN'
+        const s = signoDocumento(c.tipo_comprobante)
+        porMon[m] = porMon[m] || { base: 0, igv: 0, total: 0 }
+        porMon[m].base  += (parseFloat(c.base_imponible_gravada) || 0) * s
+        porMon[m].igv   += (parseFloat(c.igv_gravado) || 0) * s
+        porMon[m].total += (parseFloat(c.total) || 0) * s
+      }
+      const sim = m => m === 'USD' ? 'US$' : m === 'EUR' ? '€' : 'S/'
+      const monedas = Object.entries(porMon).filter(([, v]) => Math.abs(v.total) > 0.009)
+      const celdaTotal = monedas.map(([m, v]) =>
+        `${sim(m)} ${formatNumber(v.total)}`).join('<br>') || '—'
+      const detalle = monedas.map(([m, v]) =>
+        `${sim(m)}  base ${formatNumber(v.base)} · IGV ${formatNumber(v.igv)}`).join('\n')
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._comprasToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escC(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length})</span>
+          ${monedas.length ? `<span style="font-weight:400; color:var(--text-secondary); margin-left:10px; font-size:0.8rem;">${monedas.map(([m, v]) => `${sim(m)} base ${formatNumber(v.base)} · IGV ${formatNumber(v.igv)}`).join(' &nbsp;|&nbsp; ')}</span>` : ''}
+        </td>
+        <td data-col-tabla="compras" data-col="total" style="text-align:right;${colStyle('compras','total') ? ' display:none;' : ''}"
+            title="${_escC(detalle)}">${celdaTotal}</td>
+        ${'<td></td>'.repeat(despues)}
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+const _escC = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+window._comprasToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _comprasGruposAbiertos.has(clave) ? _comprasGruposAbiertos.delete(clave) : _comprasGruposAbiertos.add(clave)
+  window.filtrarCompras()
+}
+
 window.gestionarDetraccionCompra = (id) => abrirModalDetraccion(id, { alGuardar: () => renderCompras(true) })
 
 window.ordenarCompras = async function (campo) {
@@ -184,56 +351,20 @@ export async function renderCompras(forzar = false) {
     // orden por columna y el filtro, que corren antes de paginar.
     _compEstadoStock = new Map((_compLista || []).map(c => [c.id, _calcularEstadoStock(c, comprasConGuia, aplicadoPorAnticipoCompra)]))
 
-    // Filtro de moneda: las opciones salen de la data real (no hay lista fija
-    // que mantener). Se repuebla en cada render conservando lo elegido.
-    const selMon = document.getElementById('filtroMonedaCompras')
-    if (selMon) {
-      const monedas = [...new Set((_compLista || []).map(c => c.currency || 'PEN'))].sort()
-      const firma = monedas.join('|')
-      if (selMon.dataset.firma !== firma) {
-        const previo = selMon.value
-        selMon.dataset.firma = firma
-        selMon.innerHTML = '<option value="">-- Todas las monedas --</option>' + monedas.map(m => `<option value="${m}">${m}</option>`).join('')
-        selMon.value = monedas.includes(previo) ? previo : ''
-      }
-    }
-    // Filtro multiselect de la columna Stock, con el conteo de cada estado.
-    const contStock = new Map()
-    for (const k of _compEstadoStock.values()) contStock.set(k, (contStock.get(k) || 0) + 1)
-    const wrapStock = document.getElementById('filtroStockComprasWrap')
-    if (wrapStock) {
-      registrarFiltroMulti('stockCompras', {
-        etiqueta: 'Stock',
-        opciones: ESTADOS_STOCK.filter(e => contStock.has(e.k)).map(e => ({ ...e, conteo: contStock.get(e.k) })),
-        onCambio: () => window.filtrarCompras()
-      })
-      wrapStock.innerHTML = htmlFiltroMulti('stockCompras')
-    }
+    _montarBuscadorCompras()
+    const est = estadoBuscador('compras')
+    const busqueda = String(est.texto || '').trim().toLowerCase()
 
-    // Búsqueda en vivo (contiene, sobre la lista ya cacheada — sin red)
-    const busqueda = (document.getElementById('buscarCompra')?.value || '').trim().toLowerCase()
-    const modoAnul = document.getElementById('filtroAnuladasCompras')?.value || 'activos'
-    const fMoneda = selMon?.value || ''
+    // Default sin filtro de anulación elegido: solo vigentes (lo que hacía el
+    // <select> "Solo vigentes", que era su valor inicial).
+    const tocaAnul = est.filtros.some(k => k === 'activos' || k === 'anulados')
+    let listaFiltrada = _compLista.filter(c => tocaAnul || !estaAnulado(c))
+    listaFiltrada = aplicarFiltros('compras', listaFiltrada, (c, k) => _testFiltroCompra(c, k))
+    if (busqueda) listaFiltrada = listaFiltrada.filter(c => _textoBusquedaCompra(c).includes(busqueda))
 
-    const porEstado = _compLista.filter(c => {
-      const anul = estaAnulado(c)
-      if (modoAnul === 'activos'  && anul)  return false
-      if (modoAnul === 'anulados' && !anul) return false
-      if (fMoneda && (c.currency || 'PEN') !== fMoneda) return false
-      if (!aplicaFiltroMulti('stockCompras', _compEstadoStock.get(c.id))) return false
-      return true
-    })
-
-    const listaFiltrada = busqueda
-      ? porEstado.filter(c => {
-          const comprobante = c.serie ? `${c.serie}-${c.numero}` : (c.numero || '')
-          return `${c.proveedor_nombre || ''} ${textoEmpresa(c.empresa_id)} ${c.referencia || ''} ${comprobante} ${c.descripcion || ''}`
-            .toLowerCase().includes(busqueda)
-        })
-      : porEstado
 
     if (!listaFiltrada || listaFiltrada.length === 0) {
-      container.innerHTML = `<p style="text-align: center; color: var(--text-secondary); padding: 20px;">${busqueda || fMoneda || !aplicaFiltroMulti('stockCompras', '__ninguno__') ? 'Sin resultados con los filtros actuales' : 'Sin compras registradas'}</p>`
+      container.innerHTML = `<p style="text-align: center; color: var(--text-secondary); padding: 20px;">${busqueda || est.filtros.length || (est.custF || []).length || est.rango?.desde || est.rango?.hasta ? 'Sin resultados con los filtros actuales' : 'Sin compras registradas'}</p>`
       return
     }
 
@@ -245,13 +376,19 @@ export async function renderCompras(forzar = false) {
     }
 
     const total = listaFiltrada.length
-    const totalPaginas = Math.max(1, Math.ceil(total / COMPRAS_POR_PAGINA))
+    // Agrupar y paginar se contradicen: un grupo partido en dos páginas da
+    // subtotales falsos. Con agrupación activa se muestra TODO y se avisa.
+    const agrupado = est.grupos.length > 0
+    const totalPaginas = agrupado ? 1 : Math.max(1, Math.ceil(total / COMPRAS_POR_PAGINA))
     if (_compPagina > totalPaginas) _compPagina = totalPaginas
     if (_compPagina < 1) _compPagina = 1
-    const inicio = (_compPagina - 1) * COMPRAS_POR_PAGINA
-    const compras = listaFiltrada.slice(inicio, inicio + COMPRAS_POR_PAGINA)
+    const inicio = agrupado ? 0 : (_compPagina - 1) * COMPRAS_POR_PAGINA
+    const compras = agrupado ? listaFiltrada : listaFiltrada.slice(inicio, inicio + COMPRAS_POR_PAGINA)
 
-    const paginador = `
+    const paginador = agrupado ? `
+      <div style="padding:12px 16px; color:var(--text-secondary); font-size:0.85rem;">
+        Agrupado: se muestran las ${total} compras del filtro (sin paginar, para que los subtotales cuadren).
+      </div>` : `
       <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px;">
         <span style="color:var(--text-secondary); font-size:0.85rem;">
           Mostrando ${inicio + 1}–${inicio + compras.length} de ${total} compras
@@ -288,7 +425,8 @@ export async function renderCompras(forzar = false) {
         <tbody>
     `
 
-    compras.forEach(c => {
+    // Una fila <tr>. Separada para poder reusarla al agrupar (2026-12-24).
+    const _compraFilaHTML = (c) => {
       const referencia = String(c.referencia || '').trim()
       const comprobante = c.serie ? `${c.serie}-${c.numero}` : (c.numero || '-')
       const periodo = `${c.periodo_ano}-${String(c.periodo_mes).padStart(2, '0')}`
@@ -311,7 +449,7 @@ export async function renderCompras(forzar = false) {
 
       const anulada = estaAnulado(c)
 
-      html += `
+      return `
         <tr${anulada ? ` style="${ESTILO_FILA_ANULADA}"` : ''}>
           <td data-col-tabla="compras" data-col="sel"${colStyle('compras','sel')}>${anulada
             ? `<input type="checkbox" disabled title="Comprobante anulado">`
@@ -348,12 +486,21 @@ export async function renderCompras(forzar = false) {
                   { label: 'Nota de Débito', icono: '↪️', onclick: `window.abrirModalNotaDebitoCompra(${c.id})` },
                   { separador: true },
                   { label: 'Anular comprobante', icono: '🚫', onclick: `window.anularCompra(${c.id})`, peligro: true },
-                  { label: 'Eliminar', icono: '🗑️', onclick: `window.eliminarCompra(${c.id})`, peligro: true }
+                  // Una nota NO se borra con eliminarCompra: hay que devolverle
+                  // la deuda a la CxP original y, si anuló la compra, reactivarla
+                  // (2026-12-25).
+                  esNota(c.tipo_comprobante)
+                    ? { label: 'Eliminar nota', icono: '🗑️', onclick: `window.eliminarNotaCompra(${c.id})`, peligro: true }
+                    : { label: 'Eliminar', icono: '🗑️', onclick: `window.eliminarCompra(${c.id})`, peligro: true }
                 ])}
           </td>
         </tr>
       `
-    })
+    }
+
+    html += agrupado
+      ? _comprasHtmlAgrupado(listaFiltrada, est.grupos, _compraFilaHTML)
+      : compras.map(_compraFilaHTML).join('')
 
     html += '</tbody></table>' + paginador
     container.innerHTML = html
@@ -395,7 +542,7 @@ window.filtrarCompras = async function () {
 
 window.editarCompra = async function (id) {
   try {
-    const { getById } = await import('../supabase-client.js?v=25')
+    const { getById } = await import('../supabase-client.js?v=34')
     const [c, detalles, cxps, guiasTodas, todasCompras, items] = await Promise.all([
       getById('compras', id),
       getCompraDetalles(id),
@@ -409,14 +556,48 @@ window.editarCompra = async function (id) {
     const cxp = (cxps || [])[0] || null
     const guiasCompra = (guiasTodas || []).filter(g => g.compra_id === id)
     const notas = (todasCompras || []).filter(x => x.compra_referencia_id === id && !estaAnulado(x))
-    const aplicado = parseFloat(cxp?.monto_pagado || 0)
+    // Lo aplicado NO es solo lo pagado en efectivo: un canje en letras o un
+    // anticipo aplicado también son deuda ya comprometida (mismo criterio que
+    // Editar Venta).
+    const aplicado = cxp
+      ? parseFloat(cxp.monto_pagado || 0) + parseFloat(cxp.monto_canjeado || 0) + parseFloat(cxp.monto_anticipo_aplicado || 0)
+      : 0
     const itemsMap = {}
     for (const it of (items || [])) itemsMap[it.id] = it
 
-    const bloqueos = {
-      precios: guiasCompra.length > 0 || aplicado > 0.01 || notas.length > 0
+    // ── Cronograma: cuotas y lo que cuelga de ellas (2026-12-25) ───────
+    // Regenerar el cronograma borra y vuelve a crear las cuotas. Antes de
+    // permitirlo hay que saber si alguna ya tiene dinero o papel encima:
+    // un pago imputado, un canje, o una letra girada contra esa cuota
+    // quedarían apuntando a una fila que ya no existe.
+    const cuotas = cxp ? (await getCuotasPagarByCxP(cxp.id)) || [] : []
+    const idsCuota = cuotas.map(q => q.id)
+    let letrasDeCuota = [], pagosDeCuota = []
+    if (idsCuota.length) {
+      try {
+        const [lts, pgs] = await Promise.all([getLetrasCambio(), getPagosProveedores()])
+        letrasDeCuota = (lts || []).filter(l => idsCuota.includes(l.cuota_pagar_id) && !estaAnulado(l))
+        pagosDeCuota  = (pgs || []).filter(p => idsCuota.includes(p.cuota_id))
+      } catch (e) { console.warn('No se pudo revisar letras/pagos de las cuotas:', e.message) }
     }
-    S._ecContexto = { compra: c, detalles: detalles || [], cxp, guiasCompra, notas, aplicado, bloqueos, itemsMap }
+    const cuotasConDinero = cuotas.filter(q => (parseFloat(q.monto_pagado) || 0) > 0.009 || (parseFloat(q.monto_canjeado) || 0) > 0.009)
+
+    // Motivos EN TEXTO: si está bloqueado, el usuario tiene que entender por
+    // qué y qué hacer, no toparse con un campo gris sin explicación.
+    const motivosCrono = []
+    if (!cxp) motivosCrono.push('esta compra no generó Cuenta por Pagar')
+    if (aplicado > 0.01) motivosCrono.push(`ya hay ${(cxp?.moneda || 'PEN')} ${aplicado.toFixed(2)} aplicados a la CxP`)
+    if (cuotasConDinero.length) motivosCrono.push(`${cuotasConDinero.length} cuota(s) con pago o canje encima`)
+    if (letrasDeCuota.length) motivosCrono.push(`${letrasDeCuota.length} letra(s) giradas contra una cuota`)
+    if (pagosDeCuota.length) motivosCrono.push(`${pagosDeCuota.length} pago(s) imputados a una cuota`)
+    if (['pagado', 'anulado'].includes(cxp?.estado)) motivosCrono.push(`la CxP está «${cxp.estado}»`)
+
+    const bloqueos = {
+      precios: guiasCompra.length > 0 || aplicado > 0.01 || notas.length > 0,
+      cronograma: motivosCrono.length > 0,
+      motivosCronograma: motivosCrono
+    }
+    S._ecContexto = { compra: c, detalles: detalles || [], cxp, cuotas, guiasCompra, notas, aplicado, bloqueos, itemsMap }
 
     document.getElementById('ecId').value = c.id
     document.getElementById('ecReferencia').value = c.referencia || ''
@@ -430,6 +611,7 @@ window.editarCompra = async function (id) {
     S._ecModoVista = true
     _aplicarModoVistaEdicionCompra()
     _pintarLineasEdicionCompra()
+    _pintarCronogramaEdicionCompra()
 
     // El modal dice de qué empresa es ESTE documento, no la del switch.
 
@@ -465,7 +647,11 @@ window.editarCompra = async function (id) {
 //      luego la compra (detalle_compras se borra solo por ON DELETE CASCADE).
 window.eliminarCompra = async function (id) {
   try {
-    { const { bloqueoEliminarCompra } = await import('./os-logica.js?v=25'); const blo = await bloqueoEliminarCompra(id); if (blo) { showToast(blo, 'warning', 8000); return } }
+    // Red de seguridad: una nota borrada por acá dejaría la CxP original con
+    // el crédito aplicado y sin nota que lo justifique (2026-12-25).
+    { const _c = await getCompraById(id)
+      if (_c && esNota(_c.tipo_comprobante)) { await window.eliminarNotaCompra(id); return } }
+    { const { bloqueoEliminarCompra } = await import('./os-logica.js?v=34'); const blo = await bloqueoEliminarCompra(id); if (blo) { showToast(blo, 'warning', 8000); return } }
     const compraOC = (await getCompraById(id))?.orden_compra_id || null   // para devolver la OC a borrador
     const [detalles, lotes, todasLasGuias] = await Promise.all([
       getCompraDetalles(id),
@@ -623,7 +809,7 @@ window.eliminarCompra = async function (id) {
       return
     }
 
-    if (compraOC) { try { await (await import('./oc-facturacion.js?v=25')).recalcularEstadoOC(compraOC) } catch (e) { console.warn('OC no recalculada:', e) } }   // su cantidad vuelve a pendiente
+    if (compraOC) { try { await (await import('./oc-facturacion.js?v=34')).recalcularEstadoOC(compraOC) } catch (e) { console.warn('OC no recalculada:', e) } }   // su cantidad vuelve a pendiente
     _invalidarCacheCompras()
     showToast('Compra eliminada correctamente', 'success')
     await _cargarComprasConGuia(true)

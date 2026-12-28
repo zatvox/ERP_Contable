@@ -10,19 +10,19 @@
 // módulo y tab correspondiente vía ?tab=..., que cada módulo lee al arrancar.
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=34'
 import {
   getVentas, getCompras, getContacts, getItems, getLotes,
   getCuentasCobrar, getCuentasPagar, getCobros, getPagosProveedores,
   getBancos, getDetalleVentas
-} from './supabase-data.js?v=25'
-import { showToast, formatNumber } from './helpers.js?v=25'
-import { initModuleNavDropdowns } from './main.js?v=25'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=25'
-import { cacheado, invalidarTodo } from './data-cache.js?v=25'
-import { nombreMes, diasVencidos, tramoAntiguedad } from './reportes.js?v=25'
-import { estaAnulado } from './anulacion.js?v=25'
-import { signoDocumento, esNota } from './notas.js?v=25'
+} from './supabase-data.js?v=34'
+import { showToast, formatNumber } from './helpers.js?v=34'
+import { initModuleNavDropdowns } from './main.js?v=34'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=34'
+import { cacheado, invalidarTodo } from './data-cache.js?v=34'
+import { nombreMes, diasVencidos, tramoAntiguedad } from './reportes.js?v=34'
+import { estaAnulado } from './anulacion.js?v=34'
+import { signoDocumento, esNota } from './notas.js?v=34'
 
 const MODULO = 'dashboard'
 let _cfg = getModuloConfig(MODULO)
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     })
 
     // Resumen de tareas oculto a pedido (2026-12-04); el módulo sigue existiendo.
-    // import('./shared/tareas-resumen.js?v=25').then(m => m.montarResumenTareas('.content')).catch(() => {})
+    // import('./shared/tareas-resumen.js?v=34').then(m => m.montarResumenTareas('.content')).catch(() => {})
     await cargarDatos()
     window.refrescarDashboard()
     programarAutoRefresco()
@@ -105,7 +105,10 @@ async function cargarDatos() {
     cacheado('bancos', getBancos),
     cacheado('detalle_ventas', getDetalleVentas)
   ])
-  Object.assign(D, { ventas, compras, contactos, items, lotes, cxc, cxp, cobros, pagos, bancos, detalleVentas })
+  // Las ventas anuladas (incluidos los correlativos dados de baja) no son data
+  // de negocio: fuera de los indicadores (2026-12-19).
+  Object.assign(D, { ventas: (ventas || []).filter(v => v?.estado !== 'anulada'),
+    compras, contactos, items, lotes, cxc, cxp, cobros, pagos, bancos, detalleVentas })
 
   _contactoMap = {}; (contactos || []).forEach(c => { _contactoMap[c.id] = c })
   _itemMap = {};     (items || []).forEach(i => { _itemMap[i.id] = i })

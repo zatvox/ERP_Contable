@@ -313,8 +313,25 @@ body.sidebar-collapsed .sidebar-menu a.active {
 }
 
 body.sidebar-collapsed .sidebar-icon {
-  font-size: calc(26px * var(--font-scale, 1));
+  font-size: calc(23px * var(--font-scale, 1));
   width: auto;
+}
+
+/* El riel de iconos crece con cada módulo nuevo y a los 13 ítems ya no entraba
+   en pantalla (16px de padding + 26px de icono + 16px de margen = ~74px por
+   ítem × 13 = 962px). Se aprieta el alto SIN tocar el ancho de 72px, que es lo
+   que le da presencia a la barra. Solo aplica colapsada: desplegada no cambia. */
+body.sidebar-collapsed .sidebar-menu li {
+  margin-bottom: 7px;
+}
+
+body.sidebar-collapsed .sidebar-menu a {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+body.sidebar-collapsed .sidebar-toggle-btn {
+  margin-bottom: var(--spacing-md);
 }
 
 body.sidebar-collapsed .sidebar-label {
@@ -422,10 +439,14 @@ body.sidebar-collapsed .main-content {
 }
 
 /* HEADER */
+/* Alto del header de módulo (2026-12-21): se bajó de spacing-md a 6px
+   vertical para ganar pantalla. Si lo quieres más alto o más bajo, este
+   padding y el de .module-nav-group-toggle / .module-nav .tab-btn son los
+   dos lugares a tocar. */
 .header {
   background-color: var(--bg-primary);
   border-bottom: 1px solid var(--border-color);
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: 6px var(--spacing-lg);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -971,7 +992,7 @@ input[type="number"] {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: var(--spacing-sm) var(--spacing-md);
+  padding: 6px var(--spacing-md);   /* 2026-12-21: header más compacto */
   background: none;
   border: none;
   cursor: pointer;
@@ -980,6 +1001,11 @@ input[type="number"] {
   border-radius: var(--radius-sm);
   transition: all 0.2s;
 }
+
+/* Los tabs del header también más bajos; el .tab-btn general (otras barras)
+   se queda igual. */
+.module-nav .tab-btn { padding: 6px var(--spacing-md); }
+.header-title { font-size: var(--font-size-lg); }
 
 .module-nav-group-toggle::after {
   content: '▾';
@@ -1206,7 +1232,7 @@ input[type="number"] {
 }
 
 .module-nav-config {
-  padding: var(--spacing-sm) var(--spacing-md);
+  padding: 6px var(--spacing-md);   /* 2026-12-21: header más compacto */
   background: none;
   border: none;
   cursor: pointer;
@@ -3040,3 +3066,133 @@ table tr.fila-subtotal td:first-child, table tr.fila-total td:first-child {
 }
 table tr.fila-total td { font-size: 1.08rem; border-top: 2px solid var(--text-secondary); }
 table tr.fila-subtotal:hover td, table tr.fila-total:hover td { background: var(--bg-tertiary, var(--bg-secondary)); }
+
+/* ============================================================================
+   TABLA COMPACTA (2026-12-22)
+   ----------------------------------------------------------------------------
+   El Kardex tenía filas de 4 líneas de alto porque el texto largo envolvía:
+   razones sociales ("MONTAJES & ESTRUCTURAS PROYECTA S.A.C."), N° de lote,
+   doc. de referencia y zonas. Con 20 columnas eso deja ~6 filas por pantalla.
+
+   La regla es: NADA envuelve. Lo que no entra se corta con "…" y el valor
+   completo queda en el title="" de la celda (lo pone el render), así no se
+   pierde información — solo deja de robar alto.
+   Clase reutilizable: sirve para cualquier tabla operativa con muchas columnas.
+   ========================================================================== */
+table.tabla-compacta th,
+table.tabla-compacta td {
+  padding: 5px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+table.tabla-compacta th { line-height: 1.2; }
+table.tabla-compacta td { line-height: 1.35; }
+
+/* Anchos máximos por tipo de contenido: lo justo para leerlo de un vistazo.
+   Sin max-width, `white-space:nowrap` estiraría la tabla a lo ancho en vez de
+   cortar, que es peor: obliga a hacer scroll horizontal para todo. */
+table.tabla-compacta td[data-col="contacto"],
+table.tabla-compacta th[data-col="contacto"]   { max-width: 190px; }
+table.tabla-compacta td[data-col="concepto"],
+table.tabla-compacta th[data-col="concepto"]   { max-width: 170px; }
+table.tabla-compacta td[data-col="docref"],
+table.tabla-compacta th[data-col="docref"]     { max-width: 130px; }
+table.tabla-compacta td[data-col="lote"],
+table.tabla-compacta th[data-col="lote"]       { max-width: 140px; }
+table.tabla-compacta td[data-col="desde"],
+table.tabla-compacta th[data-col="desde"],
+table.tabla-compacta td[data-col="a"],
+table.tabla-compacta th[data-col="a"]          { max-width: 120px; }
+table.tabla-compacta td[data-col="packing"],
+table.tabla-compacta th[data-col="packing"]    { max-width: 110px; }
+table.tabla-compacta td[data-col="tipo"],
+table.tabla-compacta th[data-col="tipo"]       { max-width: 120px; }
+
+/* Los números nunca se cortan: un importe a medias se lee mal y engaña. */
+table.tabla-compacta td[data-col="entrada"],
+table.tabla-compacta td[data-col="salida"],
+table.tabla-compacta td[data-col="unidentrada"],
+table.tabla-compacta td[data-col="unidsalida"],
+table.tabla-compacta td[data-col="costounit"],
+table.tabla-compacta td[data-col="costototal"],
+table.tabla-compacta td[data-col="saldocant"],
+table.tabla-compacta td[data-col="saldovalor"],
+table.tabla-compacta td[data-col="tc"] {
+  overflow: visible;
+  text-overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   MÓVIL — base responsive del ERP            (2026-12-26)
+   Un ERP es, sobre todo, tablas. En un celular una tabla ancha
+   empuja TODA la página de costado y nada más importa. Por eso
+   lo primero es encerrar cada tabla en su propio scroll.
+
+   Puntos de quiebre oficiales, de acá en adelante solo estos 3:
+     640px  teléfono    960px  tablet    1280px  escritorio
+   (el CSS viejo tiene 16 distintos; ir migrando a estos)
+============================================================ */
+
+/* 1 · Ninguna tabla empuja la página: cada una scrollea sola.
+      El envoltorio lo pone main.js automáticamente. */
+.tabla-scroll{
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+  max-width:100%;
+}
+.tabla-scroll > table{ min-width:max-content; }
+/* aviso visual de que hay más a la derecha */
+.tabla-scroll{
+  background:
+    linear-gradient(to right, var(--color-surface, #fff) 30%, transparent),
+    linear-gradient(to left,  var(--color-surface, #fff) 30%, transparent) 100% 0,
+    radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.18), transparent),
+    radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.18), transparent) 100% 0;
+  background-repeat:no-repeat;
+  background-size:34px 100%, 34px 100%, 14px 100%, 14px 100%;
+  background-attachment:local, local, scroll, scroll;
+}
+
+@media (max-width: 640px){
+
+  /* 2 · La página nunca se desplaza de costado */
+  html, body{ max-width:100%; overflow-x:hidden; }
+
+  /* 3 · Lo que toca el pulgar mide 44 px como mínimo */
+  button, .btn, select, input[type="text"], input[type="number"],
+  input[type="date"], input[type="search"], .tab, .nav-item{
+    min-height:44px;
+  }
+  /* iOS hace zoom si la fuente del campo baja de 16px */
+  input, select, textarea{ font-size:16px; }
+
+  /* 4 · Las pestañas de módulo se deslizan en horizontal */
+  .tabs, .tab-list, [role="tablist"]{
+    display:flex; flex-wrap:nowrap; overflow-x:auto;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  }
+  .tabs::-webkit-scrollbar, .tab-list::-webkit-scrollbar,
+  [role="tablist"]::-webkit-scrollbar{ display:none; }
+  .tabs > *, .tab-list > *, [role="tablist"] > *{ flex:none; }
+
+  /* 5 · Los KPI y las rejillas de tarjetas, a una columna */
+  .kpis, .kpi-grid, .cards, .grid-cards{ grid-template-columns:1fr !important; }
+
+  /* 6 · Los modales ocupan la pantalla: en un celular no hay margen que regalar */
+  .modal-contenido, .modal-content, .modal-box{
+    width:100% !important; max-width:100% !important;
+    max-height:100dvh !important; border-radius:0 !important;
+    margin:0 !important;
+  }
+
+  /* 7 · Los filtros en fila se apilan */
+  .filtros, .filtros-fila, .toolbar{ flex-wrap:wrap; gap:8px; }
+  .filtros > *, .filtros-fila > *{ flex:1 1 100%; min-width:0; }
+
+  /* 8 · Nada con ancho fijo mayor a la pantalla */
+  [style*="min-width:820px"], [style*="min-width: 820px"]{ min-width:0 !important; }
+}

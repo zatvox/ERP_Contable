@@ -154,7 +154,11 @@ export function convertirEnBuscador(selector, opciones = {}) {
     const r = input.getBoundingClientRect()
     const espacioAbajo = window.innerHeight - r.bottom
     const alto = Math.min(lista.scrollHeight + 2, 260)
-    lista.style.width = `${r.width}px`
+    // La lista arranca en el ancho del campo, pero puede crecer con el texto:
+    // antes copiaba el ancho exacto y nombres largos (lotes) se cortaban.
+    lista.style.minWidth = `${r.width}px`
+    lista.style.width = 'max-content'
+    lista.style.maxWidth = `${Math.min(window.innerWidth - r.left - 16, 460)}px`
     lista.style.left = `${r.left}px`
     lista.style.top = (espacioAbajo < alto + 10 && r.top > alto + 10)
       ? `${r.top - alto - 3}px`

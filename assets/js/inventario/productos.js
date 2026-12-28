@@ -2,13 +2,14 @@
 // inventario/productos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=25'
-import { nombreEmpresa } from '../empresa.js?v=25'
-import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { cargarProductosSelect } from './formularios.js?v=25'
-import { renderLotes } from './lotes.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=34'
+import { nombreEmpresa } from '../empresa.js?v=34'
+import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { cargarProductosSelect } from './formularios.js?v=34'
+import { renderLotes } from './lotes.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
 
 // ============================================================================
 // PRODUCTOS
@@ -35,15 +36,125 @@ async function _cargarDatosProductos(forzar = false) {
   return _prodCache
 }
 
-function _poblarFiltroCategorias(categorias) {
-  const sel = document.getElementById('filtroProdCategoria')
-  if (!sel || sel.options.length > 1) return
-  categorias.forEach(c => {
-    const opt = document.createElement('option')
-    opt.value = c.id
-    opt.textContent = c.nombre
-    sel.appendChild(opt)
+// _poblarFiltroCategorias se eliminó: el <select> de categoría ya no existe.
+// Categoría ahora es un grupo y un filtro personalizado del buscador, con los
+// valores sacados de la propia data (2026-12-24).
+
+// ── Buscador estilo Odoo en Productos (2026-12-24) ──────────────────────────
+// Reemplaza buscarProducto + filtroProdCategoria/Stock/Estado. Los defaults
+// de siempre (con stock y activos) se mantienen cuando no eliges nada.
+let _prodCtx = { stockMap: {}, valorMap: {}, catMap: {}, marMap: {} }
+
+const FILTROS_PRODUCTOS = [
+  { key: 'con_stock', label: 'Con stock',  grupo: 'stock' },
+  { key: 'sin_stock', label: 'Sin stock',  grupo: 'stock' },
+  { key: 'activo',   label: 'Activos',    grupo: 'estado', sep: true },
+  { key: 'inactivo', label: 'Inactivos',  grupo: 'estado' },
+  { key: 'sin_cat',   label: 'Sin categoría', grupo: 'faltan', sep: true },
+  { key: 'sin_marca', label: 'Sin marca',     grupo: 'faltan' },
+  { key: 'sin_desc',  label: 'Sin descripción', grupo: 'faltan' }
+]
+
+const GRUPOS_PRODUCTOS = [
+  { key: 'categoria', label: 'Categoría', valor: p => _prodCtx.catMap[p.categoria_id] || '(sin categoría)' },
+  { key: 'marca',     label: 'Marca',     valor: p => _prodCtx.marMap[p.marca_id] || '(sin marca)' },
+  { key: 'estado',    label: 'Estado',    valor: p => p.activo ? 'Activo' : 'Inactivo' },
+  { key: 'unidad',    label: 'Unidad de medida', valor: p => p.unidad_medida || '-' }
+]
+
+const CAMPOS_PRODUCTOS = [
+  ...GRUPOS_PRODUCTOS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'sku',    label: 'SKU',    valor: p => p.sku || '' },
+  { key: 'nombre', label: 'Nombre', valor: p => p.nombre || '' },
+  { key: 'desc',   label: 'Descripción', valor: p => p.descripcion || '' },
+  { key: 'stock',  label: 'Stock total',      valor: p => String(_prodCtx.stockMap[p.id] ?? '') },
+  { key: 'valor',  label: 'Valor inventario', valor: p => String(_prodCtx.valorMap[p.id] ?? '') }
+]
+
+function _testFiltroProd(p, key) {
+  const stock = _prodCtx.stockMap[p.id] || 0
+  switch (key) {
+    case 'con_stock': return stock > 0
+    case 'sin_stock': return stock <= 0
+    case 'activo':    return !!p.activo
+    case 'inactivo':  return !p.activo
+    case 'sin_cat':   return !p.categoria_id
+    case 'sin_marca': return !p.marca_id
+    case 'sin_desc':  return !String(p.descripcion || '').trim()
+    default: return true
+  }
+}
+
+function _montarBuscadorProductos(productos) {
+  montarBuscadorOdoo('productosBuscadorHost', {
+    id: 'productos',
+    placeholder: 'Buscar por nombre, SKU o descripción...',
+    filtros: FILTROS_PRODUCTOS,
+    grupos: GRUPOS_PRODUCTOS,
+    campos: CAMPOS_PRODUCTOS,
+    valoresDe: (key) => {
+      const def = CAMPOS_PRODUCTOS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const p of (productos || [])) { const v = def.valor(p); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.aplicarFiltrosProductos()
   })
+}
+
+const _prodGruposAbiertos = new Set()
+
+function _productosHtmlAgrupado(lista, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_PRODUCTOS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(p => filaHTML(p)).join('')
+    const mapa = new Map()
+    for (const p of filas) {
+      const k = String(def.valor(p) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(p)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _prodGruposAbiertos.has(clave)
+      // Stock POR UNIDAD DE MEDIDA: el catálogo mezcla KG y UND, y una sola
+      // cifra juntándolos no significa nada (2026-12-24). El valor de
+      // inventario sí se suma: está todo en soles.
+      const porUni = {}
+      for (const p of hijas) {
+        const u = p.unidad_medida || '—'
+        porUni[u] = (porUni[u] || 0) + (_prodCtx.stockMap[p.id] || 0)
+      }
+      const _todas = Object.entries(porUni).sort((a, b) => b[1] - a[1])
+      const _conSaldo = _todas.filter(([, v]) => Math.abs(v) > 0.0001)
+      const entradas = _conSaldo.length ? _conSaldo : _todas.slice(0, 1)
+      const valor = hijas.reduce((t, p) => t + (_prodCtx.valorMap[p.id] || 0), 0)
+      const mezcla = entradas.length > 1
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._prodToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="5" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escProd(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length} producto${hijas.length === 1 ? '' : 's'})</span>
+        </td>
+        <td style="text-align:center; white-space:nowrap;" title="Stock total del grupo, desglosado por unidad de medida">${entradas.map(([u, v]) => `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${_escProd(u)}`).join('<br>')}</td>
+        <td>S/. ${valor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td></td><td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._prodToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _prodGruposAbiertos.has(clave) ? _prodGruposAbiertos.delete(clave) : _prodGruposAbiertos.add(clave)
+  window.aplicarFiltrosProductos()
 }
 
 export async function renderProductos(forzar = false) {
@@ -52,27 +163,22 @@ export async function renderProductos(forzar = false) {
     if (!container) return
 
     const { productos, categorias, catMap, marMap, stockMap, valorMap } = await _cargarDatosProductos(forzar)
-    _poblarFiltroCategorias(categorias)
-
-    // Filtros (por defecto: stock > 0 y estado activo) + búsqueda en vivo
-    const fCat    = document.getElementById('filtroProdCategoria')?.value || ''
-    const fStock  = document.getElementById('filtroProdStock')?.value ?? 'con'
-    const fEstado = document.getElementById('filtroProdEstado')?.value ?? 'activo'
-    const fBusqueda = (document.getElementById('buscarProducto')?.value || '').trim().toLowerCase()
-
-    const filtrados = productos.filter(p => {
-      const stock = stockMap[p.id] || 0
-      if (fCat && String(p.categoria_id) !== fCat) return false
-      if (fStock === 'con' && stock <= 0) return false
-      if (fStock === 'sin' && stock > 0) return false
-      if (fEstado === 'activo' && !p.activo) return false
-      if (fEstado === 'inactivo' && p.activo) return false
-      if (fBusqueda) {
-        const texto = `${p.nombre || ''} ${p.sku || ''}`.toLowerCase()
-        if (!texto.includes(fBusqueda)) return false
-      }
+    _prodCtx = { stockMap, valorMap, catMap, marMap }
+    _montarBuscadorProductos(productos)
+    const est = estadoBuscador('productos')
+    const fBusqueda = String(est.texto || '').trim().toLowerCase()
+    // Defaults de siempre cuando no eliges nada en ese bloque: con stock y activos.
+    const tocaStock  = est.filtros.some(k => k === 'con_stock' || k === 'sin_stock')
+    const tocaEstado = est.filtros.some(k => k === 'activo' || k === 'inactivo')
+    let filtrados = productos.filter(p => {
+      if (!tocaStock && (stockMap[p.id] || 0) <= 0) return false
+      if (!tocaEstado && !p.activo) return false
       return true
     })
+    filtrados = aplicarFiltros('productos', filtrados, (p, k) => _testFiltroProd(p, k))
+    if (fBusqueda) filtrados = filtrados.filter(p => `${p.nombre || ''} ${p.sku || ''} ${p.descripcion || ''}`.toLowerCase().includes(fBusqueda))
+    const fStock = tocaStock ? '' : 'con'
+    const fCat = ''
 
     if (filtrados.length === 0) {
       // MULTIEMPRESA: `items` es catálogo COMPARTIDO por las 3 empresas, pero
@@ -112,13 +218,14 @@ export async function renderProductos(forzar = false) {
         <tbody>
     `
 
-    for (const prod of filtrados) {
+    // Una fila <tr>. Separada para reusarla al agrupar (2026-12-24).
+    const _prodFilaHTML = (prod) => {
       const stockTotal = stockMap[prod.id] || 0
       const valorTotal = valorMap[prod.id] || 0
       const estado = prod.activo ? 'Activo' : 'Inactivo'
       const badgeClass = prod.activo ? 'badge-success' : 'badge-secondary'
 
-      html += `
+      return `
         <tr>
           <td><strong>${prod.sku}</strong></td>
           <td>${prod.nombre}</td>
@@ -135,6 +242,10 @@ export async function renderProductos(forzar = false) {
         </tr>
       `
     }
+
+    html += est.grupos.length
+      ? _productosHtmlAgrupado(filtrados, est.grupos, _prodFilaHTML)
+      : filtrados.map(_prodFilaHTML).join('')
 
     html += '</tbody></table>'
     container.innerHTML = html
@@ -252,8 +363,14 @@ window.eliminarProducto = async function (prodId) {
 
 /** Quita el filtro de stock y repinta — el catálogo compartido sí está ahí. */
 window._prodVerTodos = function () {
-  const sel = document.getElementById('filtroProdStock')
-  if (sel) sel.value = ''
+  // El <select> de stock ya no existe: se marcan los dos filtros del buscador
+  // (con y sin stock), que juntos equivalen a "todos" — mismo efecto que
+  // dejaba el select vacío (2026-12-24).
+  const bo = document.getElementById('bo-panel-productos')
+  for (const k of ['con_stock', 'sin_stock']) {
+    const est = estadoBuscador('productos')
+    if (!est.filtros.includes(k)) bo?.querySelector(`[data-bo-f="${k}"]`)?.click()
+  }
   if (typeof window.aplicarFiltrosProductos === 'function') window.aplicarFiltrosProductos()
   else renderProductos(false)
 }

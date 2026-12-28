@@ -6,13 +6,13 @@
 //    el tema (Moderno/Clásico/…) es el de «Formato de reportes» de esa empresa.
 // Datos: datosImpresionCosteo() (hoja-costeo.js) = exactamente lo que muestra la hoja en pantalla.
 // ============================================================================
-import { datosImpresionCosteo } from './hoja-costeo.js?v=25'
-import { observacionesDatos } from './observaciones-carpeta.js?v=25'
-import { emisorPDF, _esc as esc } from '../shared/pdf-documento.js?v=25'
-import { temaPDF, cargarExcelJS } from '../shared/reporte-estilo.js?v=25'
-import { empresaTrabajo } from '../empresa.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { fechaDMY, formatNumber, showToast } from '../helpers.js?v=25'
+import { datosImpresionCosteo } from './hoja-costeo.js?v=34'
+import { observacionesDatos } from './observaciones-carpeta.js?v=34'
+import { emisorPDF, _esc as esc } from '../shared/pdf-documento.js?v=34'
+import { temaPDF, cargarExcelJS } from '../shared/reporte-estilo.js?v=34'
+import { empresaTrabajo } from '../empresa.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { fechaDMY, formatNumber, showToast } from '../helpers.js?v=34'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)
@@ -205,7 +205,7 @@ function paginaCosteo(h, ctx) {
   const s3 = sec('3.- Tributos de despacho', !(t3.filas.length || t3.intUsd || t3.percep) ? '<div class="vacio">Sin registros (aún no hay DAM / tributos)</div>' : tbl([{ h: 'Derechos e impuestos', l: 1 }, { h: 'DAM original $' }, { h: 'Ajuste $' }, { h: 'Total $' }, { h: 'Soles' }],
     [...t3.filas.map(t => [esc(t.nombre), usd(t.original), t.ajuste ? '+ ' + usd(t.ajuste) : dash, usd(t.total), t.pen ? sol(t.pen) : dash]),
       ...(t3.intUsd ? [['Intereses de la liquidación', dash, '+ ' + usd(t3.intUsd), usd(t3.intUsd), sol(t3.intPen)]] : []),
-      ...(t3.percep ? [[`Percepción IGV <small>(anticipo, se recupera)</small>`, dash, dash, usd(t3.percep.usd), t3.percep.pen ? sol(t3.percep.pen) : dash]] : [])],
+      ...(t3.percep ? [[`Percepción IGV <small>(anticipo, se recupera)</small>`, t3.percep.original ? usd(t3.percep.original) : dash, t3.percep.ajuste ? usd(t3.percep.ajuste) : dash, usd(t3.percep.usd), t3.percep.pen ? sol(t3.percep.pen) : dash]] : [])],
     { foot: t3.filas.length ? [['Total pagado a Aduanas', usd(t3.totOrig), t3.totAdj ? '+ ' + usd(t3.totAdj) : dash, usd(t3.totTot), sol(t3.totPen)]] : [] }))
   const g = m.s4
   const gl = g.filas.map(c => [esc(c.concepto) + (c.enSoles ? ' <small>(S/)</small>' : '') + (c.porRevisar ? ' ⚠' : ''), esc(c.doc) || dash, c.fecha ? fechaDMY(c.fecha) : dash, n3(c.tc), usd(c.usd), usd(c.igvUsd), sol(c.pen), sol(c.igvPen), usd(c.usd + c.igvUsd), sol(c.pen + c.igvPen)])
@@ -447,7 +447,7 @@ async function hojaCosteoExcel(wb, h, ctx) {
   for (const t of t3.filas) H.fila([{ v: t.nombre, span: 5 }, { v: t.original, span: 2, fmt: USD }, { v: t.ajuste || '', span: 2, fmt: USD }, { v: t.total, span: 2, fmt: USD }, { v: t.pen || '', span: 3, fmt: SOL }])
   if (t3.intUsd) H.fila([{ v: 'Intereses de la liquidación', span: 5 }, { v: '', span: 2 }, { v: t3.intUsd, span: 2, fmt: USD }, { v: t3.intUsd, span: 2, fmt: USD }, { v: t3.intPen, span: 3, fmt: SOL }])
   if (t3.filas.length) H.fila([{ v: 'Total pagado a Aduanas', span: 5 }, { v: t3.totOrig, span: 2, fmt: USD }, { v: t3.totAdj || '', span: 2, fmt: USD }, { v: t3.totTot, span: 2, fmt: USD }, { v: t3.totPen, span: 3, fmt: SOL }], { tipo: 'tot' })
-  if (t3.percep) H.fila([{ v: 'Percepción IGV (anticipo, se recupera)', span: 5 }, { v: '', span: 2 }, { v: '', span: 2 }, { v: t3.percep.usd, span: 2, fmt: USD }, { v: t3.percep.pen || '', span: 3, fmt: SOL }])
+  if (t3.percep) H.fila([{ v: 'Percepción IGV (anticipo, se recupera)', span: 5 }, { v: t3.percep.original || '', span: 2, fmt: USD }, { v: t3.percep.ajuste || '', span: 2, fmt: USD }, { v: t3.percep.usd, span: 2, fmt: USD }, { v: t3.percep.pen || '', span: 3, fmt: SOL }])
   H.gap()
   H.titulo('4.- Gastos de cadena local')
   if (m.s4.filas.length) {

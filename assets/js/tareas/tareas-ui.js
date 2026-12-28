@@ -1,5 +1,5 @@
 // tareas-ui.js — pantalla de Tareas (3 vistas: Mis tareas · Las que pedí · Gerencia) + modal de detalle y de nueva tarea.
-import { T, msgError } from './tareas-data.js?v=25';
+import { T, msgError } from './tareas-data.js?v=34';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,7 @@ export async function iniciar({ empresaId, empresas = null }) {
   if (!S.perfil) { $('#tk-root').innerHTML = '<p class="tk-vacio">Tu sesión no está vinculada a un usuario activo. Cierra e inicia sesión de nuevo.</p>'; return; }
   S.personas = await T.personas(empresas);
   if (S.perfil.es_admin || S.perfil.es_jefe) await seguro(() => T.generarRec());   // idempotente
-  $('#tk-tab-gerencia').style.display = S.perfil.ve_gerencia ? '' : 'none';
+  { const g = $('#tk-tab-gerencia'); g.hidden = !S.perfil.ve_gerencia; g.style.display = S.perfil.ve_gerencia ? '' : 'none' }
   $('#tk-btn-rec').style.display = S.perfil.ve_gerencia ? '' : 'none';
   document.querySelectorAll('.tk-tab').forEach((b) => b.addEventListener('click', () => { S.vista = b.dataset.v; cargar(); }));
   $('#tk-btn-nueva').addEventListener('click', () => modalNueva());

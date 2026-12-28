@@ -2,12 +2,13 @@
 // inventario/kardex.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getVentas, getCompras, getContacts } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { supabase } from '../supabase-client.js?v=25'
-import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=25'
-import { convertirEnBuscador } from '../buscador-select.js?v=25'
-import { _escInv } from './ajuste-inventario.js?v=25'
+import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getVentas, getCompras, getContacts } from '../supabase-data.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { supabase } from '../supabase-client.js?v=34'
+import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=34'
+import { convertirEnBuscador } from '../buscador-select.js?v=34'
+import { _escInv } from './ajuste-inventario.js?v=34'
 
 // ============================================================================
 // KARDEX VALORIZADO (Método Promedio Ponderado)
@@ -37,14 +38,6 @@ export async function renderKardex() {
     // incluye las zonas virtuales Partners/Customers y Partners/Vendors, que
     // ya son filas normales de `ubicaciones` (así el filtro también sirve
     // para ver solo las entradas/salidas hacia/desde afuera del almacén).
-    const almacenMapTmp = {}
-    for (const a of (almacenes || [])) almacenMapTmp[a.id] = a
-    const opcionesZonaHtml = (zonas || [])
-      .slice()
-      .sort((a, b) => (almacenMapTmp[a.almacen_id]?.nombre || '').localeCompare(almacenMapTmp[b.almacen_id]?.nombre || '') || (a.nombre || '').localeCompare(b.nombre || ''))
-      .map(z => `<option value="${z.id}">${almacenMapTmp[z.almacen_id]?.nombre || '?'} — ${z.nombre}</option>`)
-      .join('')
-
     // Header en dos filas: título + acciones arriba (space-between), y
     // filtros abajo en 2 filas de 3 columnas fijas (buscador/lote/tipo arriba,
     // desde/a/mes abajo) — antes era un grid auto-fit de 1 sola fila con 6
@@ -71,47 +64,24 @@ export async function renderKardex() {
             </div>
           </div>
         </div>
+        <!-- El PRODUCTO no es un filtro: es el sujeto del kardex (el promedio
+             ponderado es por producto), así que su selector se queda aparte.
+             Lote, tipo, zonas y mes sí pasaron al buscador (2026-12-24). -->
         <div class="kardex-filtros-grid">
           <div class="kardex-filtros-fila">
-            <select id="kardexItemSelect" onchange="window._poblarLoteFiltroKardex()">
+            <select id="kardexItemSelect" onchange="window.cargarKardex()">
               <option value="">-- Selecciona un producto --</option>${opcionesHtml}
             </select>
-            <div class="col-menu" id="kardexFiltroLoteMenu">
-              <button type="button" class="filtro-selectlike" onclick="window.toggleFiltroLoteKardex(event)" title="Filtrar por lote (varios a la vez)">
-                <span id="kardexFiltroLoteLabel">Todos los lotes</span>
-              </button>
-              <div class="col-menu-dropdown" id="kardexFiltroLoteDropdown"></div>
-            </div>
-            <div class="col-menu" id="kardexFiltroTipoMenu">
-              <button type="button" class="filtro-selectlike" onclick="window.toggleFiltroTipoKardex(event)" title="Filtrar por tipo de movimiento (varios a la vez)">
-                <span id="kardexFiltroTipoLabel">Todos los tipos</span>
-              </button>
-              <div class="col-menu-dropdown" id="kardexFiltroTipoDropdown"></div>
-            </div>
-          </div>
-          <div class="kardex-filtros-fila">
-            <select id="kardexFiltroDesde" title="Filtrar por zona de origen (Desde)">
-              <option value="">Desde: todas</option>${opcionesZonaHtml}
-            </select>
-            <select id="kardexFiltroA" title="Filtrar por zona de destino (A)">
-              <option value="">A: todas</option>${opcionesZonaHtml}
-            </select>
-            <input type="month" id="kardexFiltroMes" title="Filtrar por mes">
           </div>
         </div>
+        <div id="kardexBuscadorHost" style="margin:0 -16px -10px; border-top:1px solid var(--border-color);"></div>
       </div>
       <div id="kardex-body" style="padding:10px;">
         <p style="text-align:center; color:var(--text-secondary);">Escribe o selecciona un producto para ver su kardex.</p>
       </div>
     `
     convertirEnBuscador('kardexItemSelect', { placeholder: 'Escribe para buscar producto...', sinResultados: 'Sin productos' })
-    _kardexLotesDisponibles = []
-    _kardexLotesSeleccionados.clear()
-    _kardexTiposSeleccionados.clear()
-    _pintarMenuFiltroLoteKardex()
-    _pintarMenuFiltroTipoKardex()
-    _actualizarLabelFiltroLoteKardex()
-    _actualizarLabelFiltroTipoKardex()
+    // Los multiselect de Lote y Tipo se reemplazaron por el buscador (2026-12-24).
   } catch (e) {
     console.error('renderKardex:', e)
     showToast('Error al cargar kardex', 'danger')
@@ -119,14 +89,11 @@ export async function renderKardex() {
 }
 
 // ============================================================================
-// KARDEX — Filtros de Lote y Tipo de Movimiento como MULTISELECT (checklist
-// en dropdown, mismo patrón visual que el menú "⚙️ Columnas"). Selección
-// vacía = "todos" (no filtra), igual que antes con el <select> en blanco.
+// KARDEX — Tipos de movimiento. Los multiselect de Lote y Tipo que vivían aquí
+// se eliminaron el 2026-12-24: ahora son filtros del buscador estilo Odoo
+// (shared/buscador-odoo.js), que además agrupa y guarda favoritos. Esta lista
+// la siguen usando los filtros y los grupos del buscador.
 // ============================================================================
-let _kardexLotesDisponibles = [] // [{id, numero_lote}] del producto elegido
-const _kardexLotesSeleccionados = new Set()
-const _kardexTiposSeleccionados = new Set()
-
 const KARDEX_TIPOS_MOV = [
   { value: 'entrada', label: 'Entrada (compra)' },
   { value: 'salida', label: 'Salida (venta)' },
@@ -135,100 +102,8 @@ const KARDEX_TIPOS_MOV = [
   { value: 'ajuste_salida', label: 'Ajuste — salida' }
 ]
 
-// Puebla el filtro de Lote con los lotes DEL PRODUCTO elegido (no todos los
-// lotes del sistema) — se llama al cambiar de producto en el buscador.
-window._poblarLoteFiltroKardex = async function () {
-  const itemId = parseInt(document.getElementById('kardexItemSelect')?.value || 0)
-  _kardexLotesSeleccionados.clear()
-  if (!itemId) {
-    _kardexLotesDisponibles = []
-  } else {
-    const [lotes, movs] = await Promise.all([getLotesByItemId(itemId), getKardexByItem(itemId)])
-    // Solo lotes con al menos un movimiento de kardex real. Un lote sin
-    // movimientos (ej. "fantasma": una edición de guía borró su kardex pero
-    // el lote en sí no se pudo eliminar — ver _guardarEdicionGuiaIngreso en
-    // compras.js, bug encontrado 2026-09-16) no sirve para filtrar y solo
-    // confunde en este dropdown.
-    const idsConMovimiento = new Set((movs || []).map(m => m.lote_id))
-    _kardexLotesDisponibles = (lotes || [])
-      .filter(l => idsConMovimiento.has(l.id))
-      .slice()
-      .sort((a, b) => (a.numero_lote || '').localeCompare(b.numero_lote || '', 'es', { numeric: true }))
-  }
-  _pintarMenuFiltroLoteKardex()
-  _actualizarLabelFiltroLoteKardex()
-}
-
-function _pintarMenuFiltroLoteKardex() {
-  const dd = document.getElementById('kardexFiltroLoteDropdown')
-  if (!dd) return
-  if (_kardexLotesDisponibles.length === 0) {
-    dd.innerHTML = '<span style="padding:4px 6px; font-size:0.85rem; color:var(--text-secondary);">Elige un producto primero</span>'
-    return
-  }
-  dd.innerHTML = _kardexLotesDisponibles.map(l => `
-    <label><input type="checkbox" data-lote-id="${l.id}" ${_kardexLotesSeleccionados.has(l.id) ? 'checked' : ''} onchange="window._toggleFiltroLoteKardex(${l.id}, this.checked)"> ${_escInv(l.numero_lote || ('#' + l.id))}</label>
-  `).join('')
-}
-
-function _pintarMenuFiltroTipoKardex() {
-  const dd = document.getElementById('kardexFiltroTipoDropdown')
-  if (!dd) return
-  dd.innerHTML = KARDEX_TIPOS_MOV.map(t => `
-    <label><input type="checkbox" data-tipo="${t.value}" ${_kardexTiposSeleccionados.has(t.value) ? 'checked' : ''} onchange="window._toggleFiltroTipoKardex('${t.value}', this.checked)"> ${t.label}</label>
-  `).join('')
-}
-
-function _actualizarLabelFiltroLoteKardex() {
-  const label = document.getElementById('kardexFiltroLoteLabel')
-  if (!label) return
-  const n = _kardexLotesSeleccionados.size
-  label.textContent = n === 0 ? 'Todos los lotes' : n === 1
-    ? (_kardexLotesDisponibles.find(l => _kardexLotesSeleccionados.has(l.id))?.numero_lote || '1 lote')
-    : `${n} lotes seleccionados`
-}
-
-function _actualizarLabelFiltroTipoKardex() {
-  const label = document.getElementById('kardexFiltroTipoLabel')
-  if (!label) return
-  const n = _kardexTiposSeleccionados.size
-  label.textContent = n === 0 ? 'Todos los tipos' : n === 1
-    ? (KARDEX_TIPOS_MOV.find(t => _kardexTiposSeleccionados.has(t.value))?.label || '1 tipo')
-    : `${n} tipos seleccionados`
-}
-
-window._toggleFiltroLoteKardex = function (loteId, checked) {
-  if (checked) _kardexLotesSeleccionados.add(loteId); else _kardexLotesSeleccionados.delete(loteId)
-  _actualizarLabelFiltroLoteKardex()
-}
-
-window._toggleFiltroTipoKardex = function (tipo, checked) {
-  if (checked) _kardexTiposSeleccionados.add(tipo); else _kardexTiposSeleccionados.delete(tipo)
-  _actualizarLabelFiltroTipoKardex()
-}
-
-window.toggleFiltroLoteKardex = function (ev) {
-  ev?.stopPropagation()
-  const menu = document.getElementById('kardexFiltroLoteMenu')
-  if (!menu) return
-  const abriendo = !menu.classList.contains('open')
-  document.getElementById('kardexFiltroTipoMenu')?.classList.remove('open')
-  if (abriendo) _pintarMenuFiltroLoteKardex()
-  menu.classList.toggle('open', abriendo)
-}
-
-window.toggleFiltroTipoKardex = function (ev) {
-  ev?.stopPropagation()
-  const menu = document.getElementById('kardexFiltroTipoMenu')
-  if (!menu) return
-  const abriendo = !menu.classList.contains('open')
-  document.getElementById('kardexFiltroLoteMenu')?.classList.remove('open')
-  if (abriendo) _pintarMenuFiltroTipoKardex()
-  menu.classList.toggle('open', abriendo)
-}
-
-// Cierra cualquier menú .col-menu abierto (Columnas, Lote, Tipo) al hacer
-// click fuera — un solo listener global para los 3, registrado una vez.
+// Cierra el menú .col-menu de Columnas al hacer click fuera. Antes servía
+// también a los multiselect de Lote y Tipo, que ya no existen (2026-12-24).
 if (!window._kardexMenusListener) {
   window._kardexMenusListener = true
   document.addEventListener('click', (ev) => {
@@ -407,7 +282,7 @@ window.exportarKardexExcel = async function () {
 
     const nombreProducto = document.getElementById('kardexItemSelect')?.selectedOptions?.[0]?.textContent?.trim() || 'Producto'
     const fechaHoy = new Date().toISOString().slice(0, 10)
-    await (await import('../shared/reporte-estilo.js?v=25')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=34')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
 
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {
@@ -416,13 +291,163 @@ window.exportarKardexExcel = async function () {
   }
 }
 
+// ── Buscador estilo Odoo en Kardex (2026-12-24) ─────────────────────────────
+// Reemplaza los 5 controles sueltos (lote, tipo, zona Desde, zona A y mes).
+// El selector de PRODUCTO se queda aparte a propósito: no es un filtro, es el
+// sujeto del kardex — el promedio ponderado es por producto, sin producto no
+// hay kardex que mostrar.
+let _kardexZonasCtx = []        // [{id, nombre}] ya resueltas a "Almacén/Zona"
+let _kardexMovsCtx = []         // movimientos del producto, para valoresDe()
+
+const KARDEX_FILTROS_FIJOS = [
+  ...KARDEX_TIPOS_MOV.map((t, i) => ({ key: 't_' + t.value, label: t.label, grupo: 'tipo', ...(i === 0 ? {} : {}) })),
+  { key: 'solo_entradas', label: 'Solo entradas', grupo: 'flujo', sep: true },
+  { key: 'solo_salidas',  label: 'Solo salidas',  grupo: 'flujo' },
+  { key: 'con_packing',   label: 'Con packing',   grupo: 'extra', sep: true },
+  { key: 'sin_lote',      label: 'Sin lote asignado', grupo: 'extra' },
+  { key: 'con_tc',        label: 'Con tipo de cambio', grupo: 'extra' }
+]
+
+const KARDEX_GRUPOS = [
+  { key: 'lote',     label: 'Lote',            valor: m => m._loteNum || '(sin lote)' },
+  { key: 'tipo',     label: 'Tipo de movimiento', valor: m => (KARDEX_TIPOS_MOV.find(t => t.value === m.tipo_movimiento)?.label) || m.tipo_movimiento || '-' },
+  { key: 'mes',      label: 'Mes',             valor: m => String(m.fecha || '').slice(0, 7) || '-' },
+  { key: 'desde',    label: 'Zona de origen',  valor: m => m._zonaDesde || '-' },
+  { key: 'a',        label: 'Zona de destino', valor: m => m._zonaA || '-' },
+  { key: 'contacto', label: 'Contacto',        valor: m => m._contacto || '(sin contacto)' },
+  { key: 'docref',   label: 'Documento de referencia', valor: m => m._docRef || '(sin documento)' }
+]
+
+const KARDEX_CAMPOS = [
+  ...KARDEX_GRUPOS.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'id',        label: 'ID del movimiento', valor: m => String(m.id ?? '') },
+  { key: 'fecha',     label: 'Fecha',    valor: m => m.fecha || '' },
+  { key: 'concepto',  label: 'Concepto', valor: m => m.concepto || '' },
+  { key: 'packing',   label: 'Packing',  valor: m => m._packing || '' },
+  { key: 'entrada',   label: 'Cantidad de entrada', valor: m => String(m.cantidad_entrada ?? '') },
+  { key: 'salida',    label: 'Cantidad de salida',  valor: m => String(m.cantidad_salida ?? '') },
+  { key: 'costounit', label: 'Costo unitario',      valor: m => String(m.costo_unitario ?? '') },
+  { key: 'tc',        label: 'Tipo de cambio',      valor: m => String(m.tipo_cambio ?? '') }
+]
+
+function _testFiltroKardex(m, key) {
+  if (key.startsWith('t_')) return m.tipo_movimiento === key.slice(2)
+  const ent = parseFloat(m.cantidad_entrada || 0), sal = parseFloat(m.cantidad_salida || 0)
+  switch (key) {
+    case 'solo_entradas': return ent > 0.0001
+    case 'solo_salidas':  return sal > 0.0001
+    case 'con_packing':   return !!String(m._packing || '').trim()
+    case 'sin_lote':      return !m.lote_id
+    case 'con_tc':        return parseFloat(m.tipo_cambio || 0) > 0
+    default: return true
+  }
+}
+
+function _montarBuscadorKardex(lotesDelItem) {
+  // Los lotes se arman en cada carga: dependen del producto elegido. El estado
+  // del buscador sobrevive al remontaje, así que los filtros activos no se
+  // pierden al volver a pintar.
+  const filtrosLote = (lotesDelItem || []).map((l, i) => ({
+    key: 'l_' + l.id, label: '📦 ' + (l.numero_lote || `Lote ${l.id}`), grupo: 'lote', ...(i === 0 ? { sep: true } : {})
+  }))
+  montarBuscadorOdoo('kardexBuscadorHost', {
+    id: 'kardex',
+    placeholder: 'Buscar en concepto, lote, documento o contacto...',
+    filtros: [...KARDEX_FILTROS_FIJOS, ...filtrosLote],
+    grupos: KARDEX_GRUPOS,
+    campos: KARDEX_CAMPOS,
+    rango: { label: '📅 Movimientos entre', campo: m => m.fecha },
+    valoresDe: (key) => {
+      const def = KARDEX_CAMPOS.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const m of (_kardexMovsCtx || [])) { const v = def.valor(m); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.cargarKardex()
+  })
+}
+
+const _kardexGruposAbiertos = new Set()
+
+/**
+ * Filas de grupo del kardex. Como la fila de totales, usa un <td data-col>
+ * por columna SIN colspan: así cada columna se puede ocultar con el ⋮ sin
+ * descuadrar la fila.
+ * Saldo Cant. y Saldo Valor se dejan VACÍOS a propósito: son saldos
+ * acumulados del producto, no magnitudes que se puedan sumar por grupo.
+ */
+function _kardexHtmlAgrupado(filas, claves, cols) {
+  const defs = claves.map(k => KARDEX_GRUPOS.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const st = k => _kardexColStyle(cols, k)
+  const n2 = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const nodo = (lista, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return lista.map(f => f.html).join('')
+    const mapa = new Map()
+    for (const f of lista) {
+      const k = String(def.valor(f.m) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(f)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _kardexGruposAbiertos.has(clave)
+      const sEnt = hijas.reduce((t, f) => t + f.entrada, 0)
+      const sSal = hijas.reduce((t, f) => t + f.salida, 0)
+      const sUEnt = hijas.reduce((t, f) => t + f.unidEntrada, 0)
+      const sUSal = hijas.reduce((t, f) => t + f.unidSalida, 0)
+      // Valor: entradas y salidas NO se suman entre sí (mezclaría compras con
+      // costo de venta), se muestran por separado — igual que el pie.
+      const vEnt = hijas.reduce((t, f) => t + f.valorEntrada, 0)
+      const vSal = hijas.reduce((t, f) => t + f.valorSalida, 0)
+      const etq = String(etiqueta).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+      out += `<tr class="kardex-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._kardexToggleGrupo('${encodeURIComponent(clave)}')">
+        <td data-col="sel"${st('sel')}></td>
+        <td data-col="empresa"${st('empresa')}></td>
+        <td data-col="id"${st('id')}></td>
+        <td data-col="fecha" style="white-space:nowrap; padding-left:${8 + nivel * 14}px;${cols.fecha ? '' : ' display:none;'}">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>${etq}</td>
+        <td data-col="tipo"${st('tipo')}>${cols.fecha ? '' : etq}</td>
+        <td data-col="concepto" style="color:var(--text-secondary); font-weight:400;${cols.concepto ? '' : ' display:none;'}">${hijas.length} movimiento${hijas.length === 1 ? '' : 's'}</td>
+        <td data-col="contacto"${st('contacto')}></td>
+        <td data-col="packing"${st('packing')}></td>
+        <td data-col="docref"${st('docref')}></td>
+        <td data-col="lote"${st('lote')}></td>
+        <td data-col="desde"${st('desde')}></td>
+        <td data-col="a"${st('a')}></td>
+        <td data-col="entrada" style="text-align:right; color:var(--color-success);${cols.entrada ? '' : ' display:none;'}">${sEnt ? n2(sEnt) : ''}</td>
+        <td data-col="salida" style="text-align:right; color:var(--color-danger);${cols.salida ? '' : ' display:none;'}">${sSal ? n2(sSal) : ''}</td>
+        <td data-col="unidentrada" style="text-align:right; color:var(--color-success);${cols.unidentrada ? '' : ' display:none;'}">${sUEnt ? sUEnt.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
+        <td data-col="unidsalida" style="text-align:right; color:var(--color-danger);${cols.unidsalida ? '' : ' display:none;'}">${sUSal ? sUSal.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
+        <td data-col="costounit"${st('costounit')}></td>
+        <td data-col="costototal" style="text-align:right; font-size:0.82rem;${cols.costototal ? '' : ' display:none;'}">
+          ${vEnt > 0 ? `<div style="color:var(--color-success);">+${n2(vEnt)}</div>` : ''}
+          ${vSal > 0 ? `<div style="color:var(--color-danger);">-${n2(vSal)}</div>` : ''}
+        </td>
+        <td data-col="saldocant"${st('saldocant')}></td>
+        <td data-col="saldovalor"${st('saldovalor')}></td>
+        <td data-col="tc"${st('tc')}></td>
+        <td data-col="acciones"${st('acciones')}></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(filas, 0, '')
+}
+
+window._kardexToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _kardexGruposAbiertos.has(clave) ? _kardexGruposAbiertos.delete(clave) : _kardexGruposAbiertos.add(clave)
+  window.cargarKardex()
+}
+
 window.cargarKardex = async function() {
   const itemId  = parseInt(document.getElementById('kardexItemSelect')?.value || 0)
-  const filtroMes   = document.getElementById('kardexFiltroMes')?.value
-  const filtroLotes = _kardexLotesSeleccionados // Set<number>, vacío = todos
-  const filtroTipos = _kardexTiposSeleccionados // Set<string>, vacío = todos
-  const filtroDesde = parseInt(document.getElementById('kardexFiltroDesde')?.value || 0) || null
-  const filtroA     = parseInt(document.getElementById('kardexFiltroA')?.value || 0) || null
   const body    = document.getElementById('kardex-body')
 
   if (!itemId) { showToast('Escribe y selecciona un producto de la lista', 'warning'); return }
@@ -435,18 +460,18 @@ window.cargarKardex = async function() {
     const item  = items.find(i => i.id === itemId)
     let movs    = await getKardexByItem(itemId)
 
-    if (filtroMes)   movs = movs.filter(m => (m.fecha || '').startsWith(filtroMes))
-    if (filtroLotes.size) movs = movs.filter(m => filtroLotes.has(m.lote_id))
-    if (filtroTipos.size) movs = movs.filter(m => filtroTipos.has(m.tipo_movimiento))
-    if (filtroDesde) movs = movs.filter(m => m.ubicacion_origen_id === filtroDesde)
-    if (filtroA)     movs = movs.filter(m => m.ubicacion_destino_id === filtroA)
-
     movs = movs.sort((a, b) => (new Date(a.fecha) - new Date(b.fecha) || a.id - b.id) * (_kardexOrdenFecha === 'desc' ? -1 : 1))
 
     // "Desde" / "A": Almacén/Zona real, o Partners/Vendors — Partners/Customers
     // para el lado externo (proveedor/cliente), estilo Odoo.
     const almacenMap = {}
     for (const a of (almacenes || [])) almacenMap[a.id] = a
+    // Texto plano para el title="" de una celda que puede venir cortada con
+    // "…": varias etiquetas devuelven HTML (spans de color), y meter markup en
+    // un title lo mostraría tal cual. Las entidades (&amp;) se dejan: el
+    // navegador las resuelve sola al pintar el tooltip.
+    const _tituloCelda = (html) => String(html ?? '').replace(/<[^>]*>/g, '').trim()
+
     const zonaNombre = (ubicacionId) => {
       if (!ubicacionId) return '-'
       const z = (zonas || []).find(x => x.id === ubicacionId)
@@ -506,6 +531,27 @@ window.cargarKardex = async function() {
       return guion
     }
 
+    // Campos auxiliares en texto plano para que el buscador pueda filtrar y
+    // agrupar por ellos (las funciones de arriba devuelven HTML con spans).
+    const _plano = h => String(h ?? '').replace(/<[^>]*>/g, '').trim()
+    for (const m of movs) {
+      m._loteNum   = loteMap[m.lote_id]?.numero_lote || (m.lote_id ? `#${m.lote_id}` : '')
+      m._zonaDesde = zonaNombre(m.ubicacion_origen_id)
+      m._zonaA     = zonaNombre(m.ubicacion_destino_id)
+      m._contacto  = _plano(contactoEtiqueta(m))
+      m._packing   = _plano(packingDeMov(m))
+      m._docRef    = m.venta_id ? `Venta #${m.venta_id}` : m.compra_id ? `Compra #${m.compra_id}` : ''
+    }
+    _kardexMovsCtx = movs
+    _montarBuscadorKardex((lotes || []).filter(l => l.item_id === itemId))
+    const estK = estadoBuscador('kardex')
+    const qK = String(estK.texto || '').trim().toLowerCase()
+    // Los lotes son filtros dinámicos (l_<id>): dependen del producto elegido.
+    const lotesMarcados = estK.filtros.filter(k => k.startsWith('l_')).map(k => parseInt(k.slice(2)))
+    if (lotesMarcados.length) movs = movs.filter(m => lotesMarcados.includes(m.lote_id))
+    movs = aplicarFiltros('kardex', movs, (m, k) => k.startsWith('l_') ? true : _testFiltroKardex(m, k))
+    if (qK) movs = movs.filter(m => `${m.concepto || ''} ${m._loteNum} ${m._docRef} ${m._contacto} ${m._packing}`.toLowerCase().includes(qK))
+
     const cols = _kardexColsVisibles()
 
     const totalEntradas = movs.filter(m => m.cantidad_entrada > 0).reduce((s, m) => s + parseFloat(m.cantidad_entrada || 0), 0)
@@ -545,7 +591,7 @@ window.cargarKardex = async function() {
       </div>
 
       <div class="table-container">
-        <table>
+        <table class="tabla-compacta">
           <thead>
             <tr>
               <th data-col="sel"${_kardexColStyle(cols, 'sel')}><input type="checkbox" id="kardexSelAll" title="Seleccionar todo" onchange="window._kardexToggleSelTodo(this.checked)"></th>
@@ -575,7 +621,7 @@ window.cargarKardex = async function() {
     } else {
       let totEntrada = 0, totSalida = 0, totValorEntrada = 0, totValorSalida = 0
       let totUnidEntrada = 0, totUnidSalida = 0
-      movs.forEach(m => {
+      const _filasK = movs.map(m => {
         const entrada      = parseFloat(m.cantidad_entrada || 0)
         const salida       = parseFloat(m.cantidad_salida  || 0)
         const unidEntrada  = parseFloat(m.cantidad_unidades_entrada || 0)
@@ -607,19 +653,19 @@ window.cargarKardex = async function() {
         totValorEntrada += valorEntradaMov
         totValorSalida  += valorSalidaMov
 
-        html += `<tr data-mov-id="${m.id}">
+        const _filaHtml = `<tr data-mov-id="${m.id}">
           <td data-col="sel"${_kardexColStyle(cols, 'sel')}><input type="checkbox" class="kardex-sel" value="${m.id}"></td>
           <td data-col="empresa"${_kardexColStyle(cols, 'empresa')}>${badgeEmpresa(m.empresa_id)}</td>
           <td data-col="id" style="font-size:0.82rem; color:var(--text-secondary);${cols.id ? '' : ' display:none;'}">${m.id}</td>
           <td data-col="fecha" style="white-space:nowrap;${cols.fecha ? '' : ' display:none;'}">${_fechaDDMMAAAA(m.fecha)}</td>
           <td data-col="tipo"${_kardexColStyle(cols, 'tipo')}><span style="${tipoColor}; font-weight:bold;">${m.tipo_movimiento || '-'}</span></td>
           <td data-col="concepto"${_kardexColStyle(cols, 'concepto')}>${m.concepto || '-'}</td>
-          <td data-col="contacto" style="font-size:0.82rem;${cols.contacto ? '' : ' display:none;'}">${contactoEtiqueta(m)}</td>
+          <td data-col="contacto" title="${_tituloCelda(contactoEtiqueta(m))}" style="font-size:0.82rem;${cols.contacto ? '' : ' display:none;'}">${contactoEtiqueta(m)}</td>
           <td data-col="packing" style="font-size:0.82rem; white-space:nowrap;${cols.packing ? '' : ' display:none;'}">${packingDeMov(m)}</td>
-          <td data-col="docref" style="font-size:0.82rem;${cols.docref ? '' : ' display:none;'}">${m.documento_referencia || '-'}</td>
+          <td data-col="docref" title="${_escInv(m.documento_referencia || '')}" style="font-size:0.82rem;${cols.docref ? '' : ' display:none;'}">${m.documento_referencia || '-'}</td>
           <td data-col="lote" style="font-size:0.82rem; font-weight:600;${cols.lote ? '' : ' display:none;'}">${loteEtiqueta(m.lote_id)}</td>
-          <td data-col="desde" style="font-size:0.82rem;${cols.desde ? '' : ' display:none;'}">${zonaNombre(m.ubicacion_origen_id)}</td>
-          <td data-col="a" style="font-size:0.82rem;${cols.a ? '' : ' display:none;'}">${zonaNombre(m.ubicacion_destino_id)}</td>
+          <td data-col="desde" title="${_escInv(zonaNombre(m.ubicacion_origen_id))}" style="font-size:0.82rem;${cols.desde ? '' : ' display:none;'}">${zonaNombre(m.ubicacion_origen_id)}</td>
+          <td data-col="a" title="${_escInv(zonaNombre(m.ubicacion_destino_id))}" style="font-size:0.82rem;${cols.a ? '' : ' display:none;'}">${zonaNombre(m.ubicacion_destino_id)}</td>
           <td data-col="entrada" style="text-align:right; color:var(--color-success);${cols.entrada ? '' : ' display:none;'}">${entrada > 0 ? entrada.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}</td>
           <td data-col="salida" style="text-align:right; color:var(--color-danger);${cols.salida ? '' : ' display:none;'}">${salida > 0 ? salida.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}</td>
           <td data-col="unidentrada" style="text-align:right; color:var(--color-success);${cols.unidentrada ? '' : ' display:none;'}">${unidEntrada > 0 ? unidEntrada.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
@@ -632,9 +678,17 @@ window.cargarKardex = async function() {
           <td data-col="acciones"${_kardexColStyle(cols, 'acciones')}>${m.tipo_movimiento === 'traslado_interno' ? `
             <button class="btn btn-small btn-secondary" onclick="window.editarTrasladoInterno(${m.id})">Editar</button>
             <button class="btn btn-small btn-danger" onclick="window.eliminarTrasladoInterno(${m.id})">Eliminar</button>
+          ` : (m.tipo_movimiento === 'ajuste_entrada' || m.tipo_movimiento === 'ajuste_salida') ? `
+            <button class="btn btn-small btn-danger" onclick="window.conCarga(this, () => window.eliminarAjusteKardex(${m.id}), 'Eliminando…')" title="Eliminar este ajuste. Solo se permite si el lote no tuvo otros movimientos después.">Eliminar</button>
           ` : ''}</td>
         </tr>`
+        return { m, html: _filaHtml, entrada, salida, unidEntrada, unidSalida, valorEntrada: valorEntradaMov, valorSalida: valorSalidaMov }
       })
+
+      // Agrupado (chips "Agrupar por") o filas planas.
+      html += estK.grupos.length
+        ? _kardexHtmlAgrupado(_filasK, estK.grupos, cols)
+        : _filasK.map(f => f.html).join('')
 
       // Fila de totales: un <td data-col> por columna (sin colspan) para que
       // cada columna se pueda ocultar de forma independiente sin descuadrar

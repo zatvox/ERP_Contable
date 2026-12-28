@@ -10,17 +10,17 @@
 // importacion_costos.liquidacion_agente_id.
 // Uso: window.abrirLiquidacionAgente() · bloque de la hoja: window.renderEtapa4Liquidacion()
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
-import { declararEmpresaModal } from '../empresa.js?v=25'
-import { getTipoCambioDia } from '../sunat-api.js?v=25'
-import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../supabase-data.js?v=25'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=25'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=25'
-import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=25'
-import './gasto-factura.js?v=25'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, ultimoErrorDelete, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=34'
+import { declararEmpresaModal } from '../empresa.js?v=34'
+import { getTipoCambioDia } from '../sunat-api.js?v=34'
+import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../supabase-data.js?v=34'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=34'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=34'
+import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=34'
+import './gasto-factura.js?v=34'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -38,6 +38,7 @@ let _abonos = []         // [{fecha, moneda, tipo_cambio, monto, operacion, banc
 let _bancos = []
 let _dam = null
 let _costos = []        // ledger de la carpeta (para la auditoría proforma vs real)
+const _lineasAbiertas = new Set()   // documentos cuyas líneas de costo están desplegadas
 let _prof = { numero: '', fecha: '', tc: '', gl: [], tr: [] }   // proforma del agente (pre-liquidación)
 
 /** Líneas de la proforma: cada una con su moneda y monto (las antiguas guardaban solo usd / pen). */
@@ -63,7 +64,7 @@ async function _cargarBase() {
     const ks = costos.filter(k => k.documento_id === d.id)
     const igv = num(d.igv_monto), tot = num(d.monto_total)
     return { id: d.id, titulo: concepto(d.id) || d.tipo, numero: [d.serie, d.numero].filter(Boolean).join('-') || '—', fecha: d.fecha_emision, moneda: d.moneda, total: tot,
-      igv, base: d.monto_sin_igv != null ? num(d.monto_sin_igv) : Math.max(0, tot - igv), costoIds: ks.map(k => k.id), compra_id: d.compra_id || null, regul: d.regularizacion || null, sustentado: d.sustentado !== false, proveedor_id: d.proveedor_id || null, proveedor: _prov.get(d.proveedor_id) || '' }
+      igv, base: d.monto_sin_igv != null ? num(d.monto_sin_igv) : Math.max(0, tot - igv), costoIds: ks.map(k => k.id), lineas: ks.map(k => ({ id: k.id, concepto: k.concepto || '', monto: num(k.monto_moneda), igv: num(k.igv_monto), moneda: k.moneda || d.moneda, creado: k.created_at || null })), compra_id: d.compra_id || null, regul: d.regularizacion || null, sustentado: d.sustentado !== false, proveedor_id: d.proveedor_id || null, proveedor: _prov.get(d.proveedor_id) || '' }
   }) }
 }
 
@@ -207,7 +208,7 @@ function _asegurarModal() {
         <button class="btn btn-secondary" data-solo-lectura onclick="window.cerrarLiqAgente()">Cerrar</button>
         <button class="btn btn-primary" data-solo-lectura onclick="window.laEditar()">✏️ Editar</button>
         <button class="btn btn-secondary" data-solo-edicion onclick="window.laCancelar()">Cancelar</button>
-        <button class="btn btn-primary" data-solo-edicion onclick="window.guardarLiqAgente()">💾 Guardar</button>
+        <button class="btn btn-primary" data-solo-edicion onclick="window.conCarga(this, window.guardarLiqAgente)">💾 Guardar</button>
       </div>
     </div>
   </div>`)
@@ -235,7 +236,13 @@ function _pintarDocs() {
       return `<td class="${cls} ${editable ? 'la-cel' : ''}" ${editable ? `ondblclick="window.laCeldaEd(${i}, '${col}')" title="Doble clic para editar"` : ''}>${html}</td>`
     }
     const porRev = d.sustentado === false ? ' <span class="badge badge-warning" style="background:#f59e0b;color:#1f1300" title="Falta el comprobante: no se encuentra el documento. Súbelo o regularízalo.">Por revisar</span>' : ''
-    const estado = porRev + (d.compra_id
+    // Varias líneas de costo para un mismo documento = casi siempre un guardado
+    // repetido. Antes la fila se quedaba SIN botones por esa misma razón, así
+    // que no había forma de arreglarlo desde la UI (INC-0005).
+    const multi = d.lineas.length > 1
+      ? ` <button type="button" class="la-reg" style="border-color:var(--color-warning,#f59e0b); color:var(--color-warning,#f59e0b);" onclick="window.laVerLineas(${i})" title="Este documento tiene ${d.lineas.length} líneas en el costeo: míralas y borra las que sobren">⚠ ${d.lineas.length} líneas</button>`
+      : ''
+    const estado = porRev + multi + (d.compra_id
       ? `<span class="badge badge-success" title="Compra #${d.compra_id} en el Registro de Compras">Compra #${d.compra_id}</span>${d.regul === 'pendiente' ? ' <span class="badge badge-warning" title="Pagada por el agente: concílíala en Cuentas por Pagar">Por regularizar</span>' : ''}`
       : (d.costoIds.length === 1 ? `<button type="button" class="la-reg" onclick="window.laRegistrarGasto(${d.costoIds[0]})" title="Abre el modal de compra de gasto con esta factura">🧾 Registrar gasto</button>` : ''))
     return `<tr>      ${cel('concepto', `<div class="la-glosa"><span>${esc(d.titulo)}</span>${estado}</div>`, 'text', d.titulo)}
@@ -245,7 +252,15 @@ function _pintarDocs() {
       ${cel('base', `<span class="la-mon">${S}</span>${n2(d.base)}`, 'number', d.base.toFixed(2), 'la-num')}
       ${cel('igv', `<span class="la-mon">${S}</span>${n2(d.igv)}`, 'number', d.igv.toFixed(2), 'la-num')}
       <td class="la-num"><b><span class="la-mon">${S}</span>${n2(d.total)}</b></td>
-      <td class="la-acc">${lectura || d.costoIds.length !== 1 ? '' : `<button type="button" class="la-edit" data-solo-edicion title="${d.compra_id ? 'Editar gasto (modal completo)' : 'Registrar / editar gasto (modal completo)'}" onclick="window.laRegistrarGasto(${d.costoIds[0]})">✏️</button><button type="button" class="la-edit la-del" data-solo-edicion title="Eliminar esta glosa" onclick="window.laFilaEliminar(${i})">✕</button>`}</td></tr>`
+      <td class="la-acc">${lectura ? '' : multi
+        ? `<button type="button" class="la-edit" data-solo-edicion title="Ver las ${d.lineas.length} líneas de costo y borrar las repetidas" onclick="window.laVerLineas(${i})">🔎</button><button type="button" class="la-edit la-del" data-solo-edicion title="Eliminar la glosa COMPLETA (sus ${d.lineas.length} líneas)" onclick="window.laFilaEliminar(${i})">✕</button>`
+        : `<button type="button" class="la-edit" data-solo-edicion title="${d.compra_id ? 'Editar gasto (modal completo)' : 'Registrar / editar gasto (modal completo)'}" onclick="window.laRegistrarGasto(${d.costoIds[0]})">✏️</button><button type="button" class="la-edit la-del" data-solo-edicion title="Eliminar esta glosa" onclick="window.laFilaEliminar(${i})">✕</button>`}</td></tr>`
+      + (multi && _lineasAbiertas.has(d.id) ? d.lineas.map((l, j) => `<tr class="la-subfila"><td colspan="3" style="padding-left:26px; font-size:.82rem; color:var(--text-secondary);">↳ línea ${j + 1} de ${d.lineas.length}${l.creado ? ' · registrada ' + fechaDMY(String(l.creado).slice(0, 10)) : ''}</td>
+          <td style="font-size:.82rem; color:var(--text-secondary);">${esc(l.concepto).slice(0, 40)}</td>
+          <td class="la-num" style="font-size:.82rem;"><span class="la-mon">${SIGNO(l.moneda)}</span>${n2(l.monto)}</td>
+          <td class="la-num" style="font-size:.82rem;"><span class="la-mon">${SIGNO(l.moneda)}</span>${n2(l.igv)}</td>
+          <td class="la-num" style="font-size:.82rem;"><b><span class="la-mon">${SIGNO(l.moneda)}</span>${n2(l.monto + l.igv)}</b></td>
+          <td class="la-acc">${lectura ? '' : `<button type="button" class="la-edit" data-solo-edicion title="Abrir esta línea en el modal de gasto" onclick="window.laRegistrarGasto(${l.id})">✏️</button><button type="button" class="la-edit la-del" data-solo-edicion title="Borrar SOLO esta línea del costeo" onclick="window.laLineaEliminar(${i}, ${l.id})">✕</button>`}</td></tr>`).join('') : '')
   }
   const pie = ['USD', 'PEN'].filter(m => sub[m].n).map(m => `<tr class="la-sub" style="cursor:pointer" onclick="window.laTogMoneda('${m}')" title="Clic para ${_ocultas[m] ? 'mostrar' : 'ocultar'} las facturas en ${m === 'USD' ? 'dólares' : 'soles'}"><td colspan="4">${_ocultas[m] ? '▸' : '▾'} Subtotal ${m === 'USD' ? 'dólares' : 'soles'} (${sub[m].n} factura${sub[m].n === 1 ? '' : 's'})</td>
       <td class="la-num"><span class="la-mon">${SIGNO(m)}</span>${n2(sub[m].b)}</td><td class="la-num"><span class="la-mon">${SIGNO(m)}</span>${n2(sub[m].i)}</td><td class="la-num"><b><span class="la-mon">${SIGNO(m)}</span>${n2(sub[m].t)}</b></td><td></td></tr>`).join('')
@@ -318,16 +333,48 @@ async function _aplicarCambio(i, c) {
   showToast('Celda actualizada', 'success', 1800)
 }
 
+/** Despliega/pliega las líneas de costo de un documento con más de una. */
+window.laVerLineas = function (i) {
+  const d = _docs[i]; if (!d) return
+  if (_lineasAbiertas.has(d.id)) _lineasAbiertas.delete(d.id); else _lineasAbiertas.add(d.id)
+  _pintarDocs()
+  aplicarModoVerEditar('modal-liq-agente', $('modal-liq-agente')?.dataset.modo === 'lectura')
+}
+
+/** Borra UNA línea de costo de un documento que tiene varias (la repetida).
+ *  No toca el documento ni la compra: solo esa línea del costeo. */
+window.laLineaEliminar = async function (i, costoId) {
+  const d = _docs[i]; if (!d) return
+  const l = d.lineas.find(x => x.id === costoId); if (!l) return
+  if (d.lineas.length <= 1) { showToast('Es la única línea: usa ✕ para eliminar la glosa completa', 'warning'); return }
+  if (!window.confirm(`¿Borrar esta línea del costeo?\n\n${l.concepto || d.titulo}: ${SIGNO(l.moneda)} ${n2(l.monto + l.igv)}\n\n`
+    + `Quedarán ${d.lineas.length - 1} línea(s) de «${d.titulo}». El documento y la compra no se tocan.`)) return
+  try {
+    if (!await deleteRecord('importacion_costos', costoId)) {
+      throw new Error(ultimoErrorDelete()?.mensaje || 'No se pudo borrar la línea (¿carpeta cerrada?)')
+    }
+    showToast('Línea borrada del costeo', 'success')
+    await _refrescarDocs()
+    window.renderCostosLedger?.(); window.renderHojaCosteo?.()
+  } catch (e) { console.error('laLineaEliminar', e); showToast(e.message || 'No se pudo borrar la línea', 'danger') }
+}
+
 window.laFilaEliminar = async function (i) {
   const d = _docs[i]; if (!d) return
-  if (d.costoIds.length !== 1) { showToast('Este documento tiene varias líneas de costo: elimínalo desde el ledger', 'warning'); return }
+  // Antes acá se cortaba con «elimínalo desde el ledger» — pero en el ledger
+  // tampoco había cómo si la carpeta estaba cerrada, y el usuario se quedaba sin
+  // salida. Ahora borra la glosa completa, con sus N líneas.
   try {
     let cx = null
     if (d.compra_id) {
       cx = ((await query('cuentas_pagar', { compra_id: d.compra_id })) || [])[0] || null
       if (cx && num(cx.monto_pagado) > 0) { showToast('La cuenta por pagar de esta factura ya tiene pagos: no se puede eliminar', 'warning', 6000); return }
     }
-    const msg = `¿Eliminar la glosa «${d.titulo}» (${SIGNO(d.moneda)} ${n2(d.total)})?` + (d.compra_id ? `\n\nTambién se eliminará la compra #${d.compra_id} y su cuenta por pagar.` : '') + '\n\nEsta acción no se puede deshacer.'
+    const nL = d.costoIds.length
+    const msg = `¿Eliminar la glosa «${d.titulo}» (${SIGNO(d.moneda)} ${n2(d.total)})?`
+      + (nL > 1 ? `\n\nSe borrarán sus ${nL} líneas del costeo. Si solo quieres quitar las repetidas, usa 🔎 y bórralas una por una.` : '')
+      + (d.compra_id ? `\n\nTambién se eliminará la compra #${d.compra_id} y su cuenta por pagar.` : '')
+      + '\n\nEsta acción no se puede deshacer.'
     if (!window.confirm(msg)) return
     if (d.compra_id) {
       await update('documentos_importacion', d.id, { compra_id: null, cxp_id: null })
@@ -335,7 +382,9 @@ window.laFilaEliminar = async function (i) {
       for (const det of ((await query('detalle_compras', { compra_id: d.compra_id })) || [])) await deleteRecord('detalle_compras', det.id)
       if (!await deleteRecord('compras', d.compra_id)) throw new Error('No se pudo eliminar la compra #' + d.compra_id)
     }
-    if (!await deleteRecord('importacion_costos', d.costoIds[0])) throw new Error('No se pudo eliminar la línea de costo (¿carpeta cerrada?)')
+    for (const cid of d.costoIds) {
+      if (!await deleteRecord('importacion_costos', cid)) throw new Error('No se pudo eliminar la línea de costo #' + cid + ' (¿carpeta cerrada?)')
+    }
     const otras = (await query('importacion_costos', { documento_id: d.id })) || []
     if (!otras.length) await deleteRecord('documentos_importacion', d.id)
     showToast('Glosa eliminada', 'success')

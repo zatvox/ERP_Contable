@@ -20,7 +20,7 @@
 //
 // AGREGAR UN PROCESO = una línea en PROCESOS. Quitarlo = borrar la línea.
 
-import { mostrarCarga, ocultarCarga, cargaActiva } from './cargador.js?v=25'
+import { mostrarCarga, ocultarCarga, cargaActiva } from './cargador.js?v=34'
 
 export const UMBRAL_MS = 4000
 const LS = 'zv_carga_ritmo'

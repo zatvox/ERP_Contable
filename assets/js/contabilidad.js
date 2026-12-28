@@ -1,9 +1,9 @@
-import { fechaDMY } from './helpers.js?v=25'
+import { fechaDMY } from './helpers.js?v=34'
 // ============================================================================
 // CONTABILIDAD.JS - Módulo Contabilidad (Versión Async/Await)
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=34'
 import {
   getJournalEntries, getJournalEntryById, getAccounts, getAccountsDeEmpresa, getAccountByCode, calcularBalancesCuentas,
   getJournalEntryLinesByEntry, agregarLineaManualAsiento, eliminarLineaAsiento, cerrarPeriodoContable,
@@ -28,21 +28,21 @@ import {
   getRegistroVentas,
   generarNumeroAsiento,
   asegurarPeriodoAbierto
-} from './supabase-data.js?v=25'
-import { showToast, formatNumber } from './helpers.js?v=25'
-import { initModuleNavDropdowns, initSubtabs } from './main.js?v=25'
-import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=25'
-import { cacheado, invalidarTodo } from './data-cache.js?v=25'
-import { crearReporte, nombreMes, mesActual } from './reportes.js?v=25'
-import { renderPDT621 } from './pdt621.js?v=25'
+} from './supabase-data.js?v=34'
+import { showToast, formatNumber } from './helpers.js?v=34'
+import { initModuleNavDropdowns, initSubtabs } from './main.js?v=34'
+import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=34'
+import { cacheado, invalidarTodo } from './data-cache.js?v=34'
+import { crearReporte, nombreMes, mesActual } from './reportes.js?v=34'
+import { renderPDT621 } from './pdt621.js?v=34'
 // C0/C1 (2026-12-03): configuración contable por empresa, generador de
 // asientos y cierre/reapertura asistida de períodos.
 import { renderCuentasPorModulo, renderCuentasPorSerie,
-         renderGeneradorAsientos, renderPanelPeriodos } from './contabilidad/panel-contable.js?v=25'
-import { renderLibroMayorContable } from './contabilidad/libro-mayor.js?v=25'
-import { renderPlanCuentasArbol } from './contabilidad/plan-cuentas-arbol.js?v=25'
-import { renderModelosContables } from './contabilidad/modelos-contables.js?v=25'
-import { renderLibrosTributarios } from './contabilidad/libros-tributarios.js?v=25'
+         renderGeneradorAsientos, renderPanelPeriodos } from './contabilidad/panel-contable.js?v=34'
+import { renderLibroMayorContable } from './contabilidad/libro-mayor.js?v=34'
+import { renderPlanCuentasArbol } from './contabilidad/plan-cuentas-arbol.js?v=34'
+import { renderModelosContables } from './contabilidad/modelos-contables.js?v=34'
+import { renderLibrosTributarios } from './contabilidad/libros-tributarios.js?v=34'
 
 const MODULO_CONTA = 'contabilidad'
 let _cfgConta = getModuloConfig(MODULO_CONTA)

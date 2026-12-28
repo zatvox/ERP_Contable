@@ -1,24 +1,25 @@
-import { espejoCxP } from '../shared/detraccion.js?v=25'
-import { poblarSelectIGV } from '../shared/igv-tipos.js?v=25'
-import { ultimoErrorInsert, query } from '../supabase-client.js?v=25'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=25'
-import { badgeEmpresa } from '../empresa.js?v=25'
-import { menuAccionesFila } from '../main.js?v=25'
-import { fechaDMY } from '../helpers.js?v=25'
-import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=25'
+import { espejoCxP } from '../shared/detraccion.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { poblarSelectIGV } from '../shared/igv-tipos.js?v=34'
+import { ultimoErrorInsert, query, update as updateRecord } from '../supabase-client.js?v=34'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=34'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
+import { menuAccionesFila } from '../main.js?v=34'
+import { fechaDMY } from '../helpers.js?v=34'
+import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=34'
 // ============================================================================
 // compras/ordenes-compra.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=25'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=25'
-import { refrescarBuscador } from '../buscador-select.js?v=25'
-import { _escCompras } from './buscadores.js?v=25'
-import { renderCompras } from './compras-lista.js?v=25'
-import { _autoFetchTCCompra } from './init.js?v=25'
-import './oc-pdf.js?v=25'
-import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=25'   // facturas parciales (2026-12-04)
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=34'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=34'
+import { refrescarBuscador } from '../buscador-select.js?v=34'
+import { _escCompras } from './buscadores.js?v=34'
+import { renderCompras } from './compras-lista.js?v=34'
+import { _autoFetchTCCompra } from './init.js?v=34'
+import './oc-pdf.js?v=34'
+import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=34'   // facturas parciales (2026-12-04)
 
 // ============================================================================
 // ÓRDENES DE COMPRA
@@ -34,39 +35,273 @@ registrarColumnas('ordenes-compra', [
   { key: 'igv', label: 'IGV' }, { key: 'total', label: 'Total' }, { key: 'estado', label: 'Estado' }, { key: 'carpeta', label: 'Carpeta' }
 ])
 
+// ── Buscador estilo Odoo en Órdenes de Compra (2026-12-24) ──────────────────
+// La tabla de OC no tenía NINGÚN filtro: había que leerla entera a ojo para
+// saber qué falta facturar o recibir. Como solo hay decenas de OC, se traen
+// todas y se filtra en cliente (la paginación del servidor a 50 nunca se
+// alcanzaba, y paginando en servidor un filtro solo vería la página actual).
+let _ocTodas = null
+let _ocCtx = { proveedoresMap: {}, carpetaNum: {}, factOC: {}, recOC: {} }
+
+/**
+ * Cuánto se RECIBIÓ físicamente de cada OC (2026-12-24).
+ * Pedido: suma de `detalle_orden_compra.cantidad`.
+ * Recibido: las guías de ingreso de las compras ligadas a esa OC.
+ * Es solo lectura: no escribe nada, solo pinta el avance.
+ * Las compras anuladas no cuentan — su stock nunca entró (o ya se retiró).
+ */
+async function _recepcionOCs(ordenes) {
+  const ids = (ordenes || []).map(o => o.id).filter(Boolean)
+  if (!ids.length) return {}
+  const [detOC, comprasOC] = await Promise.all([
+    query('detalle_orden_compra', {}),
+    query('compras', {})
+  ])
+  const pedido = {}
+  for (const d of (detOC || [])) {
+    if (!ids.includes(d.orden_compra_id)) continue
+    pedido[d.orden_compra_id] = (pedido[d.orden_compra_id] || 0) + (parseFloat(d.cantidad) || 0)
+  }
+  // compra → OC (solo vigentes)
+  const ocDeCompra = {}
+  for (const c of (comprasOC || [])) {
+    if (c.orden_compra_id && ids.includes(c.orden_compra_id) && c.comprobante_anulado !== true) ocDeCompra[c.id] = c.orden_compra_id
+  }
+  const compraIds = Object.keys(ocDeCompra).map(Number)
+  let recibido = {}
+  if (compraIds.length) {
+    const guias = (await query('guias_ingreso_compra', {}) || []).filter(g => compraIds.includes(g.compra_id))
+    const guiaOC = {}
+    for (const g of guias) guiaOC[g.id] = ocDeCompra[g.compra_id]
+    const dets = (await query('detalle_guias_ingreso_compra', {}) || []).filter(d => guiaOC[d.guia_id])
+    for (const d of dets) {
+      const oc = guiaOC[d.guia_id]
+      recibido[oc] = (recibido[oc] || 0) + (parseFloat(d.cantidad) || 0)
+    }
+  }
+  const out = {}
+  for (const id of ids) {
+    const ped = pedido[id] || 0, rec = recibido[id] || 0
+    out[id] = { pedido: ped, recibido: rec, pct: ped > 0 ? Math.min(100, (rec / ped) * 100) : null }
+  }
+  return out
+}
+
+/** Texto del avance de recepción para la celda Estado. */
+function _avanceRecepcion(ocId) {
+  const r = _ocCtx.recOC?.[ocId]
+  if (!r || r.pct == null) return ''
+  const n0 = v => v.toLocaleString('en-US', { maximumFractionDigits: 0 })
+  if (r.pct >= 99.5) return `<br><small style="color:var(--color-success);" title="Pedido ${n0(r.pedido)} · recibido ${n0(r.recibido)}">📦 recibida completa</small>`
+  if (r.recibido <= 0.0001) return `<br><small style="color:var(--text-secondary);" title="Pedido ${n0(r.pedido)}, aún sin guía de ingreso">📦 sin recibir</small>`
+  return `<div title="Pedido ${n0(r.pedido)} · recibido ${n0(r.recibido)}" style="margin-top:3px; height:5px; background:var(--bg-secondary); border-radius:3px; overflow:hidden;"><div style="height:100%; width:${r.pct.toFixed(0)}%; background:var(--color-info,#0369a1);"></div></div><small style="color:var(--text-secondary);">📦 ${r.pct.toFixed(0)} % recibido</small>`
+}
+
+const FILTROS_OC = [
+  { key: 's_borrador',   label: 'Borrador',  grupo: 'estado' },
+  { key: 's_parcial',    label: 'Parcial',   grupo: 'estado' },
+  { key: 's_confirmado', label: 'Facturada / Confirmada', grupo: 'estado' },
+  { key: 's_anulado',    label: 'Anulada',   grupo: 'estado' },
+  { key: 's_cancelado',  label: 'Cancelada', grupo: 'estado' },
+  { key: 'pend_facturar', label: 'Pendientes de facturar', grupo: 'pend', sep: true },
+  { key: 'pend_recibir',  label: '📦 Pendientes de recibir',  grupo: 'pend' },
+  { key: 'recibida_ok',   label: '📦 Recibidas completas',    grupo: 'pend' },
+  { key: 'pi_sin_carpeta', label: 'Proforma sin carpeta asignada', grupo: 'pend' },
+  { key: 'pi_sin_confirmar', label: 'Proforma por confirmar', grupo: 'pend' },
+  { key: 'importacion', label: 'De importación (PI)', grupo: 'tipo', sep: true },
+  { key: 'local',       label: 'Locales',           grupo: 'tipo' },
+  { key: 'PEN', label: 'Soles (PEN)',   grupo: 'moneda', sep: true },
+  { key: 'USD', label: 'Dólares (USD)', grupo: 'moneda' },
+  { key: 'con_carpeta', label: 'Ligadas a una carpeta', grupo: 'extra', sep: true },
+  { key: 'con_anticipo', label: 'Con anticipo pactado', grupo: 'extra' }
+]
+
+const GRUPOS_OC = [
+  { key: 'proveedor', label: 'Proveedor', valor: oc => _ocCtx.proveedoresMap[oc.contact_id] || '(sin proveedor)' },
+  { key: 'estado',    label: 'Estado',    valor: oc => oc.status || 'borrador' },
+  { key: 'moneda',    label: 'Moneda',    valor: oc => oc.currency || 'PEN' },
+  { key: 'empresa',   label: 'Empresa',   valor: oc => textoEmpresa(oc.empresa_id) || '-' },
+  { key: 'mes',       label: 'Mes',       valor: oc => String(oc.fecha || '').slice(0, 7) || '-' },
+  { key: 'tipo',      label: 'Tipo',      valor: oc => oc.es_importacion ? 'Importación (PI)' : 'Local' },
+  { key: 'carpeta',   label: 'Carpeta de importación', valor: oc => oc.carpeta_importacion_id && _ocCtx.carpetaNum[oc.carpeta_importacion_id] != null ? 'Carpeta ' + _ocCtx.carpetaNum[oc.carpeta_importacion_id] : '(sin carpeta)' },
+  { key: 'incoterm',  label: 'Incoterm',  valor: oc => oc.incoterm || '(sin incoterm)' }
+]
+
+const CAMPOS_OC = [
+  ...GRUPOS_OC.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero',   label: 'Número de OC', valor: oc => String(oc.id ?? '') },
+  { key: 'pi',       label: 'N° de proforma del proveedor', valor: oc => oc.numero_proforma_proveedor || '' },
+  { key: 'fecha',    label: 'Fecha',    valor: oc => oc.fecha || '' },
+  { key: 'subtotal', label: 'Subtotal', valor: oc => String(oc.total_subtotal ?? '') },
+  { key: 'igv',      label: 'IGV',      valor: oc => String(oc.total_igv ?? '') },
+  { key: 'total',    label: 'Total',    valor: oc => String(oc.total_oc ?? '') },
+  { key: 'anticipo', label: 'Anticipo %', valor: oc => String(oc.anticipo_porcentaje ?? '') },
+  { key: 'recibido', label: '% recibido', valor: oc => { const r = _ocCtx.recOC?.[oc.id]; return r?.pct == null ? '' : r.pct.toFixed(0) } },
+  { key: 'obs',      label: 'Observaciones', valor: oc => oc.observaciones || '' }
+]
+
+function _testFiltroOC(oc, key) {
+  if (key.startsWith('s_')) return (oc.status || 'borrador') === key.slice(2)
+  switch (key) {
+    case 'pend_facturar':   return !oc.es_importacion && ['borrador', 'parcial'].includes(oc.status || 'borrador')
+    case 'pend_recibir':    { const r = _ocCtx.recOC?.[oc.id]; return !!r && r.pct != null && r.pct < 99.5 && !['anulado','cancelado'].includes(oc.status) }
+    case 'recibida_ok':     { const r = _ocCtx.recOC?.[oc.id]; return !!r && r.pct != null && r.pct >= 99.5 }
+    case 'pi_sin_carpeta':  return !!oc.es_importacion && !oc.carpeta_importacion_id
+    case 'pi_sin_confirmar': return !!oc.es_importacion && (oc.status || 'borrador') === 'borrador'
+    case 'importacion':     return !!oc.es_importacion
+    case 'local':           return !oc.es_importacion
+    case 'PEN': case 'USD': return (oc.currency || 'PEN') === key
+    case 'con_carpeta':     return !!oc.carpeta_importacion_id
+    case 'con_anticipo':    return parseFloat(oc.anticipo_porcentaje || 0) > 0
+    default: return true
+  }
+}
+
+function _textoBusquedaOC(oc) {
+  return `${oc.id} ${_ocCtx.proveedoresMap[oc.contact_id] || ''} ${oc.numero_proforma_proveedor || ''} ${oc.incoterm || ''} ${oc.observaciones || ''}`.toLowerCase()
+}
+
+function _montarBuscadorOC() {
+  montarBuscadorOdoo('ocBuscadorHost', {
+    id: 'oc',
+    placeholder: 'Buscar por N° de OC, proveedor, proforma o incoterm...',
+    filtros: FILTROS_OC,
+    grupos: GRUPOS_OC,
+    campos: CAMPOS_OC,
+    rango: { label: '📅 Órdenes entre', campo: oc => oc.fecha },
+    valoresDe: (key) => {
+      const def = CAMPOS_OC.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const oc of (_ocTodas || [])) { const v = def.valor(oc); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => { _ocPagina = 1; renderOrdenes() }
+  })
+}
+
+const _OC_ANTES = ['empresa', 'numero', 'pi', 'proveedor', 'fecha', 'moneda']
+const _ocGruposAbiertos = new Set()
+
+function _ocHtmlAgrupado(lista, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_OC.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const antes = _OC_ANTES.filter(c => !colStyle('ordenes-compra', c)).length
+  const n2 = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(oc => filaHTML(oc)).join('')
+    const mapa = new Map()
+    for (const oc of filas) {
+      const k = String(def.valor(oc) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(oc)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _ocGruposAbiertos.has(clave)
+      // Subtotal POR MONEDA: las OC de importación van en USD y las locales en
+      // PEN; una sola cifra juntándolas no significa nada.
+      const porMon = {}
+      for (const oc of hijas) {
+        if (['anulado', 'cancelado'].includes(oc.status)) continue
+        const m = oc.currency || 'PEN'
+        porMon[m] = porMon[m] || { sub: 0, igv: 0, tot: 0 }
+        porMon[m].sub += parseFloat(oc.total_subtotal) || 0
+        porMon[m].igv += parseFloat(oc.total_igv) || 0
+        porMon[m].tot += parseFloat(oc.total_oc) || 0
+      }
+      const sim = m => m === 'USD' ? 'US$' : m === 'EUR' ? '€' : 'S/'
+      const mons = Object.entries(porMon).filter(([, v]) => Math.abs(v.tot) > 0.009)
+      const celda = (campo) => mons.map(([m, v]) => `${sim(m)} ${n2(v[campo])}`).join('<br>') || '—'
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._ocToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escCompras(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length} OC)</span>
+        </td>
+        <td data-col-tabla="ordenes-compra" data-col="subtotal" style="white-space:nowrap;${colStyle('ordenes-compra','subtotal') ? ' display:none;' : ''}">${celda('sub')}</td>
+        <td data-col-tabla="ordenes-compra" data-col="igv" style="white-space:nowrap;${colStyle('ordenes-compra','igv') ? ' display:none;' : ''}">${celda('igv')}</td>
+        <td data-col-tabla="ordenes-compra" data-col="total" style="white-space:nowrap;${colStyle('ordenes-compra','total') ? ' display:none;' : ''}"><strong>${celda('tot')}</strong></td>
+        <td data-col-tabla="ordenes-compra" data-col="estado"${colStyle('ordenes-compra','estado')}></td>
+        <td data-col-tabla="ordenes-compra" data-col="carpeta"${colStyle('ordenes-compra','carpeta')}></td>
+        <td></td>
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+window._ocToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _ocGruposAbiertos.has(clave) ? _ocGruposAbiertos.delete(clave) : _ocGruposAbiertos.add(clave)
+  renderOrdenes()
+}
+
 export async function renderOrdenes() {
   try {
     const container = document.getElementById('tabla-oc')
     if (!container) return
 
-    const [{ data: ordenes, total }, proveedores] = await Promise.all([
-      getOrderComprasPage({ pagina: _ocPagina, porPagina: OC_POR_PAGINA }),
+    // Se piden TODAS (porPagina alto): con la paginación del servidor, un
+    // filtro solo habría visto la página en pantalla.
+    const [{ data: _ocCrudas }, proveedores] = await Promise.all([
+      getOrderComprasPage({ pagina: 1, porPagina: 5000 }),
       getSuppliers() // cacheado; para mostrar nombre de proveedor
     ])
+    _ocTodas = _ocCrudas || []
 
-    if (!ordenes || ordenes.length === 0) {
+    if (_ocTodas.length === 0) {
       container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 20px;">Sin órdenes de compra</p>'
       return
     }
+    const ordenesTodas = _ocTodas
 
     let factOC = {}
-    try { factOC = await resumenFacturacionOCs(ordenes) } catch (e) { console.warn('Facturación de OC:', e) }
+    try { factOC = await resumenFacturacionOCs(ordenesTodas) } catch (e) { console.warn('Facturación de OC:', e) }
+    let recOC = {}
+    try { recOC = await _recepcionOCs(ordenesTodas) } catch (e) { console.warn('Recepción de OC:', e) }
     const _estadoOC = (oc) => {
       const f = factOC[oc.id]
-      if (oc.es_importacion) return `<span class="badge badge-${oc.status === 'confirmado' ? 'success' : 'secondary'}">${oc.status === 'confirmado' ? 'Confirmada' : (oc.status || 'borrador')}</span>`
+      if (oc.es_importacion) return `<span class="badge badge-${oc.status === 'confirmado' ? 'success' : 'secondary'}">${oc.status === 'confirmado' ? 'Confirmada' : (oc.status || 'borrador')}</span>${_avanceRecepcion(oc.id)}`
       const lbl = { borrador: ['Borrador', 'secondary'], parcial: ['Parcial', 'warning'], confirmado: ['Facturada', 'success'], anulado: ['Anulada', 'danger'], cancelado: ['Cancelada', 'danger'] }[oc.status] || [oc.status || 'Borrador', 'secondary']
       const barra = oc.status === 'parcial' && f ? `<div title="Facturado sobre el subtotal de la OC" style="margin-top:3px; height:5px; background:var(--bg-secondary); border-radius:3px; overflow:hidden;"><div style="height:100%; width:${f.avance.toFixed(0)}%; background:var(--color-warning);"></div></div><small style="color:var(--text-secondary);">${f.avance.toFixed(0)} % facturado</small>` : ''
       const facs = f?.facturas?.length ? `<br><small style="color:var(--text-secondary); white-space:nowrap;">${f.facturas.map(x => _escCompras(x.num)).join('<br>')}</small>` : ''
-      return `<span class="badge badge-${lbl[1]}">${lbl[0]}</span>${barra}${facs}`
+      return `<span class="badge badge-${lbl[1]}">${lbl[0]}</span>${barra}${facs}${_avanceRecepcion(oc.id)}`
     }
     const carpetaNum = {}
     try { for (const c of (await query('carpetas_importacion', {})) || []) carpetaNum[c.id] = c.numero_carpeta } catch (_) {}
     const proveedoresMap = {}
     proveedores.forEach(p => { proveedoresMap[p.id] = p.nombre || 'Sin nombre' })
 
-    const totalPaginas = Math.max(1, Math.ceil(total / OC_POR_PAGINA))
-    const inicio = (_ocPagina - 1) * OC_POR_PAGINA
-    const paginador = `
+    _ocCtx = { proveedoresMap, carpetaNum, factOC, recOC }
+    _montarBuscadorOC()
+    const estOC = estadoBuscador('oc')
+    const qOC = String(estOC.texto || '').trim().toLowerCase()
+    let listaOC = aplicarFiltros('oc', ordenesTodas, (oc, k) => _testFiltroOC(oc, k))
+    if (qOC) listaOC = listaOC.filter(oc => _textoBusquedaOC(oc).includes(qOC))
+
+    if (listaOC.length === 0) {
+      container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 20px;">Sin órdenes para los filtros seleccionados</p>'
+      return
+    }
+
+    // Agrupar y paginar se contradicen: un grupo partido en dos páginas da
+    // subtotales falsos. Con agrupación se muestra todo.
+    const total = listaOC.length
+    const agrupadoOC = estOC.grupos.length > 0
+    const totalPaginas = agrupadoOC ? 1 : Math.max(1, Math.ceil(total / OC_POR_PAGINA))
+    if (_ocPagina > totalPaginas) _ocPagina = totalPaginas
+    if (_ocPagina < 1) _ocPagina = 1
+    const inicio = agrupadoOC ? 0 : (_ocPagina - 1) * OC_POR_PAGINA
+    const ordenes = agrupadoOC ? listaOC : listaOC.slice(inicio, inicio + OC_POR_PAGINA)
+    const paginador = agrupadoOC ? `
+      <div style="padding:12px 16px; color:var(--text-secondary); font-size:0.85rem;">
+        Agrupado: se muestran las ${total} órdenes del filtro (sin paginar, para que los subtotales cuadren).
+      </div>` : `
       <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px;">
         <span style="color:var(--text-secondary); font-size:0.85rem;">
           Mostrando ${inicio + 1}–${inicio + ordenes.length} de ${total} órdenes
@@ -99,8 +334,9 @@ export async function renderOrdenes() {
         </thead>
         <tbody>
     `
-    ordenes.forEach(oc => {
-      html += `
+    // Una fila <tr>. Separada para reusarla al agrupar (2026-12-24).
+    const _ocFilaHTML = (oc) => {
+      return `
         <tr>
           <td data-col-tabla="ordenes-compra" data-col="empresa"${colStyle('ordenes-compra','empresa')}>${badgeEmpresa(oc.empresa_id)}</td>
           <td data-col-tabla="ordenes-compra" data-col="numero"${colStyle('ordenes-compra','numero')}><strong>${oc.id}</strong></td>
@@ -125,7 +361,11 @@ export async function renderOrdenes() {
           ])}</td>
         </tr>
       `
-    })
+    }
+
+    html += agrupadoOC
+      ? _ocHtmlAgrupado(listaOC, estOC.grupos, _ocFilaHTML)
+      : ordenes.map(_ocFilaHTML).join('')
 
     html += '</tbody></table>' + paginador
     container.innerHTML = html
@@ -291,7 +531,7 @@ window.completarProformaOC = async function (id) {
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary" onclick="closeModal('modal-completar-pi')">Cancelar</button>
-          <button class="btn btn-primary" onclick="window.guardarCompletarPI()">💾 Guardar</button>
+          <button class="btn btn-primary" onclick="window.conCarga(this, window.guardarCompletarPI)">💾 Guardar</button>
         </div>
       </div>
     </div>`)
@@ -754,6 +994,32 @@ window.guardarOC = async function () {
     if (_ocCompraOrigenId) {
       const enlazado = await updateCompra(_ocCompraOrigenId, { orden_compra_id: ocGuardada.id })
       if (!enlazado) showToast('Proforma creada, pero no se pudo enlazar con la compra. Revisa el SQL 92.', 'warning')
+
+      // 2026-12-21 · La carpeta también tiene que apuntar a la PI.
+      // Caso real (carpeta 6): la carpeta nació de un CI SIN proforma, así que
+      // `carpetas_importacion.orden_compra_id` quedó NULL. Después se generó la
+      // PI con «Generar Proforma (PI)», que solo enlazaba la COMPRA — y la
+      // Hoja de costeo busca la PI justamente por `carpeta.orden_compra_id`
+      // (ver modeloHojaCosteo), así que seguía mostrando "—" aunque la PI
+      // existiera y estuviera confirmada.
+      // Se busca la carpeta por los dos caminos posibles: la que la compra
+      // declara (compras.carpeta_importacion_id) o la que nació de esa compra
+      // (carpetas_importacion.compra_origen_id).
+      try {
+        const compraOrigen = await getCompraById(_ocCompraOrigenId)
+        let carpeta = compraOrigen?.carpeta_importacion_id
+          ? ((await query('carpetas_importacion', { id: compraOrigen.carpeta_importacion_id })) || [])[0]
+          : null
+        if (!carpeta) carpeta = ((await query('carpetas_importacion', { compra_origen_id: _ocCompraOrigenId })) || [])[0]
+        if (carpeta && !carpeta.orden_compra_id) {
+          const ok = await updateRecord('carpetas_importacion', carpeta.id, { orden_compra_id: ocGuardada.id })
+          if (ok) showToast(`PI enlazada a la carpeta ${carpeta.numero_carpeta || carpeta.id} ✅`, 'success')
+          else showToast('La PI se creó pero no se pudo enlazar a su carpeta de importación', 'warning')
+        }
+      } catch (e) {
+        console.warn('No se pudo enlazar la PI a la carpeta:', e)
+      }
+
       _ocCompraOrigenId = null
       if (typeof renderCompras === 'function') renderCompras()
     }

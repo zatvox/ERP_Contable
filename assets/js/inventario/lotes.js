@@ -2,17 +2,180 @@
 // inventario/lotes.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { colStyle } from '../col-menu.js?v=25'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=25'
-import { getItems, getLotes, getLoteById, addLote, updateLote, deleteLote } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { colStyle } from '../col-menu.js?v=34'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=34'
+import { getItems, getLotes, getLoteById, addLote, updateLote, deleteLote, getCategorias, getMarcas } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
 
 // ============================================================================
 // LOTES
 // ============================================================================
 
 let _loteLista = null // caché: se trae una vez y la búsqueda filtra en memoria
+
+// ── Buscador estilo Odoo en Lotes (2026-12-24) ──────────────────────────────
+// OJO: lotes.cantidad es el stock QUE QUEDA, no lo que ingresó. Los subtotales
+// de abajo se leen como "stock actual", no como cantidad recibida.
+let _prodMapLotes = {}
+// items solo guarda categoria_id y marca_id: sin estos mapas, agrupar por
+// categoría mandaba TODO a "(sin categoría)" (2026-12-24).
+let _catMapLotes = {}, _marMapLotes = {}
+
+const FILTROS_LOTES = [
+  { key: 'con_stock', label: 'Con stock', grupo: 'stock' },
+  { key: 'sin_stock', label: 'Agotados (stock 0)', grupo: 'stock' },
+  { key: 'vencidos',   label: 'Vencidos',             grupo: 'venc', sep: true },
+  { key: 'por_vencer', label: 'Vencen en 30 días',    grupo: 'venc' },
+  { key: 'sin_venc',   label: 'Sin fecha de vencimiento', grupo: 'venc' },
+  { key: 'USD', label: 'Costo en dólares', grupo: 'moneda', sep: true },
+  { key: 'PEN', label: 'Costo en soles',   grupo: 'moneda' },
+  { key: 'de_importacion', label: 'De carpeta de importación', grupo: 'imp', sep: true },
+  { key: 'costo_pendiente', label: 'Costo final pendiente de aplicar', grupo: 'imp' },
+  { key: 'con_costo_real',  label: 'Con costo real aplicado',          grupo: 'imp' },
+  { key: 'sin_pv',     label: 'Sin precio de lista', grupo: 'otros', sep: true },
+  { key: 'con_partida', label: 'Con código de partida', grupo: 'otros' }
+]
+
+const GRUPOS_LOTES = [
+  { key: 'categoria', label: 'Categoría',  valor: l => _catMapLotes[_prodMapLotes[l.item_id]?.categoria_id] || '(sin categoría)' },
+  { key: 'producto',  label: 'Producto',   valor: l => _prodMapLotes[l.item_id]?.nombre || '(sin producto)' },
+  { key: 'marca',     label: 'Marca',      valor: l => _marMapLotes[_prodMapLotes[l.item_id]?.marca_id] || '(sin marca)' },
+  { key: 'empresa',   label: 'Empresa',    valor: l => textoEmpresa(l.empresa_id) || '-' },
+  { key: 'partida',   label: 'Partida',    valor: l => l.codigo_partida || '(sin partida)' },
+  { key: 'unidad',    label: 'Unidad de medida', valor: l => l.unidad_medida || '-' },
+  { key: 'moneda',    label: 'Moneda del costo', valor: l => l.moneda || 'PEN' },
+  { key: 'carpeta',   label: 'Carpeta de importación', valor: l => l.carpeta_importacion_id ? `Carpeta ${l.carpeta_importacion_id}` : '(sin carpeta)' }
+]
+
+const CAMPOS_LOTES = [
+  ...GRUPOS_LOTES.map(g => ({ key: g.key, label: g.label, valor: g.valor })),
+  { key: 'numero_lote', label: 'N° de lote', valor: l => l.numero_lote || '' },
+  { key: 'sku',         label: 'Código / SKU', valor: l => _prodMapLotes[l.item_id]?.sku || '' },
+  { key: 'cantidad',    label: 'Stock actual', valor: l => String(l.cantidad ?? '') },
+  { key: 'unidades',    label: 'N° de unidades', valor: l => String(l.cantidad_unidades ?? '') },
+  { key: 'peso_unidad', label: 'Peso por unidad', valor: l => String(l.peso_por_unidad ?? '') },
+  { key: 'costo_unit',  label: 'Costo unitario',  valor: l => String(l.costo_unitario ?? '') },
+  { key: 'costo_real',  label: 'Costo real',      valor: l => String(l.costo_real ?? '') },
+  { key: 'costo_comercial', label: 'Costo comercial', valor: l => String(l.costo_comercial ?? '') },
+  { key: 'pv_lista',    label: 'PV de lista',     valor: l => String(l.precio_lista ?? '') },
+  { key: 'vencimiento', label: 'Fecha de vencimiento', valor: l => l.fecha_vencimiento || '' }
+]
+
+function _testFiltroLote(l, key) {
+  const cant = parseFloat(l.cantidad) || 0
+  const fv = l.fecha_vencimiento
+  const dias = fv ? Math.ceil((new Date(fv) - new Date()) / 86400000) : null
+  switch (key) {
+    case 'con_stock': return cant > 0.0001
+    case 'sin_stock': return cant <= 0.0001
+    case 'vencidos':   return dias != null && dias < 0
+    case 'por_vencer': return dias != null && dias >= 0 && dias <= 30
+    case 'sin_venc':   return !fv
+    case 'USD': case 'PEN': return (l.moneda || 'PEN') === key
+    case 'de_importacion':  return !!l.carpeta_importacion_id
+    case 'costo_pendiente': return !!l.carpeta_importacion_id && l.costo_real == null
+    case 'con_costo_real':  return l.costo_real != null
+    case 'sin_pv':       return !(parseFloat(l.precio_lista) > 0)
+    case 'con_partida':  return !!String(l.codigo_partida || '').trim()
+    default: return true
+  }
+}
+
+function _textoBusquedaLote(l) {
+  const p = _prodMapLotes[l.item_id]
+  return `${l.numero_lote || ''} ${textoEmpresa(l.empresa_id)} ${l.codigo_partida || ''} ${p?.nombre || ''} ${p?.sku || ''}`.toLowerCase()
+}
+
+function _montarBuscadorLotes() {
+  montarBuscadorOdoo('lotesBuscadorHost', {
+    id: 'lotes',
+    placeholder: 'Buscar por N° de lote, partida, producto o SKU...',
+    filtros: FILTROS_LOTES,
+    grupos: GRUPOS_LOTES,
+    campos: CAMPOS_LOTES,
+    rango: { label: '📅 Vencen entre', campo: l => l.fecha_vencimiento },
+    valoresDe: (key) => {
+      const def = CAMPOS_LOTES.find(x => x.key === key)
+      if (!def) return []
+      const set = new Set()
+      for (const l of (_loteLista || [])) { const v = def.valor(l); if (v != null && String(v).trim()) set.add(String(v)) }
+      return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+    },
+    onCambiar: () => window.filtrarLotes()
+  })
+}
+
+const _LOTES_ANTES = ['empresa', 'numero_lote', 'partida', 'codigo', 'producto']
+const _LOTES_RESTO = ['peso_unidad', 'costo_unit', 'costo_total', 'costo_cif', 'costo_real', 'costo_comercial', 'pv_lista', 'vencimiento', 'dias_restantes']
+const _lotesGruposAbiertos = new Set()
+
+function _lotesHtmlAgrupado(lista, claves, filaHTML) {
+  const defs = claves.map(k => GRUPOS_LOTES.find(g => g.key === k)).filter(Boolean)
+  if (!defs.length) return ''
+  const vis = cols => cols.filter(c => !colStyle('lotes', c)).length
+  const antes = vis(_LOTES_ANTES), resto = vis(_LOTES_RESTO)
+  const n2 = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const nodo = (filas, nivel, prefijo) => {
+    const def = defs[nivel]
+    if (!def) return filas.map(l => filaHTML(l)).join('')
+    const mapa = new Map()
+    for (const l of filas) {
+      const k = String(def.valor(l) ?? '-')
+      if (!mapa.has(k)) mapa.set(k, [])
+      mapa.get(k).push(l)
+    }
+    let out = ''
+    for (const [etiqueta, hijas] of [...mapa.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))) {
+      const clave = `${prefijo}/${def.key}=${etiqueta}`
+      const abierto = _lotesGruposAbiertos.has(clave)
+      // Stock que QUEDA, no lo recibido. Se suma POR UNIDAD DE MEDIDA: los
+      // lotes mezclan KG y UND, y una sola cifra juntándolos no significa
+      // nada — mismo criterio que los subtotales por moneda (2026-12-24).
+      const porUni = {}
+      for (const l of hijas) {
+        // Se usa la unidad del PRODUCTO, no la del lote: hay lotes marcados
+        // 'UND' cuya cantidad está en KG, y el stock por producto (y todo el
+        // resto del ERP) los suma como una sola unidad. Tomar la del lote
+        // partía el subtotal en dos cifras que no cuadraban con Productos.
+        const u = _prodMapLotes[l.item_id]?.unidad_medida || l.unidad_medida || '—'
+        porUni[u] = (porUni[u] || 0) + (parseFloat(l.cantidad) || 0)
+      }
+      const unids = hijas.reduce((t, l) => t + (parseFloat(l.cantidad_unidades) || 0), 0)
+      // Se descartan las unidades cuyo subtotal es 0 (lotes agotados): si no,
+      // un grupo con todo su stock en KG mostraba igual un "0.00 UND" al lado.
+      const todas = Object.entries(porUni).sort((a, b) => b[1] - a[1])
+      const conSaldo = todas.filter(([, v]) => Math.abs(v) > 0.0001)
+      const entradas = conSaldo.length ? conSaldo : todas.slice(0, 1)
+      const mezcla = entradas.length > 1
+      out += `<tr class="vg-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+                  onclick="window._lotesToggleGrupo('${encodeURIComponent(clave)}')">
+        <td colspan="${antes}" style="padding-left:${8 + nivel * 16}px;">
+          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>
+          ${_escLote(etiqueta)} <span style="font-weight:400; color:var(--text-secondary);">(${hijas.length} lote${hijas.length === 1 ? '' : 's'})</span>
+          ${mezcla ? `<span style="font-weight:400; color:var(--text-secondary); margin-left:10px; font-size:0.78rem;" title="El stock se desglosa por unidad de medida porque sumarlas juntas no significa nada">${entradas.map(([u]) => _escLote(u)).join(' + ')}</span>` : ''}
+        </td>
+        <td data-col-tabla="lotes" data-col="stock" style="text-align:center; white-space:nowrap;${colStyle('lotes','stock') ? ' display:none;' : ''}"
+            title="Stock actual del grupo (lo que queda, no lo que ingresó)">${entradas.map(([, v]) => n2(v)).join('<br>')}</td>
+        <td data-col-tabla="lotes" data-col="unidad" style="text-align:center; white-space:nowrap;${colStyle('lotes','unidad') ? ' display:none;' : ''}">${entradas.map(([u]) => _escLote(u)).join('<br>')}</td>
+        <td data-col-tabla="lotes" data-col="unidades" style="text-align:center;${colStyle('lotes','unidades') ? ' display:none;' : ''}">${unids ? n2(unids) : ''}</td>
+        ${'<td></td>'.repeat(resto)}
+      </tr>`
+      if (abierto) out += nodo(hijas, nivel + 1, clave)
+    }
+    return out
+  }
+  return nodo(lista, 0, '')
+}
+
+const _escLote = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+window._lotesToggleGrupo = function (claveEnc) {
+  const clave = decodeURIComponent(claveEnc)
+  _lotesGruposAbiertos.has(clave) ? _lotesGruposAbiertos.delete(clave) : _lotesGruposAbiertos.add(clave)
+  window.filtrarLotes()
+}
 
 export async function renderLotes(forzar = false) {
   try {
@@ -29,20 +192,21 @@ export async function renderLotes(forzar = false) {
     }
 
     // Mapa de productos para no golpear la BD por cada lote (N+1)
-    const productos = await getItems()
+    const [productos, _cats, _marcas] = await Promise.all([getItems(), getCategorias(), getMarcas()])
     const prodMap = {}
     productos.forEach(p => { prodMap[p.id] = p })
+    _catMapLotes = {}; for (const c of (_cats || [])) _catMapLotes[c.id] = c.nombre
+    _marMapLotes = {}; for (const m of (_marcas || [])) _marMapLotes[m.id] = m.nombre
 
     // Búsqueda en vivo (contiene, sobre la lista ya cacheada) por N° de
     // lote, código de partida o nombre del producto — igual que en
     // Productos/Proveedores.
-    const busqueda = (document.getElementById('buscarLote')?.value || '').trim().toLowerCase()
-    const lotes = busqueda
-      ? _loteLista.filter(l => {
-          const nombreProd = prodMap[l.item_id]?.nombre || ''
-          return `${l.numero_lote || ''} ${textoEmpresa(l.empresa_id)} ${l.codigo_partida || ''} ${nombreProd}`.toLowerCase().includes(busqueda)
-        })
-      : _loteLista
+    _prodMapLotes = prodMap
+    _montarBuscadorLotes()
+    const est = estadoBuscador('lotes')
+    const busqueda = String(est.texto || '').trim().toLowerCase()
+    let lotes = aplicarFiltros('lotes', _loteLista, (l, k) => _testFiltroLote(l, k))
+    if (busqueda) lotes = lotes.filter(l => _textoBusquedaLote(l).includes(busqueda))
 
     if (lotes.length === 0) {
       container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 20px;">Sin resultados para la búsqueda</p>'
@@ -77,7 +241,8 @@ export async function renderLotes(forzar = false) {
 
     const hoy = new Date()
 
-    for (const lote of lotes) {
+    // Una fila <tr>. Separada para reusarla al agrupar (2026-12-24).
+    const _loteFilaHTML = (lote) => {
       const prod = prodMap[lote.item_id]
       const cantidad = parseFloat(lote.cantidad) || 0
       const costoUnit = parseFloat(lote.costo_unitario) || 0
@@ -97,7 +262,7 @@ export async function renderLotes(forzar = false) {
 
       const pesoPorUnidad = lote.peso_por_unidad != null ? parseFloat(lote.peso_por_unidad) : null
 
-      html += `
+      return `
         <tr>
           <td data-col-tabla="lotes" data-col="empresa"${colStyle('lotes','empresa')}>${badgeEmpresa(lote.empresa_id)}</td>
           <td data-col-tabla="lotes" data-col="numero_lote"${colStyle('lotes','numero_lote')}><strong>${lote.numero_lote || '-'}</strong></td>
@@ -119,6 +284,10 @@ export async function renderLotes(forzar = false) {
         </tr>
       `
     }
+
+    html += est.grupos.length
+      ? _lotesHtmlAgrupado(lotes, est.grupos, _loteFilaHTML)
+      : lotes.map(_loteFilaHTML).join('')
 
     html += '</tbody></table>'
     container.innerHTML = html

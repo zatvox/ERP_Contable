@@ -42,18 +42,18 @@
 //   Base legal del monto deducible: comprobantes_retencion.retencion_pen.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=25'
-import { showToast, formatNumber, fechaDMY, numComp } from './helpers.js?v=25'
-import { addCobro, deleteCobro, updateCobro, getAdjuntos, subirAdjuntos } from './supabase-data.js?v=25'
-import { getCurrentUser } from './auth-supabase.js?v=25'
-import { tcDelDia, marcarTC } from './shared/tc-fecha.js?v=25'
+import { supabase } from './supabase-client.js?v=34'
+import { showToast, formatNumber, fechaDMY, numComp } from './helpers.js?v=34'
+import { addCobro, deleteCobro, updateCobro, getAdjuntos, subirAdjuntos } from './supabase-data.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=34'
+import { tcDelDia, marcarTC } from './shared/tc-fecha.js?v=34'
 
 let C = null
 let _st = null
 const $ = id => document.getElementById(id)
 const _r2 = n => Math.round((parseFloat(n) || 0) * 100) / 100
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const _hoy = () => new Date().toISOString().slice(0, 10)
+const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // Lima, no UTC (2026-12-24): con toISOString, un registro hecho después de las 19:00 quedaba fechado al día siguiente.
 const MIN_PEN = 700            // R.S. 037-2002: no se retiene hasta S/ 700
 const _normNum = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0     // 0023464 → 23464
 const _nCRE = (serie, numero) => `${String(serie || '').toUpperCase()}-${numero}`

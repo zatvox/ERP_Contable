@@ -99,6 +99,27 @@ def verificar():
                 faltan.append((os.path.relpath(ruta, RAIZ), m.group(0)[:90]))
     return faltan
 
+def versiones_mezcladas(esperada=None):
+    """Referencias versionadas con un ?v= distinto al esperado.
+
+    El verificador original solo buscaba referencias SIN versión. Pero una
+    referencia con la versión VIEJA pasa ese chequeo y produce exactamente el
+    problema que el versionado quiere evitar: el mismo módulo cargado dos
+    veces, con dos estados separados y sin un solo error en consola.
+    Pasó el 2026-12-24 — imports nuevos escritos a mano con ?v=27 mientras el
+    resto del sistema iba en 28.
+    """
+    esperada = esperada if esperada is not None else leer_version()
+    rx = re.compile(r"(?<!https:)(?<!http:)[\w./-]+\.(?:js|css)\?v=(\d+)")
+    malas = []
+    for ruta in archivos():
+        with open(ruta, encoding='utf-8') as fh:
+            txt = fh.read()
+        for m in rx.finditer(txt):
+            if int(m.group(1)) != esperada:
+                malas.append((os.path.relpath(ruta, RAIZ), m.group(0)[:90], m.group(1)))
+    return malas
+
 def leer_version():
     try:
         with open(ESTADO, encoding='utf-8') as fh:
@@ -115,7 +136,16 @@ if __name__ == '__main__':
             for r, t in faltan[:40]:
                 print(f'   {r}: {t}')
             sys.exit(1)
-        print(f'OK · versión actual: {leer_version()} · no quedó ninguna referencia sin versionar')
+        mezcladas = versiones_mezcladas()
+        if mezcladas:
+            vs = sorted({x[2] for x in mezcladas})
+            print(f'MEZCLADAS: {len(mezcladas)} referencia(s) en versión {", ".join(vs)} cuando la actual es {leer_version()}.')
+            print('El mismo módulo cargado con dos ?v= distintos se instancia DOS veces.')
+            for r, t, _ in mezcladas[:40]:
+                print(f'   {r}: {t}')
+            print('Arreglo: correr «python versionar.py» para unificar todo.')
+            sys.exit(1)
+        print(f'OK · versión {leer_version()} · todas las referencias versionadas y en la misma versión')
         sys.exit(0)
 
     v = int(args[0]) if args and args[0].isdigit() else leer_version() + 1
@@ -129,4 +159,10 @@ if __name__ == '__main__':
         for r, t in faltan[:20]:
             print(f'   {r}: {t}')
         sys.exit(1)
-    print('Verificado: no quedó ninguna referencia local sin versionar.')
+    mezcladas = versiones_mezcladas(v)
+    if mezcladas:
+        print(f'OJO: {len(mezcladas)} referencia(s) quedaron en otra versión:')
+        for r, t, _ in mezcladas[:20]:
+            print(f'   {r}: {t}')
+        sys.exit(1)
+    print(f'Verificado: todas las referencias locales en v={v}, sin versiones mezcladas.')

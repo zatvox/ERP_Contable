@@ -1,4 +1,5 @@
-import { fechaDMY } from './helpers.js?v=25'
+import { hoyLima } from './shared/fecha-lima.js?v=34'
+import { fechaDMY } from './helpers.js?v=34'
 // ============================================================================
 // ANULACION.JS — Anulación de comprobantes (ventas, compras y guías)
 // ============================================================================
@@ -16,7 +17,7 @@ import { fechaDMY } from './helpers.js?v=25'
 // asiento) los define cada módulo y se pasan como callback `onConfirmar`.
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=25'
+import { getCurrentUser } from './auth-supabase.js?v=34'
 
 export const ESTADO_COMPROBANTE = {
   VALIDO:        '1',   // anotación que corresponde al periodo
@@ -135,7 +136,7 @@ export function abrirModalAnulacion(opciones) {
   }
 
   const fecha = document.getElementById('anulFecha')
-  if (fecha) fecha.value = new Date().toISOString().split('T')[0]
+  if (fecha) fecha.value = hoyLima()
   const motivo = document.getElementById('anulMotivo')
   if (motivo) motivo.value = ''
   const chk = document.getElementById('anulConfirmo')

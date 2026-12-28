@@ -1,18 +1,18 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // ventas/guias-despacho-detalle.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { getLoteById, getItemById, getVentaById, getDetalleVentas, getAlmacenes, getUbicaciones, getGuiasDespachoVenta, getGuiaDespachoVentaById, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta } from '../supabase-data.js?v=25'
-import { showToast, formatQty } from '../helpers.js?v=25'
-import { estaAnulado } from '../anulacion.js?v=25'
-import { _renderLineasGuiaSoloLectura, _numGuiaDespacho, _prepararDestinoGuia, _claveReserva } from './guias-despacho-form.js?v=25'
-import { _refrescarStockLoteEnVivo } from './helpers.js?v=25'
-import { _esc, _zonas } from './init.js?v=25'
-import { _guiaEstaVigente, _setEv, _valEv } from './ventas-editar.js?v=25'
-import { montarConexiones } from '../shared/detalle-conectado.js?v=25'
-import { prefillLlegada } from './guia-llegada.js?v=25'   // dirección de entrega (SQL 136)
+import { S } from './state.js?v=34'
+import { getLoteById, getItemById, getVentaById, getDetalleVentas, getAlmacenes, getUbicaciones, getGuiasDespachoVenta, getGuiaDespachoVentaById, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta } from '../supabase-data.js?v=34'
+import { showToast, formatQty } from '../helpers.js?v=34'
+import { estaAnulado } from '../anulacion.js?v=34'
+import { _renderLineasGuiaSoloLectura, _numGuiaDespacho, _prepararDestinoGuia, _claveReserva } from './guias-despacho-form.js?v=34'
+import { _refrescarStockLoteEnVivo } from './helpers.js?v=34'
+import { _esc, _zonas } from './init.js?v=34'
+import { _guiaEstaVigente, _setEv, _valEv } from './ventas-editar.js?v=34'
+import { montarConexiones } from '../shared/detalle-conectado.js?v=34'
+import { prefillLlegada } from './guia-llegada.js?v=34'   // dirección de entrega (SQL 136)
 
 /**
  * Abre el mismo modal de "Nueva Guía de Despacho" pero precargado con los

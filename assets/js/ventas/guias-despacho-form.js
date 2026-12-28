@@ -1,24 +1,25 @@
-import { fechaDMY } from '../helpers.js?v=25'
+import { hoyLima } from '../shared/fecha-lima.js?v=34'
+import { fechaDMY } from '../helpers.js?v=34'
 // ============================================================================
 // ventas/guias-despacho-form.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=25'
-import { supabase } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { getCustomers, getLotes, getLoteById, updateLote, getVentas, getVentaById, getDetalleVentas, updateDetalleVenta, getAlmacenes, getStockUbicaciones, updateStockUbicacion, deleteStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, addGuiaDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, addDetalleGuiaDespachoVenta, deleteDetalleGuiaDespachoVenta, getLoteBultosDisponiblesZona, updateLoteBulto, recalcularLoteDesdeBultos, getKardexDeGuia } from '../supabase-data.js?v=25'
-import { showToast, formatQty } from '../helpers.js?v=25'
-import { getUbicaciones, getKardexByVenta, deleteGuiaDespachoVenta } from '../supabase-data.js?v=25'
-import { estaAnulado } from '../anulacion.js?v=25'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=25'
-import { _invalidarCacheVentas } from './anulacion.js?v=25'
-import { _recalcularEstadoDespachoVenta, _revertirStockGuiaDespacho, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=25'
-import { _refrescarStockLoteEnVivo } from './helpers.js?v=25'
-import { _almacenes, _zonas } from './init.js?v=25'
-import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=25'
-import { renderVentas } from './ventas-lista.js?v=25'
-import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=25'   // dirección de entrega (SQL 136)
-import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=25'
+import { S } from './state.js?v=34'
+import { supabase } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { getCustomers, getLotes, getLoteById, updateLote, getVentas, getVentaById, getDetalleVentas, updateDetalleVenta, getAlmacenes, getStockUbicaciones, updateStockUbicacion, deleteStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, addGuiaDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, addDetalleGuiaDespachoVenta, deleteDetalleGuiaDespachoVenta, getLoteBultosDisponiblesZona, updateLoteBulto, recalcularLoteDesdeBultos, getKardexDeGuia } from '../supabase-data.js?v=34'
+import { showToast, formatQty } from '../helpers.js?v=34'
+import { getUbicaciones, getKardexByVenta, deleteGuiaDespachoVenta } from '../supabase-data.js?v=34'
+import { estaAnulado } from '../anulacion.js?v=34'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=34'
+import { _invalidarCacheVentas } from './anulacion.js?v=34'
+import { _recalcularEstadoDespachoVenta, _revertirStockGuiaDespacho, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=34'
+import { _refrescarStockLoteEnVivo } from './helpers.js?v=34'
+import { _almacenes, _zonas } from './init.js?v=34'
+import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=34'
+import { renderVentas } from './ventas-lista.js?v=34'
+import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=34'   // dirección de entrega (SQL 136)
+import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=34'
 export { _numGuiaDespacho }
 
 
@@ -256,7 +257,7 @@ window.abrirModalNuevaGuiaDespacho = async function (ventaIdPre = null) {
     _numGuiaDespacho()?.bloquear(false)
     const _hint = document.getElementById('gdNumeroGuiaInfo'); if (_hint) _hint.textContent = ''
     document.getElementById('gdInfoVenta').style.display = 'none'
-    document.getElementById('gdFechaGuia').value = new Date().toISOString().split('T')[0]
+    document.getElementById('gdFechaGuia').value = hoyLima()
     document.getElementById('tabla-detalle-guia-despacho').innerHTML =
       '<p style="text-align:center; color:var(--text-secondary); padding:20px;">Selecciona una venta para ver sus productos pendientes.</p>'
     const aviso = document.getElementById('gd-edicion-aviso')
@@ -356,7 +357,7 @@ window.onSeleccionarVentaGuiaDespacho = async function () {
 
     // NC de la venta (2026-11-28): lo devuelto/anulado ya no se despacha
     let _redNC = { porDetalle: {} }
-    try { _redNC = await (await import('./despacho-nc.js?v=25')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
+    try { _redNC = await (await import('./despacho-nc.js?v=34')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
 
     S._guiaDespachoLineas = (detalles || [])
       .map(d => {
@@ -597,23 +598,31 @@ export function _renderTablaDetalleGuiaDespacho() {
     const colorTotal = Math.abs(totalDespachando - l.cantidad_pendiente) < 0.0001 ? 'var(--color-success)' : 'var(--color-warning)'
 
     html += `
-      <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); margin-bottom:14px; padding:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong>${l.sku ? '(' + l.sku + ') ' : ''}${l.nombre}</strong>
-          <span style="font-size:0.85rem;">
-            Vendido: ${formatQty(l.cantidad_vendida)} ${l.unidad_medida || ''} &nbsp;|&nbsp;
-            Ya despachado: ${formatQty(l.cantidad_despachada_previa)} &nbsp;|&nbsp;
-            Pendiente: ${formatQty(l.cantidad_pendiente)} &nbsp;|&nbsp;
-            Despachando ahora: <strong style="color:${colorTotal};">${formatQty(totalDespachando)}</strong>
-            ${l.despachos.every(d => !d.esPesoVariable) ? `&nbsp;<button type="button" class="btn btn-small btn-secondary" onclick="window.despacharLineaGuia(${idx}, 'todo')" title="Despachar todo lo pendiente de esta línea">Todo</button>
-            <button type="button" class="btn btn-small btn-secondary" onclick="window.despacharLineaGuia(${idx}, 'nada')" title="No despachar esta línea en esta guía (queda pendiente para otra guía)">Nada</button>` : ''}
+      <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); margin-bottom:10px; padding:8px 10px;">
+        <!-- Cabecera compacta (2026-12-22): el nombre ya no va en <strong> grande
+             y el resumen se lee en una sola línea con los botones al final. -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
+          <span style="font-size:0.88rem; font-weight:600; flex:1; min-width:200px;">${l.sku ? '<span style="color:var(--text-secondary); font-weight:400;">(' + l.sku + ')</span> ' : ''}${l.nombre}</span>
+          <span style="font-size:0.78rem; color:var(--text-secondary); display:flex; align-items:center; gap:6px; white-space:nowrap;">
+            <span>Vendido <b style="color:var(--text-primary);">${formatQty(l.cantidad_vendida)}</b> ${l.unidad_medida || ''}</span>
+            <span>· Desp. ${formatQty(l.cantidad_despachada_previa)}</span>
+            <span>· Pend. ${formatQty(l.cantidad_pendiente)}</span>
+            <span>· Ahora <b style="color:${colorTotal};">${formatQty(totalDespachando)}</b></span>
+            ${l.despachos.every(d => !d.esPesoVariable) ? `<button type="button" class="btn btn-small btn-secondary" style="padding:2px 8px;" onclick="window.despacharLineaGuia(${idx}, 'todo')" title="Despachar todo lo pendiente de esta línea">Todo</button>
+            <button type="button" class="btn btn-small btn-secondary" style="padding:2px 8px;" onclick="window.despacharLineaGuia(${idx}, 'nada')" title="No despachar esta línea en esta guía (queda pendiente para otra guía)">Nada</button>` : ''}
           </span>
         </div>
         <div style="overflow-x:auto;">
-        <table style="min-width:760px;">
+        <!-- Anchos fijos: lo que sobraba en Zona y Unidad se le dio al N° de
+             lote, que es el campo cuyo texto se cortaba (2026-12-22). -->
+        <table style="min-width:900px; width:100%; table-layout:fixed;" class="gd-tabla-lineas">
+          <colgroup>
+            <col style="width:92px;"><col style="width:58px;"><col style="width:76px;"><col style="width:86px;">
+            <col style="width:170px;"><col><col style="width:40px;">
+          </colgroup>
           <thead>
             <tr>
-              <th>Cantidad (${l.unidad_medida || 'KG'}) *</th><th>Unidad</th><th>Peso x Unid.</th><th>N° de Unidades</th>
+              <th>Cant. (${l.unidad_medida || 'KG'}) *</th><th>Unid.</th><th>Peso x U.</th><th>N° Unid.</th>
               <th>Almacén / Zona *</th><th>N° de Lote *</th><th></th>
             </tr>
           </thead>
@@ -647,14 +656,14 @@ export function _renderTablaDetalleGuiaDespacho() {
       const soloLectura = desp.esPesoVariable
       html += `
         <tr>
-          <td><input type="number" id="gd-${idx}-${subIdx}-cantidad" value="${desp.cantidad}" step="0.01" min="0" style="width:100px;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarCantidadDespachoGuia(${idx}, ${subIdx})"></td>
-          <td><input type="text" id="gd-${idx}-${subIdx}-unidadmedida" value="${l.unidad_medida || ''}" readonly size="4" style="width:auto; max-width:60px; background:var(--bg-primary); color:var(--text-secondary);"></td>
-          <td><input type="text" id="gd-${idx}-${subIdx}-pesounidad" value="${pesoPorUnidad ? formatQty(pesoPorUnidad) : ''}" readonly size="6" style="width:auto; max-width:80px; background:var(--bg-primary); color:var(--text-secondary);"></td>
-          <td><input type="number" id="gd-${idx}-${subIdx}-unidades" value="${desp.cantidad_unidades ?? ''}" placeholder="Ej: 10" step="1" min="0" style="width:90px;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarUnidadesDespachoGuia(${idx}, ${subIdx})" title="Independiente de la cantidad: se sugiere al elegir el lote, pero puedes corregirlo sin que cambie la cantidad"></td>
-          <td><select id="gd-${idx}-${subIdx}-zona" style="min-width:160px;" onchange="window.onCambiarZonaDespachoGuia(${idx}, ${subIdx})">
+          <td><input type="number" id="gd-${idx}-${subIdx}-cantidad" value="${desp.cantidad}" step="0.01" min="0" style="width:100%;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarCantidadDespachoGuia(${idx}, ${subIdx})"></td>
+          <td><input type="text" id="gd-${idx}-${subIdx}-unidadmedida" value="${l.unidad_medida || ''}" readonly style="width:100%; background:var(--bg-primary); color:var(--text-secondary); text-align:center;"></td>
+          <td><input type="text" id="gd-${idx}-${subIdx}-pesounidad" value="${pesoPorUnidad ? formatQty(pesoPorUnidad) : ''}" readonly style="width:100%; background:var(--bg-primary); color:var(--text-secondary); text-align:right;"></td>
+          <td><input type="number" id="gd-${idx}-${subIdx}-unidades" value="${desp.cantidad_unidades ?? ''}" placeholder="Ej: 10" step="1" min="0" style="width:100%;" ${soloLectura ? 'readonly' : ''} onchange="window.onCambiarUnidadesDespachoGuia(${idx}, ${subIdx})" title="Independiente de la cantidad: se sugiere al elegir el lote, pero puedes corregirlo sin que cambie la cantidad"></td>
+          <td><select id="gd-${idx}-${subIdx}-zona" style="width:100%;" onchange="window.onCambiarZonaDespachoGuia(${idx}, ${subIdx})">
                 <option value="">-- Selecciona --</option>${zonaOptions}
               </select></td>
-          <td><select id="gd-${idx}-${subIdx}-lote" style="min-width:200px;" ${!desp.ubicacion_id ? 'disabled' : ''} onchange="window.onCambiarLoteDespachoGuia(${idx}, ${subIdx})">
+          <td><select id="gd-${idx}-${subIdx}-lote" style="width:100%;" ${!desp.ubicacion_id ? 'disabled' : ''} onchange="window.onCambiarLoteDespachoGuia(${idx}, ${subIdx})">
                 <option value="">${desp.ubicacion_id ? '-- Selecciona lote (FIFO sugerido primero) --' : '-- Elige zona --'}</option>${loteOptions}
               </select></td>
           <td>${l.despachos.length > 1 ? `<button type="button" class="btn btn-small btn-danger" onclick="window.quitarDespachoGuia(${idx}, ${subIdx})">✕</button>` : ''}</td>

@@ -7,10 +7,10 @@
 // con el enlace ya armado + "Pegar tracking" (pegas el texto de la página y el
 // sistema detecta nave, ETA y llegada; tú revisas y guardas).
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=25'
-import { getItems } from '../supabase-data.js?v=25'
-import { showToast, formatNumber } from '../helpers.js?v=25'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=34'
+import { getItems } from '../supabase-data.js?v=34'
+import { showToast, formatNumber } from '../helpers.js?v=34'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=34'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -82,7 +82,7 @@ function _asegurarModal() {
         <button class="btn btn-secondary" data-solo-lectura onclick="window.cerrarBL()">Cerrar</button>
         <button class="btn btn-primary" data-solo-lectura onclick="window.blEditar()">✏️ Editar</button>
         <button class="btn btn-secondary" data-solo-edicion onclick="window.blCancelar()">Cancelar</button>
-        <button class="btn btn-primary" data-solo-edicion onclick="window.guardarBL()">💾 Guardar BL</button>
+        <button class="btn btn-primary" data-solo-edicion onclick="window.conCarga(this, window.guardarBL)">💾 Guardar BL</button>
       </div>
     </div>
   </div>`)

@@ -3,8 +3,8 @@
 // Ruta: assets/js/producto-web.js
 // ============================================================================
 
-import { initCtx, getProductoById, formatCurrency, getCategorias, getColoresByCategoria } from './web-data.js?v=25'
-import { agregarAlCarrito, recuperarCarrito, getImagenes } from './products-web.js?v=25'
+import { initCtx, getProductoById, formatCurrency, getCategorias, getColoresByCategoria } from './web-data.js?v=34'
+import { agregarAlCarrito, recuperarCarrito, getImagenes } from './products-web.js?v=34'
 
 // ============================================================================
 // HELPERS DE UI

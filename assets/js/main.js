@@ -1,12 +1,12 @@
 // ============================================================================
 // MAIN.JS - Funciones globales de la aplicación
 // ============================================================================
-import { getItems } from './supabase-data.js?v=25'
-import { getCurrentUser } from './auth-supabase.js?v=25'
-import './modal-guardia.js?v=25'   // confirmar cierre de modales con cambios (2026-10-06)
-import './shared/adj-preview.js?v=25'   // miniaturas de adjuntos en todos los inputs de archivo (2026-10-22)
-import './shared/tenant-switch.js?v=25'   // cambiar de tenant sin cerrar sesión (contador/superadmin, SQL 167)
-import './shared/ver-editar.js?v=25'   // estándar Ver (ojito) → Editar (2026-10-23)
+import { getItems } from './supabase-data.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=34'
+import './modal-guardia.js?v=34'   // confirmar cierre de modales con cambios (2026-10-06)
+import './shared/adj-preview.js?v=34'   // miniaturas de adjuntos en todos los inputs de archivo (2026-10-22)
+import './shared/tenant-switch.js?v=34'   // cambiar de tenant sin cerrar sesión (contador/superadmin, SQL 167)
+import './shared/ver-editar.js?v=34'   // estándar Ver (ojito) → Editar (2026-10-23)
 
 const THEME_KEY = 'erp_theme';
 
@@ -257,7 +257,10 @@ window.closeModal = closeModal;
 // cerrar si hay campos editados sin guardar — para esos, se delega ahí en
 // vez de cerrar directo, así el click-fuera no evita esa confirmación.
 const CIERRES_CON_CONFIRMACION = {
-  'modal-nueva-guia': () => window.cerrarModalNuevaGuia && window.cerrarModalNuevaGuia()
+  'modal-nueva-guia': () => window.cerrarModalNuevaGuia && window.cerrarModalNuevaGuia(),
+  // Soporte: en una sesión de triaje se escribe mucho en «Solución» y en el
+  // comentario. Un clic fuera del modal borraba todo sin avisar.
+  'modal-incidencia': () => window.cerrarIncidencia && window.cerrarIncidencia()
 };
 
 document.addEventListener('click', (e) => {
@@ -484,8 +487,12 @@ export function initSubtabs(barraSelector, onCambio) {
 
 function aplicarVisibilidadPorRol() {
   const items = document.querySelectorAll('[data-solo-admin]')
-  if (items.length === 0) return
+  // `data-solo-dev` NO es un rol: es la bandera de producto users.es_desarrollador
+  // (SQL 221). Se mantiene aparte de 'admin' a propósito — ver auth-supabase.js.
+  const dev = document.querySelectorAll('[data-solo-dev]')
+  if (items.length === 0 && dev.length === 0) return
   items.forEach(el => { el.style.display = 'none' })
+  dev.forEach(el => { el.style.display = 'none' })
 
   let intentos = 0
   const revisar = () => {
@@ -493,6 +500,7 @@ function aplicarVisibilidadPorRol() {
     if (user) {
       const esAdmin = String(user.role || '').toLowerCase() === 'admin'
       items.forEach(el => { el.style.display = esAdmin ? '' : 'none' })
+      dev.forEach(el => { el.style.display = user.es_desarrollador ? '' : 'none' })
       return
     }
     if (++intentos < 30) setTimeout(revisar, 120)
@@ -571,9 +579,9 @@ function iniciarCampanita() {
   let intentos = 0
   const revisar = () => {
     if (getCurrentUser()) {
-      import('./shared/campanita.js?v=25').then(m => m.initCampanita()).catch(() => {})
+      import('./shared/campanita.js?v=34').then(m => m.initCampanita()).catch(() => {})
         // 💱 T.C. compra/venta del día (2026-11-26): va a la izquierda de la campanita
-        .finally(() => import('./shared/tc-cabecera.js?v=25').then(m => m.initTcCabecera()).catch(e => console.warn('tc-cabecera:', e.message)))
+        .finally(() => import('./shared/tc-cabecera.js?v=34').then(m => m.initTcCabecera()).catch(e => console.warn('tc-cabecera:', e.message)))
       return
     }
     if (++intentos < 30) setTimeout(revisar, 150)
@@ -590,7 +598,7 @@ if (document.readyState === 'loading') {
 function iniciarAyuda() {
   let intentos = 0
   const revisar = () => {
-    if (getCurrentUser()) { import('./shared/ayuda.js?v=25').then(m => m.initAyuda()).catch(e => console.warn('ayuda:', e.message)); return }
+    if (getCurrentUser()) { import('./shared/ayuda.js?v=34').then(m => m.initAyuda()).catch(e => console.warn('ayuda:', e.message)); return }
     if (++intentos < 30) setTimeout(revisar, 150)
   }
   revisar()
@@ -605,7 +613,7 @@ function iniciarBotonAsistencia() {
   let intentos = 0
   const revisar = () => {
     if (getCurrentUser()) {
-      import('./shared/asistencia-boton.js?v=25').then(m => m.initBotonAsistencia()).catch(() => {})
+      import('./shared/asistencia-boton.js?v=34').then(m => m.initBotonAsistencia()).catch(() => {})
       return
     }
     if (++intentos < 30) setTimeout(revisar, 150)
@@ -720,3 +728,50 @@ window.addEventListener('resize', _cerrarMenuAcciones)
 // `true` = fase de captura: así también se detecta el scroll de los
 // contenedores internos (.table-container), no solo el de la ventana.
 window.addEventListener('scroll', _cerrarMenuAcciones, true)
+
+/* ============================================================
+   MÓVIL — envoltorio de scroll para las tablas   (2026-12-26)
+   Una tabla ancha en un celular empuja toda la página de costado.
+   En vez de tocar los 13 módulos uno por uno, acá se envuelve
+   cada <table> en un contenedor que scrollea sola.
+   Funciona también con las tablas que se dibujan después,
+   porque observamos el DOM.
+============================================================ */
+;(function () {          /* el ; es a propósito: la línea anterior de main.js
+                           no termina en punto y coma y el ( se le pegaba */
+  function envolver(tabla) {
+    if (!tabla || !tabla.parentElement) return;
+    if (tabla.closest('.tabla-scroll')) return;          // ya envuelta
+    if (tabla.dataset.sinScroll === '1') return;         // opt-out manual
+    var caja = document.createElement('div');
+    caja.className = 'tabla-scroll';
+    tabla.parentElement.insertBefore(caja, tabla);
+    caja.appendChild(tabla);
+  }
+
+  function barrer(raiz) {
+    (raiz || document).querySelectorAll('table').forEach(envolver);
+  }
+
+  function iniciar() {
+    barrer(document);
+    if (!('MutationObserver' in window)) return;
+    var obs = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var n = muts[i].addedNodes;
+        for (var j = 0; j < n.length; j++) {
+          if (n[j].nodeType !== 1) continue;
+          if (n[j].tagName === 'TABLE') envolver(n[j]);
+          else if (n[j].querySelectorAll) barrer(n[j]);
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iniciar);
+  } else {
+    iniciar();
+  }
+})();

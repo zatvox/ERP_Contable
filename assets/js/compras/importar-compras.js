@@ -2,13 +2,13 @@
 // compras/importar-compras.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { addCompra, addCompraDetalle, getItems, getSuppliers, getCompras } from '../supabase-data.js?v=25'
-import { showToast } from '../helpers.js?v=25'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=25'
-import { getTerminosConCuotas, generarCronograma, cronogramaDesdeTexto } from '../cronograma.js?v=25'
-import { renderCompras } from './compras-lista.js?v=25'
-import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=25'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { addCompra, addCompraDetalle, getItems, getSuppliers, getCompras } from '../supabase-data.js?v=34'
+import { showToast } from '../helpers.js?v=34'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=34'
+import { getTerminosConCuotas, generarCronograma, cronogramaDesdeTexto } from '../cronograma.js?v=34'
+import { renderCompras } from './compras-lista.js?v=34'
+import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=34'
 
 // ============================================================================
 // IMPORTAR COMPRAS MASIVAS (desde Excel/CSV)

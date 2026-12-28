@@ -10,10 +10,10 @@
 // SQL 111) → aplicar → si algo falla, se revierte con la bitácora (todo o nada).
 // Requiere: guía vinculada a la carpeta (guia-carpeta-modal.js, SQL 110) y SQL 111.
 // ============================================================================
-import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
-import { declararEmpresaModal } from '../empresa.js?v=25'
+import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
+import { declararEmpresaModal } from '../empresa.js?v=34'
 
 const $ = id => document.getElementById(id)
 const num = x => { const n = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(n) ? 0 : n }
@@ -87,7 +87,7 @@ window.renderCostosLote = async function () {
     const chips = lotes.length ? lotes.map(l => `<span class="cr-chip" style="--c:${ap.includes(l) ? '#10b981' : '#f59e0b'};">${esc(l.numero_lote)} · ${ap.includes(l) ? 'costo aplicado' : 'costo pendiente'}</span>`).join(' ') : '<span class="cr-chip" style="--c:#ef4444;">Sin lote vinculado</span>'
     host.innerHTML = `<div class="e3-lista">
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:6px 0;">
-        <button type="button" class="btn btn-primary btn-small" onclick="window.abrirCostosLote()">📦 Revisar y aplicar al lote</button>${chips}</div></div>`
+        <button type="button" class="btn btn-primary btn-small" onclick="window.conCarga(this, window.abrirCostosLote, 'Calculando…')">📦 Revisar y aplicar al lote</button>${chips}</div></div>`
   } catch (e) { host.innerHTML = '' }
 }
 

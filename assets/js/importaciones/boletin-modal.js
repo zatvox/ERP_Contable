@@ -11,13 +11,13 @@
 //   liquidación (recepción, CDA, tipo L/C, sustento) van en observaciones.
 // Uso: window.abrirBoletinQuimico(costoId?)  — sin id = registrar; con id = ver/editar.
 // ============================================================================
-import { query, update, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=25'
-import { getCurrentUser } from '../auth-supabase.js?v=25'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=25'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=25'
-import { declararEmpresaModal } from '../empresa.js?v=25'
-import { getTipoCambioDia } from '../sunat-api.js?v=25'
-import { crearLineaCosto, conceptoPorCodigo } from './costos-ledger.js?v=25'
+import { query, update, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=34'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=34'
+import { declararEmpresaModal } from '../empresa.js?v=34'
+import { getTipoCambioDia } from '../sunat-api.js?v=34'
+import { crearLineaCosto, conceptoPorCodigo } from './costos-ledger.js?v=34'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -79,7 +79,7 @@ function _asegurarModal() {
         <button class="btn btn-secondary" data-solo-lectura onclick="window.cerrarBoletinQuimico()">Cerrar</button>
         <button class="btn btn-primary" data-solo-lectura onclick="window.bqEditar()">✏️ Editar</button>
         <button class="btn btn-secondary" data-solo-edicion onclick="window.bqCancelar()">Cancelar</button>
-        <button class="btn btn-primary" data-solo-edicion onclick="window.guardarBoletinQuimico()">💾 Guardar boletín</button>
+        <button class="btn btn-primary" data-solo-edicion onclick="window.conCarga(this, window.guardarBoletinQuimico)">💾 Guardar boletín</button>
       </div>
     </div>
   </div>`)

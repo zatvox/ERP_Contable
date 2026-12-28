@@ -13,7 +13,7 @@
 // parámetros de negocio se leen al abrir cada modal/listado.
 // ============================================================================
 
-import { ESTILOS_CARGA, estiloActual, estiloPorId } from './animaciones/index.js?v=25'
+import { ESTILOS_CARGA, estiloActual, estiloPorId } from './animaciones/index.js?v=34'
 
 const DEFAULTS = {
   apariencia: {
@@ -76,7 +76,13 @@ const DEFAULTS = {
     igvDefault:         18,
     crearCxCAuto:       true,
     diasCreditoDefault: 30,
-    avisarStockInsuf:   true
+    avisarStockInsuf:   true,
+    // Control de correlativos (2026-12-19): desde qué periodo se buscan huecos
+    // en la numeración. Antes de agosto-2026 la data venía de la migración y
+    // tiene saltos que no se van a regularizar, así que avisar por esos sería
+    // ruido permanente.
+    correlativosDesde:  '2026-08',
+    avisarCorrelativos: true
   },
   cobranzas: {
     retencionIgvPct:    3,
@@ -291,6 +297,9 @@ const CAMPOS_POR_MODULO = {
     { key: 'crearCxCAuto',       label: 'Crear Cuenta por Cobrar al emitir factura (01)', tipo: 'checkbox' },
     { key: 'diasCreditoDefault', label: 'Días de crédito por defecto', tipo: 'number' },
     { key: 'avisarStockInsuf',   label: 'Avisar si no hay stock suficiente al agregar línea', tipo: 'checkbox' },
+    SEP('Control de correlativos'),
+    { key: 'avisarCorrelativos', label: 'Avisar si faltan correlativos', tipo: 'checkbox', hint: 'Muestra un aviso leve arriba de la lista de ventas cuando hay huecos en la numeración de una serie.' },
+    { key: 'correlativosDesde',  label: 'Revisar desde el periodo', tipo: 'text', hint: 'Formato AAAA-MM. Los comprobantes anteriores se ignoran (la data migrada tiene saltos antiguos). Por defecto 2026-08.' },
     SEP('Presentación'),
     { key: 'itemsPorPagina',     label: 'Registros por página', tipo: 'select', opciones: [10, 25, 50, 100] },
     { key: 'tablaCompacta',      label: 'Tablas compactas en este módulo', tipo: 'checkbox' }
@@ -573,7 +582,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
             <div id="decolecta-usage-${modulo}" style="min-width:180px; text-align:right; color:var(--text-secondary);">Cargando…</div>
-            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js?v=25').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
+            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js?v=34').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
           </div>
         </div>
       </div>
@@ -601,21 +610,21 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
 
   _bindConfig(modulo, campos, opciones.onGuardar)
   campos.filter(c => c.tipo === 'cuentas-gasto').forEach(c =>
-    import('./compras/cuenta-gasto-nueva.js?v=25').then(m => m.montarCuentasGastoConfig(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('cuentas de gasto:', e)))
+    import('./compras/cuenta-gasto-nueva.js?v=34').then(m => m.montarCuentasGastoConfig(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('cuentas de gasto:', e)))
   campos.filter(c => c.tipo === 'tabla10').forEach(c =>
-    import('./shared/tabla10-config.js?v=25').then(m => m.montarTabla10Config(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('tabla 10:', e)))
+    import('./shared/tabla10-config.js?v=34').then(m => m.montarTabla10Config(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('tabla 10:', e)))
   if (incluirApariencia) _bindConfig('apariencia', CAMPOS_APARIENCIA, () => aplicarApariencia())
 
   const btnCache = document.getElementById(`btnLimpiarCache-${modulo}`)
   if (btnCache) {
     btnCache.addEventListener('click', async () => {
-      const { invalidarTodo } = await import('./data-cache.js?v=25')
+      const { invalidarTodo } = await import('./data-cache.js?v=34')
       invalidarTodo()
       btnCache.textContent = '✓ Caché limpio'
       setTimeout(() => { btnCache.textContent = 'Limpiar ahora' }, 2000)
     })
   }
-  import('./data-cache.js?v=25').then(({ estadisticasCache }) => {
+  import('./data-cache.js?v=34').then(({ estadisticasCache }) => {
     const el = document.getElementById(`cache-stats-${modulo}`)
     if (el) {
       const s = estadisticasCache()
@@ -623,7 +632,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
     }
   }).catch(() => {})
 
-  import('./supabase-data.js?v=25').then(({ getDecolectaUsoMesActual }) => getDecolectaUsoMesActual()).then(u => {
+  import('./supabase-data.js?v=34').then(({ getDecolectaUsoMesActual }) => getDecolectaUsoMesActual()).then(u => {
     const el = document.getElementById(`decolecta-usage-${modulo}`)
     if (!el) return
     const color = u.porcentaje >= 90 ? 'var(--color-danger)' : (u.porcentaje >= 70 ? 'var(--color-warning)' : 'var(--color-success)')

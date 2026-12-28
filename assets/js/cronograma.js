@@ -14,7 +14,8 @@
 // catálogo no se llena de "37/64/83 días" negociados una única vez.
 // ============================================================================
 
-import { getTerminosPago, getTerminosPagoCuotas, addTerminoPago, addTerminoPagoCuota } from './supabase-data.js?v=25'
+import { hoyLima } from './shared/fecha-lima.js?v=34'
+import { getTerminosPago, getTerminosPagoCuotas, addTerminoPago, addTerminoPagoCuota } from './supabase-data.js?v=34'
 
 let _terminosCache = null
 let _cuotasTerminoCache = null
@@ -53,7 +54,7 @@ export function invalidarCacheTerminos() { _terminosCache = null; _cuotasTermino
  */
 export function generarCronograma(termino, total, fechaEmision) {
   const importe = parseFloat(total) || 0
-  const base = fechaEmision || new Date().toISOString().slice(0, 10)
+  const base = fechaEmision || hoyLima()
 
   if (!termino?.cuotas?.length) {
     return [{ numero_cuota: 1, fecha_vencimiento: base, monto: parseFloat(importe.toFixed(2)), hito: null }]
@@ -119,7 +120,7 @@ export function sumarDias(fechaIso, dias) {
  */
 export function cronogramaDesdeTexto(texto, total, fechaEmision, terminoContado) {
   const importe = parseFloat(total) || 0
-  const base = fechaEmision || new Date().toISOString().slice(0, 10)
+  const base = fechaEmision || hoyLima()
   const t = String(texto || '').trim().toUpperCase()
 
   if (!t || t.includes('CONTADO')) {
@@ -227,7 +228,7 @@ export async function renderEditorCronograma(containerId, opciones = {}) {
   const estado = {
     containerId,
     total: parseFloat(opciones.total) || 0,
-    fechaEmision: opciones.fechaEmision || new Date().toISOString().slice(0, 10),
+    fechaEmision: opciones.fechaEmision || hoyLima(),
     terminoId: opciones.terminoId || disponibles[0]?.id || null,
     personalizado: false,
     cuotas: [],

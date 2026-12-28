@@ -16,11 +16,11 @@
 // footer Cancelar + 💾 Guardar). Ver [[estandar-diseno-tablas]] y
 // [[estandar-diseno-modales]].
 // ============================================================================
-import { supabase, insert, update, fromSinFiltro } from './supabase-client.js?v=25'
-import { getCurrentUser } from './auth-supabase.js?v=25'
-import { showToast } from './helpers.js?v=25'
-import { empresasActivas, empresaTrabajo } from './empresa.js?v=25'
-import { cssCabeceraPDF, htmlCabeceraPDF, ANCHO_PAPEL_PDF } from './shared/pdf-documento.js?v=25'
+import { supabase, insert, update, fromSinFiltro } from './supabase-client.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=34'
+import { showToast } from './helpers.js?v=34'
+import { empresasActivas, empresaTrabajo } from './empresa.js?v=34'
+import { cssCabeceraPDF, htmlCabeceraPDF, ANCHO_PAPEL_PDF } from './shared/pdf-documento.js?v=34'
 
 let _empresas = []
 let _usuarios = []
@@ -404,7 +404,7 @@ function _asegurarModalEmpresa() {
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="window.closeModal('modal-empresa')">Cancelar</button>
-        <button class="btn btn-primary" id="empBtnGuardar" onclick="window.guardarEmpresa()">💾 Guardar empresa</button>
+        <button class="btn btn-primary" id="empBtnGuardar" onclick="window.conCarga(this, window.guardarEmpresa)">💾 Guardar empresa</button>
       </div>
     </div>`
   document.body.appendChild(div)
@@ -653,7 +653,13 @@ window.guardarEmpresa = async function () {
       const nueva = await insert('empresa_config', { ...payload, activo: true })
       if (!nueva) throw new Error('No se pudo crear la empresa')
       const prov = await _provisionarEmpresa(nueva.id)
-      showToast(`${codigo} creada ✅ — ${prov.almacenes} almacén(es), ${prov.zonas} zona(s), ${prov.series} serie(s)`, 'success', 7000)
+      if (prov.sinBase || prov.almacenes === 0) {
+        // Sin almacén propio la empresa no puede recibir una compra: el
+        // trigger del kardex rechaza el movimiento. Hay que decirlo.
+        showToast(`${codigo} creada, pero SIN almacenes: no podrá registrar compras ni stock hasta que le crees un almacén en Inventario → Almacenes y zonas.`, 'warning', 12000)
+      } else {
+        showToast(`${codigo} creada ✅ — ${prov.almacenes} almacén(es), ${prov.zonas} zona(s), ${prov.series} serie(s)`, 'success', 7000)
+      }
     }
     window.closeModal('modal-empresa')
     await renderMultiempresa()
@@ -674,8 +680,19 @@ window.guardarEmpresa = async function () {
  */
 async function _provisionarEmpresa(empresaId) {
   const resultado = { almacenes: 0, zonas: 0, series: 0 }
-  const base = _empresas[0]
-  if (!base) return resultado
+
+  // La empresa base se lee de la BD y NO de _empresas[0]: esa variable sólo
+  // se llena cuando la pantalla de multiempresa ya se renderizó, y si está
+  // vacía la empresa nueva nacía sin almacenes y el aviso decía "creada ✅"
+  // igual. Un éxito que miente es peor que un error. (2026-12-27)
+  let base = _empresas.find(e => e.id !== empresaId && e.activo !== false)
+  if (!base) {
+    const { data } = await fromSinFiltro('empresa_config')
+      .select('id, razon_social').neq('id', empresaId).eq('activo', true)
+      .order('orden', { ascending: true }).limit(1)
+    base = (data || [])[0] || null
+  }
+  if (!base) { resultado.sinBase = true; return resultado }
 
   const { data: almBase } = await fromSinFiltro('almacenes').select('*').eq('empresa_id', base.id).order('id')
   for (const a of (almBase || [])) {
@@ -737,4 +754,15 @@ async function _empGuardarCuentas() {
     const { error } = await fromSinFiltro('bancos').update({ mostrar_en_pdf: cb.checked }).eq('id', parseInt(cb.value))
     if (error) showToast('No se pudo actualizar una cuenta: ' + error.message, 'warning')
   }
+}
+
+// Repara una empresa que quedó sin almacenes (ver _provisionarEmpresa).
+// Copia el juego de arranque desde la primera empresa activa del tenant.
+window.reprovisionarEmpresa = async function (empresaId) {
+  const r = await _provisionarEmpresa(parseInt(empresaId))
+  showToast(r.sinBase
+    ? 'No hay otra empresa activa de la cual copiar el juego de arranque.'
+    : `Aprovisionado: ${r.almacenes} almacén(es), ${r.zonas} zona(s), ${r.series} serie(s)`,
+    r.sinBase || r.almacenes === 0 ? 'warning' : 'success', 8000)
+  return r
 }

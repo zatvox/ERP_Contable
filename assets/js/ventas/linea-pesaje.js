@@ -8,9 +8,9 @@
 // Además pinta el panel de stock por lote (Lote · Zona · Peso/caja · Disp. kg
 // · Usaría) — clic en una fila copia su peso/caja al formulario.
 // ============================================================================
-import { _stockTotalPorItem } from './helpers.js?v=25'
-import { S } from './state.js?v=25'
-import { formatQty } from '../helpers.js?v=25'
+import { _stockTotalPorItem } from './helpers.js?v=34'
+import { S } from './state.js?v=34'
+import { formatQty } from '../helpers.js?v=34'
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const $ = id => document.getElementById(id)
@@ -96,7 +96,9 @@ export function pintarPanelStock({ pfx, avisoId, panelId, itemId, cantidad }) {
   panel.innerHTML = `<table style="width:100%; border-collapse:collapse;">
     <tr style="color:var(--text-secondary);"><td style="${td} padding-left:0;">Lote</td><td style="${td}">Zona</td>
       <td style="${td} text-align:right;" title="Peso por caja/bolsa del lote. Clic en la fila para usarlo.">Peso/caja</td>
-      <td style="${td} text-align:right;">Disp. kg</td><td style="${td} text-align:center;">Usaría</td></tr>
+      <td style="${td} text-align:right;">Disp. kg</td>
+      <td style="${td} text-align:right;" title="Unidades (cajas/bolsas) disponibles en esa zona">Disp. und</td>
+      <td style="${td} text-align:center;">Usaría</td></tr>
     ${lotes.map(l => {
       const usa = resto > 0 ? Math.min(resto, l.disp) : 0
       resto = Math.round((resto - usa) * 10000) / 10000
@@ -106,6 +108,7 @@ export function pintarPanelStock({ pfx, avisoId, panelId, itemId, cantidad }) {
         <td style="${td} padding-left:0;">${_esc(l.numero_lote)}</td><td style="${td}">${_esc(l.zonaNombre)}</td>
         <td style="${td} text-align:right; color:var(--color-info);">${pc ? formatQty(pc, 3) : '—'}</td>
         <td style="${td} text-align:right;">${formatQty(l.disp)}</td>
+        <td style="${td} text-align:right;">${l.dispUnid > 0 ? formatQty(l.dispUnid) : '—'}</td>
         <td style="${td} text-align:center;">${usa > 0 ? '✓ ' + formatQty(usa) + ' kg' : '—'}</td></tr>`
     }).join('')}</table>`
 }

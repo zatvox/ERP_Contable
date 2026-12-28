@@ -24,22 +24,22 @@
 // que sobra se guarda en un termo (saldo a favor) para la próxima vez.
 // ============================================================================
 
-import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=25'
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=25'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=25'
-import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=25'
-import { getTipoCambioDia } from './sunat-api.js?v=25'
-import { getCurrentUser } from './auth-supabase.js?v=25'
-import { marcarTC } from './shared/tc-fecha.js?v=25'
-import { getModuloConfig } from './config-modulo.js?v=25'
+import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=34'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=34'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=34'
+import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=34'
+import { getTipoCambioDia } from './sunat-api.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=34'
+import { marcarTC } from './shared/tc-fecha.js?v=34'
+import { getModuloConfig } from './config-modulo.js?v=34'
 // Vouchers subidos desde la app (SQL 193/210): se ven aquí y se usan como depósito
-import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=25'
+import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=34'
 
 let C = null          // contexto que entrega cobranzas.js (funciones internas)
 let _st = null        // estado del modal
 const _r2 = n => Math.round((parseFloat(n) || 0) * 100) / 100
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const _hoy = () => new Date().toISOString().slice(0, 10)
+const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })   // Lima, no UTC (2026-12-24): con toISOString, un registro hecho después de las 19:00 quedaba fechado al día siguiente.
 const _dias = (a, b) => (a && b) ? Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) : null
 const $ = id => document.getElementById(id)
 const _uuid = () => (crypto?.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16) }))
