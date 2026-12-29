@@ -2,11 +2,11 @@
 // inventario/resumen-stock.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { colStyle } from '../col-menu.js?v=39'
-import { getItems, getLotes, getCategorias, getStockUbicaciones } from '../supabase-data.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { getModuloConfig } from '../config-modulo.js?v=39'
-import { renderStockZonas } from './stock-zona.js?v=39'
+import { colStyle } from '../col-menu.js?v=42'
+import { getItems, getLotes, getCategorias, getStockUbicaciones } from '../supabase-data.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { getModuloConfig } from '../config-modulo.js?v=42'
+import { renderStockZonas } from './stock-zona.js?v=42'
 
 // ============================================================================
 // RESUMEN DE STOCK

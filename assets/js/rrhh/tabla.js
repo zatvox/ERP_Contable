@@ -7,8 +7,8 @@
 //   cols:  [{ key, label, val: f => valorOrdenable, html: f => celda, oculta?, der? }]
 //   acciones: f => [{ icono, label, onclick, peligro, separador }]
 // ============================================================================
-import { registrarColumnas, colMenuHtml, colStyle } from '../col-menu.js?v=39'
-import { menuAccionesFila } from '../main.js?v=39'
+import { registrarColumnas, colMenuHtml, colStyle } from '../col-menu.js?v=42'
+import { menuAccionesFila } from '../main.js?v=42'
 
 const _inst = {}
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

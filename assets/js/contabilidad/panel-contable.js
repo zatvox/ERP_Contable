@@ -5,15 +5,15 @@
 //   · Generar / regenerar asientos (Asientos)→ C1
 //   · Cierre y reapertura asistida (Períodos)→ C1
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=39'
-import { getAccountsDeEmpresa } from '../supabase-data.js?v=39'
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { showToast } from '../helpers.js?v=39'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=42'
+import { getAccountsDeEmpresa } from '../supabase-data.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { showToast } from '../helpers.js?v=42'
 // ESTÁNDAR del ERP para elegir de un catálogo: panel desplegable con búsqueda
 // en vivo y selección única (claude/estandar_buscador_vivo_2026-11-11.md).
-import { crearBuscador } from '../shared/buscador-vivo.js?v=39'
-import { estadoConfigCuentas, guardarCuentaConfig, guardarCuentaSerie, invalidarCacheCuentas } from './cuentas-config.js?v=39'
-import { regenerarAsientos, TIPOS_SOPORTADOS, ETIQUETA_TIPO, periodoDe } from './motor-asientos.js?v=39'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=42'
+import { estadoConfigCuentas, guardarCuentaConfig, guardarCuentaSerie, invalidarCacheCuentas } from './cuentas-config.js?v=42'
+import { regenerarAsientos, TIPOS_SOPORTADOS, ETIQUETA_TIPO, periodoDe } from './motor-asientos.js?v=42'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const nf  = x => (parseFloat(x) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

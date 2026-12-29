@@ -19,7 +19,7 @@
 // que un usuario la sufra.
 // ============================================================================
 
-import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=39'
+import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=42'
 
 const PAGINAS = [
   'dashboard.html',

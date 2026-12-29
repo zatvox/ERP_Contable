@@ -42,11 +42,11 @@
 //   Base legal del monto deducible: comprobantes_retencion.retencion_pen.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=39'
-import { showToast, formatNumber, fechaDMY, numComp } from './helpers.js?v=39'
-import { addCobro, deleteCobro, updateCobro, getAdjuntos, subirAdjuntos } from './supabase-data.js?v=39'
-import { getCurrentUser } from './auth-supabase.js?v=39'
-import { tcDelDia, marcarTC } from './shared/tc-fecha.js?v=39'
+import { supabase } from './supabase-client.js?v=42'
+import { showToast, formatNumber, fechaDMY, numComp } from './helpers.js?v=42'
+import { addCobro, deleteCobro, updateCobro, getAdjuntos, subirAdjuntos } from './supabase-data.js?v=42'
+import { getCurrentUser } from './auth-supabase.js?v=42'
+import { tcDelDia, marcarTC } from './shared/tc-fecha.js?v=42'
 
 let C = null
 let _st = null

@@ -11,15 +11,15 @@
 //   ETA      = del B/L (se actualiza al aplicar el rastreo)
 // Solo lee: no modifica nada.
 // ============================================================================
-import { query } from '../supabase-client.js?v=39'
-import { getItems } from '../supabase-data.js?v=39'
-import { montarTabla, confirmarPequeno } from '../rrhh/tabla.js?v=39'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=39'
-import { colStyle } from '../col-menu.js?v=39'
-import { formatNumber, fechaDMY } from '../helpers.js?v=39'
-import { getTipoCambioDia } from '../sunat-api.js?v=39'
-import { anticipoDeCI } from './ci-multi.js?v=39'
-import { calcularCronograma } from './hoja-costeo.js?v=39'
+import { query } from '../supabase-client.js?v=42'
+import { getItems } from '../supabase-data.js?v=42'
+import { montarTabla, confirmarPequeno } from '../rrhh/tabla.js?v=42'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=42'
+import { colStyle } from '../col-menu.js?v=42'
+import { formatNumber, fechaDMY } from '../helpers.js?v=42'
+import { getTipoCambioDia } from '../sunat-api.js?v=42'
+import { anticipoDeCI } from './ci-multi.js?v=42'
+import { calcularCronograma } from './hoja-costeo.js?v=42'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)
@@ -60,7 +60,7 @@ async function _tc() {
   if (manual > 0) return { tc: manual, origen: 'manual' }
   try { const r = await getTipoCambioDia(null, { permitirApi: false }); if (r?.venta > 0) return { tc: r.venta, origen: 'SUNAT ' + _dm(r.fecha) } } catch { /* sigue */ }
   try {   // último guardado
-    const { supabase } = await import('../supabase-client.js?v=39')
+    const { supabase } = await import('../supabase-client.js?v=42')
     const { data } = await supabase.from('tipos_cambio').select('*').order('fecha', { ascending: false }).limit(1)
     if (data?.[0]) return { tc: parseFloat(data[0].venta), origen: 'SUNAT ' + _dm(data[0].fecha) }
   } catch { /* sin tipos_cambio */ }

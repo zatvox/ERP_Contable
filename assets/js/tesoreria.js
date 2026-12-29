@@ -16,18 +16,18 @@
 // ⚠ CONTABILIDAD FUERA DE ALCANCE — ver los bloques marcados "PENDIENTE contable".
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from './supabase-client.js?v=39'
-import { getCurrentUser } from './auth-supabase.js?v=39'
-import { getContacts } from './supabase-data.js?v=39'
-import { subirAdjuntos, getAdjuntos, validarArchivoAdjunto } from './supabase-data.js?v=39'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=39'
-import { initModuleNavDropdowns, menuAccionesFila } from './main.js?v=39'
-import { renderConfiguracionTab } from './config-modulo.js?v=39'
-import { crearReporte, descargarCSV } from './reportes.js?v=39'
-import { empresasDisponibles, empresasActivas, empresaTrabajo, ambitoFamiliarActivo } from './empresa.js?v=39'
-import { abrirVisor } from './shared/adj-preview.js?v=39'
-import { montarLibroCaja } from './tesoreria/libro-caja.js?v=39'
-import { bancosAlEntrar } from './bancos.js?v=39'
+import { supabase, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from './supabase-client.js?v=42'
+import { getCurrentUser } from './auth-supabase.js?v=42'
+import { getContacts } from './supabase-data.js?v=42'
+import { subirAdjuntos, getAdjuntos, validarArchivoAdjunto } from './supabase-data.js?v=42'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=42'
+import { initModuleNavDropdowns, menuAccionesFila } from './main.js?v=42'
+import { renderConfiguracionTab } from './config-modulo.js?v=42'
+import { crearReporte, descargarCSV } from './reportes.js?v=42'
+import { empresasDisponibles, empresasActivas, empresaTrabajo, ambitoFamiliarActivo } from './empresa.js?v=42'
+import { abrirVisor } from './shared/adj-preview.js?v=42'
+import { montarLibroCaja } from './tesoreria/libro-caja.js?v=42'
+import { bancosAlEntrar } from './bancos.js?v=42'
 
 const MODULO = 'tesoreria'
 

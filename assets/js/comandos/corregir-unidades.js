@@ -44,8 +44,8 @@
 //   porque se armaron leyendo el lote ya corrupto. Confiar en ellas
 //   propagaba el bug y dejaba los saldos en −25. La guía de despacho se
 //   corrige también, no se usa como fuente.
-import { supabase } from '../supabase-client.js?v=39'
-import { registrarAuditoria } from '../auditoria-log.js?v=39'
+import { supabase } from '../supabase-client.js?v=42'
+import { registrarAuditoria } from '../auditoria-log.js?v=42'
 
 const n2 = v => (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })
 
@@ -67,8 +67,8 @@ export async function diagnosticarUnidadesGuia(numeroGuia, unidadesPorLote = '')
     // Las consultas van filtradas por la empresa de trabajo (supabase-client):
     // una guía de BENJI no se ve desde JHIRO. Decirlo evita media hora de
     // buscar un bug que no existe.
-    const { nombreEmpresa } = await import('../empresa.js?v=39').catch(() => ({}))
-    const emp = (await import('../supabase-client.js?v=39')).empresaTrabajoCtx?.()
+    const { nombreEmpresa } = await import('../empresa.js?v=42').catch(() => ({}))
+    const emp = (await import('../supabase-client.js?v=42')).empresaTrabajoCtx?.()
     push('error', `✗ No existe ninguna guía de ingreso "${guiaTxt}" en la empresa de trabajo actual${emp ? ` (${nombreEmpresa?.(emp) || 'id ' + emp})` : ''}.`)
     push('info', 'Si la guía es de otra empresa, cámbiala arriba a la derecha y vuelve a ejecutar.')
     return { lineas, propuesta: null }

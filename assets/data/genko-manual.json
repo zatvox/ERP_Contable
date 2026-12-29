@@ -419,6 +419,22 @@
   "texto": "Incluye CIF más lo pagado que se considera costo: ad valorem, gastos locales, gastos financieros, IGV, IPM y percepción.\nEl costo contable (NIC 2) es distinto: solo lo que forma parte del inventario (CIF, ad valorem, boletín químico, gastos locales sin IGV). No entran IGV, IPM, percepción ni financieros.\nDónde verlo: Importaciones, hoja de costeo, sección 6 «Factor de distribución y costo Perú», botones «Costo contable (NIC 2)» y «Costo comercial».\nFactor de distribución = total del costo elegido entre FOB."
  },
  {
+  "id": "45-consultar-costos-genko",
+  "modulo": "general",
+  "titulo": "Consultar costo, precio o stock desde el chat",
+  "claves": [
+   "cuanto cuesta",
+   "costo",
+   "precio",
+   "stock",
+   "genko",
+   "consultar producto",
+   "enlaces"
+  ],
+  "resumen": "Pregúntale a Genko por un producto y responde con el dato y enlaces directos para revisarlo.",
+  "texto": "1. Escribe título, fibra y color: «cuánto cuesta el 30/1 spun RW».\n2. Si hay varios productos parecidos, elige el correcto de la lista.\n3. Elige el dato: de factura / invoice, contable (NIC 2), comercial, precio de lista o stock.\n4. Toca un enlace: se abre en otra pestaña con el filtro puesto y el chat no se reinicia.\n• Permisos: costos y precios solo para Gerencia o administradores.\n• Privacidad: la consulta lee tu base con tu sesión; no se envía a la IA ni gasta tokens.\n• Sin dato: «aún no aplicado» significa que falta calcularlo en la hoja de costeo de la carpeta."
+ },
+ {
   "id": "carpeta-1",
   "modulo": "costeo",
   "titulo": "Importación, paso 1: Orden de compra → Proforma Invoice (PI)",

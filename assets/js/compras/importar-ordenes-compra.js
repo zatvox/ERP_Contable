@@ -18,14 +18,14 @@
 // MULTIEMPRESA: se importa SIEMPRE en la empresa de TRABAJO del switch, nunca
 // en una empresa escrita en el Excel.
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { getSuppliers, getItems, getOrderCompras } from '../supabase-data.js?v=39'
-import { supabase, insert, empresaTrabajoCtx } from '../supabase-client.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=39'
-import { nombreEmpresa } from '../empresa.js?v=39'
-import { _leerArchivoImportGenerico, _parseFechaImportGenerico } from './importar-compras.js?v=39'
-import { renderOrdenes } from './ordenes-compra.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { getSuppliers, getItems, getOrderCompras } from '../supabase-data.js?v=42'
+import { supabase, insert, empresaTrabajoCtx } from '../supabase-client.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=42'
+import { nombreEmpresa } from '../empresa.js?v=42'
+import { _leerArchivoImportGenerico, _parseFechaImportGenerico } from './importar-compras.js?v=42'
+import { renderOrdenes } from './ordenes-compra.js?v=42'
 
 const COLUMNAS = [
   { k: 'numero',          req: false, ej: 'OC-1001',     ayuda: 'N° de la OC. Repetir el mismo número agrupa las líneas de una misma OC. Vacío: se numera solo.' },

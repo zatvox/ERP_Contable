@@ -12,17 +12,17 @@
 // Ningún porcentaje legal está en el código: viven en rrhh_parametros / rrhh_afp.
 // Todo el módulo es solo admin por ahora; cada tab declara su rol en data-rol.
 // ============================================================================
-import { supabase, insert, update, deleteRecord, fromSinFiltro, esperarContextoEmpresa } from './supabase-client.js?v=39'
-import { getCurrentUser } from './auth-supabase.js?v=39'
-import { getContacts, tiposDeContacto, updateContact, addContact } from './supabase-data.js?v=39'
-import { showToast, fechaDMY } from './helpers.js?v=39'
-import { initModuleNavDropdowns } from './main.js?v=39'
-import { empresasDisponibles, empresaTrabajo, badgeEmpresa } from './empresa.js?v=39'
-import { montarTabla, confirmarPequeno, esc as _esc } from './rrhh/tabla.js?v=39'
-import { montarSelectorCargos } from './rrhh/cargos.js?v=39'
-import { abrirModalMarcar } from './shared/asistencia-boton.js?v=39'
-import { convertirEnBuscador, refrescarBuscador } from './buscador-select.js?v=39'
-import './usuarios.js?v=39'
+import { supabase, insert, update, deleteRecord, fromSinFiltro, esperarContextoEmpresa } from './supabase-client.js?v=42'
+import { getCurrentUser } from './auth-supabase.js?v=42'
+import { getContacts, tiposDeContacto, updateContact, addContact } from './supabase-data.js?v=42'
+import { showToast, fechaDMY } from './helpers.js?v=42'
+import { initModuleNavDropdowns } from './main.js?v=42'
+import { empresasDisponibles, empresaTrabajo, badgeEmpresa } from './empresa.js?v=42'
+import { montarTabla, confirmarPequeno, esc as _esc } from './rrhh/tabla.js?v=42'
+import { montarSelectorCargos } from './rrhh/cargos.js?v=42'
+import { abrirModalMarcar } from './shared/asistencia-boton.js?v=42'
+import { convertirEnBuscador, refrescarBuscador } from './buscador-select.js?v=42'
+import './usuarios.js?v=42'
 
 const $ = id => document.getElementById(id)
 const _money = n => 'S/ ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -489,7 +489,7 @@ window.empResumen = function () {
 }
 
 window.empNuevaPersona = async function () {
-  const { abrirModalContacto } = await import('./shared/contacto-modal.js?v=39')
+  const { abrirModalContacto } = await import('./shared/contacto-modal.js?v=42')
   const alGuardar = async ev => {
     window.removeEventListener('contacto-guardado', alGuardar)
     _contactos = await getContacts(true)

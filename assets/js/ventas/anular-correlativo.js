@@ -12,13 +12,13 @@
 // filtran en TODOS los reportes — ver _esAnulada()/filtrarAnuladas() abajo,
 // que es lo que usa ventas/reportes.js.
 // ============================================================================
-import { S } from './state.js?v=39'
-import { supabase, insert, empresaTrabajoCtx } from '../supabase-client.js?v=39'
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { seriesDeTipo, siguienteCorrelativo, formatearNumero, registrarUsoSerie, getSerie } from '../series.js?v=39'
-import { empresaById } from '../empresa.js?v=39'
-import { subirAdjuntos, validarArchivoAdjunto } from '../supabase-data.js?v=39'
+import { S } from './state.js?v=42'
+import { supabase, insert, empresaTrabajoCtx } from '../supabase-client.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { seriesDeTipo, siguienteCorrelativo, formatearNumero, registrarUsoSerie, getSerie } from '../series.js?v=42'
+import { empresaById } from '../empresa.js?v=42'
+import { subirAdjuntos, validarArchivoAdjunto } from '../supabase-data.js?v=42'
 
 const _TIT = 'display:block; font-size:0.78rem; text-transform:uppercase; letter-spacing:.5px; color:var(--text-secondary); margin:0 0 8px;'
 const _hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
@@ -143,7 +143,7 @@ window.abrirBajaCorrelativoVenta = async function (pre = null) {
     // emisor equivocado: mejor no abrir y decir qué hacer.
     if (pre?.empresa_id != null && empId != null && String(pre.empresa_id) !== String(empId)) {
       let nom = `empresa #${pre.empresa_id}`
-      try { nom = (await import('../empresa.js?v=39')).nombreEmpresa(pre.empresa_id) || nom } catch (_) {}
+      try { nom = (await import('../empresa.js?v=42')).nombreEmpresa(pre.empresa_id) || nom } catch (_) {}
       showToast(`${pre.serie}-${pre.correlativo} es de ${nom}. Cambia a esa empresa arriba y vuelve a intentarlo.`, 'warning', 9000)
       return
     }
@@ -315,7 +315,7 @@ export async function avisarCorrelativosFaltantes() {
   const cont = document.getElementById('ventasAvisoCorrelativos')
   if (!cont) return
   let cfg = {}
-  try { cfg = (await import('../config-modulo.js?v=39')).getModuloConfig('ventas') || {} } catch (_) {}
+  try { cfg = (await import('../config-modulo.js?v=42')).getModuloConfig('ventas') || {} } catch (_) {}
   if (cfg.avisarCorrelativos === false) { cont.style.display = 'none'; return }
   const desde = String(cfg.correlativosDesde || '2026-08').trim()
 
@@ -328,7 +328,7 @@ export async function avisarCorrelativosFaltantes() {
   // BENJI pueden usar la misma serie con correlativos distintos.
   let nombreEmp = () => ''
   try {
-    const { nombreEmpresa } = await import('../empresa.js?v=39')
+    const { nombreEmpresa } = await import('../empresa.js?v=42')
     const varias = new Set(huecos.map(h => h.empresa_id)).size > 1
     if (varias) nombreEmp = id => id == null ? '' : ` · ${nombreEmpresa(id)}`
   } catch (_) {}

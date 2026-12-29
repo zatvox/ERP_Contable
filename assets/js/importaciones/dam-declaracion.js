@@ -13,9 +13,9 @@
 // CONFIRMA. No modifica la DAM ni el costeo: es una herramienta de revisión.
 // Se guarda en dams.declaracion_agente (SQL 104).
 // ============================================================================
-import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=39'
-import { showToast, formatNumber } from '../helpers.js?v=39'
-import { declararEmpresaModal, empresaById } from '../empresa.js?v=39'
+import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=42'
+import { showToast, formatNumber } from '../helpers.js?v=42'
+import { declararEmpresaModal, empresaById } from '../empresa.js?v=42'
 
 const $ = id => document.getElementById(id)
 const num = x => { const n = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(n) ? null : n }

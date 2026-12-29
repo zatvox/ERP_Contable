@@ -3,11 +3,11 @@
 // ============================================================================
 // No habla con Supabase directamente: recibe un `api` (conexion.js en el ERP,
 // datos falsos en demo-genko/). Así se prueba sin login ni base de datos.
-import { geckoAsomado, geckoEntero } from './gecko.js?v=39'
-import { buscar, limpiar } from './buscar.js?v=39'
+import { geckoAsomado, geckoEntero } from './gecko.js?v=42'
+import { buscar, limpiar } from './buscar.js?v=42'
+import { formato, articulo } from './formato.js?v=42'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^## (.+)$/gm, '<b>$1</b>').replace(/^[-•] /gm, '• ').replace(/\n/g, '<br>')
 const ESTADOS = { nueva: 'Recibido', analisis: 'En análisis', desarrollo: 'En desarrollo', resuelta: 'Resuelto: confirma', verificada: 'Cerrado', descartada: 'Descartado' }
 
 let api, manual = [], historial = [], ocupado = false, $p, $fab
@@ -18,7 +18,7 @@ const CORTESIA = /^(hola|buen[oa]s( d[ií]as| tardes| noches)?|gracias|ok|listo|
 export async function montarGenko(adaptador, { pagina = 'otro' } = {}) {
   if (document.getElementById('gkFab')) return
   api = adaptador; api.pagina = pagina
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../../css/genko.css?v=39', import.meta.url).href
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../../css/genko.css?v=42', import.meta.url).href
   document.head.appendChild(css)
   manual = await fetch(new URL('../../data/genko-manual.json' + new URL(import.meta.url).search, import.meta.url)).then(r => r.json()).catch(() => [])
 
@@ -33,9 +33,11 @@ export async function montarGenko(adaptador, { pagina = 'otro' } = {}) {
   $p.id = 'gkPanel'; $p.setAttribute('role', 'dialog'); $p.setAttribute('aria-label', 'Genko, ayuda y soporte'); $p.hidden = true
   $p.innerHTML = `
     <header><span class="gk-avatar">${geckoEntero()}</span>
-      <div><b>Genko</b><small id="gkEstado">Tu soporte del ERP</small></div>
-      <button type="button" class="gk-x" aria-label="Cerrar">✕</button></header>
-    <nav role="tablist"><button data-t="chat" class="on">Chat</button><button data-t="manual">Manual</button><button data-t="tickets">Mis tickets</button></nav>
+      <div><b>Genko</b><small><i class="gk-punto-on"></i><span id="gkEstado">Tu soporte del ERP</span></small></div>
+      <button type="button" class="gk-hbtn gk-limpiar" title="Nueva conversación" aria-label="Nueva conversación">⟲</button>
+      <button type="button" class="gk-hbtn gk-grande" title="Ampliar" aria-label="Ampliar o reducir">⤢</button>
+      <button type="button" class="gk-hbtn gk-x" title="Cerrar" aria-label="Cerrar">✕</button></header>
+    <nav role="tablist"><button data-t="chat" class="on">💬 Chat</button><button data-t="manual">📘 Manual</button><button data-t="tickets">🎫 Mis tickets</button></nav>
     <div class="gk-vista" id="gkChat"><div class="gk-msgs" aria-live="polite"></div>
       <form class="gk-form"><textarea rows="1" maxlength="400" placeholder="Escribe tu duda…" aria-label="Tu pregunta"></textarea><button type="submit" aria-label="Enviar">➤</button></form></div>
     <div class="gk-vista" id="gkManual" hidden><input type="search" placeholder="Buscar en el manual…" aria-label="Buscar en el manual"><div class="gk-lista"></div></div>
@@ -43,6 +45,8 @@ export async function montarGenko(adaptador, { pagina = 'otro' } = {}) {
   document.body.appendChild($p)
 
   $p.querySelector('.gk-x').onclick = () => alternar(false)
+  $p.querySelector('.gk-grande').onclick = () => $p.classList.toggle('grande')
+  $p.querySelector('.gk-limpiar').onclick = () => { $p.querySelector('.gk-msgs').innerHTML = ''; historial = []; caso = nuevoCaso(); api.consultas?.olvidar(); saludar(); pestana('chat') }
   $p.querySelectorAll('nav button').forEach(b => b.onclick = () => pestana(b.dataset.t))
   const ta = $p.querySelector('textarea')
   $p.querySelector('form').onsubmit = e => { e.preventDefault(); preguntar(ta.value); ta.value = '' }
@@ -77,18 +81,38 @@ function burbuja(quien, html) {
 
 function saludar() {
   const nombre = (api.usuario?.() || '').split(' ')[0]
-  burbuja('bot', `¡Hola${nombre ? ' ' + esc(nombre) : ''}! Soy Genko. Pregúntame cómo se hace algo en el ERP o cuéntame qué falló.`)
-  const sug = [...manual.filter(a => a.modulo === api.pagina), ...manual.filter(a => a.modulo === 'general')].slice(0, 3)
-  if (!sug.length) return
-  const d = burbuja('sug', sug.map(a => `<button type="button">${esc(a.titulo)}</button>`).join(''))
-  d.querySelectorAll('button').forEach((b, i) => b.onclick = () => verArticulo(sug[i]))
+  burbuja('hero', `<b>¡Hola${nombre ? ' ' + esc(nombre) : ''}! 👋</b><span>Pregúntame cómo se hace algo, cuánto cuesta un producto o cuéntame qué falló.</span>`)
+  const sug = [...manual.filter(a => a.modulo === api.pagina && !a.id.startsWith('campos-')), ...manual.filter(a => a.modulo === 'general')].slice(0, 3)
+  const filas = sug.map(a => ({ t: a.titulo, fn: () => verArticulo(a) }))
+  if (api.consultas) filas.unshift({ t: '¿Cuánto cuesta el 30/1 spun RW?', fn: () => preguntar('¿Cuánto cuesta el 30/1 spun RW?') })
+  if (!filas.length) return
+  const d = burbuja('sug', filas.map(f => `<button type="button"><span>${esc(f.t)}</span><i>›</i></button>`).join(''))
+  d.querySelectorAll('button').forEach((b, i) => b.onclick = filas[i].fn)
 }
 
 function verArticulo(a) {
   pestana('chat')
   burbuja('yo', esc(a.titulo))
-  burbuja('bot', `<p>${md(a.resumen)}</p>${a.texto ? '<p>' + md(a.texto) + '</p>' : ''}${a.verificar ? '<em>⚠ Regla por verificar.</em>' : ''}`)
+  burbuja('bot doc', `<h3>${esc(a.titulo)}</h3>${articulo(a)}`)
 }
+
+// Respuesta de datos (sin IA): texto, tarjetas y opciones para afinar
+function pintarDatos(nodo, r) {
+  nodo.innerHTML = r.html
+  nodo.classList.add('datos')
+  if (r.chips?.length) {
+    const d = burbuja('acc', r.chips.map(c => `<button type="button" class="${c.ancho ? 'ancho' : ''}">${esc(c.t)}</button>`).join(''))
+    d.querySelectorAll('button').forEach((b, i) => b.onclick = async () => {
+      if (ocupado) return
+      ocupado = true; d.remove(); burbuja('yo', esc(r.chips[i].t))
+      const n = burbuja('bot', PUNTOS)
+      try { pintarDatos(n, await r.chips[i].fn()) } catch (e) { n.textContent = 'No pude leer ese dato: ' + e.message }
+      ocupado = false
+    })
+  }
+  const box = $p.querySelector('.gk-msgs'); box.scrollTop = nodo.offsetTop - box.offsetTop - 40
+}
+const PUNTOS = '<span class="gk-puntos"><i></i><i></i><i></i></span>'
 
 async function preguntar(texto) {
   texto = texto.trim()
@@ -97,7 +121,14 @@ async function preguntar(texto) {
   burbuja('yo', esc(texto))
   // Cortesías: se contestan aquí, sin gastar tokens
   if (CORTESIA.test(texto)) { burbuja('bot', '¡Aquí estoy! Dime la pantalla y qué necesitas, en una sola frase.'); ocupado = false; return }
-  const espera = burbuja('bot', '<span class="gk-puntos"><i></i><i></i><i></i></span>')
+  const espera = burbuja('bot', PUNTOS)
+  // Datos del negocio (costo, precio, stock): se resuelven aquí, sin IA ni tokens
+  if (api.consultas) {
+    try {
+      const d = await api.consultas.consultar(texto)
+      if (d) { pintarDatos(espera, d); ocupado = false; return }
+    } catch (e) { espera.textContent = 'No pude leer ese dato: ' + e.message; ocupado = false; return }
+  }
   const hits = buscar(manual, texto, api.pagina)
   const fragmentos = hits.map(a => ({ id: a.id, titulo: a.titulo, texto: `${a.resumen}\n${a.texto}`.slice(0, 1200) }))
   let r = null
@@ -110,10 +141,10 @@ async function preguntar(texto) {
     ocupado = false; return
   }
   let html, plano
-  if (r?.respuesta) { plano = r.respuesta; html = md(r.respuesta) }
+  if (r?.respuesta) { plano = r.respuesta; html = formato(r.respuesta) + `<div class="gk-enlaces">${api.consultas?.enlacesDe(r.respuesta) || ''}</div>` }
   else if (hits.length) {
     const a = hits[0]; plano = a.resumen
-    html = `<b>${esc(a.titulo)}</b><br>${md(a.resumen)}${a.texto ? '<br><br>' + md(a.texto) : ''}`
+    html = `<h3>${esc(a.titulo)}</h3>${articulo(a)}`
   } else { plano = 'Sin respuesta'; html = 'No encontré eso en el manual. Si quieres, lo convierto en un ticket para que lo revisen.' }
   espera.innerHTML = html
   $p.querySelector('#gkEstado').textContent = r?.respuesta ? 'Respondiendo con IA' : 'Modo manual (IA no disponible)'
@@ -141,14 +172,19 @@ function accion(botones) {
 
 function reportar(pre = {}) { alternar(false); api.reportar(pre) }
 
+const MODULOS = { general: 'General', ventas: 'Ventas', compras: 'Compras', cobranzas: 'Cobranza y pagos', inventario: 'Inventario', costeo: 'Importaciones', tesoreria: 'Tesorería', contabilidad: 'Contabilidad', crm: 'CRM', rrhh: 'RR. HH.', soporte: 'Soporte', bancos: 'Bancos' }
 function pintarManual(q) {
   const filtro = limpiar(q).trim()
-  const lista = filtro ? manual.filter(a => limpiar(`${a.titulo} ${a.resumen} ${a.texto}`).includes(filtro))
-    : [...manual].sort((a, b) => (b.modulo === api.pagina) - (a.modulo === api.pagina))
-  $p.querySelector('#gkManual .gk-lista').innerHTML = lista.length ? lista.map(a => `
-    <details><summary><span>${esc(a.titulo)}</span><small>${esc(a.modulo)}</small></summary>
-    <p>${md(a.resumen)}</p>${a.texto ? '<p>' + md(a.texto) + '</p>' : ''}${a.verificar ? '<em>⚠ Regla por verificar.</em>' : ''}</details>`).join('')
-    : '<p class="gk-vacio">Sin resultados. Pregúntalo en el chat.</p>'
+  const lista = filtro ? manual.filter(a => limpiar(`${a.titulo} ${a.resumen} ${a.texto}`).includes(filtro)) : manual
+  const grupos = {}
+  for (const a of lista) (grupos[a.modulo] ||= []).push(a)
+  const orden = Object.keys(grupos).sort((a, b) => (b === api.pagina) - (a === api.pagina) || (MODULOS[a] || a).localeCompare(MODULOS[b] || b))
+  const fila = a => `<details><summary>${esc(a.titulo)}</summary><div class="gk-doc">${articulo(a)}</div></details>`
+  $p.querySelector('#gkManual .gk-lista').innerHTML = lista.length ? orden.map(m => {
+    const temas = grupos[m].filter(a => !a.id.startsWith('campos-')), campos = grupos[m].filter(a => a.id.startsWith('campos-'))
+    return `<details class="gk-grupo" ${filtro || m === api.pagina ? 'open' : ''}><summary>${esc(MODULOS[m] || m)}<small>${grupos[m].length}</small></summary>
+      ${temas.length ? '<h6>Guías y procesos</h6>' + temas.map(fila).join('') : ''}${campos.length ? '<h6>Glosario de campos</h6>' + campos.map(fila).join('') : ''}</details>`
+  }).join('') : '<p class="gk-vacio">Sin resultados. Pregúntalo en el chat.</p>'
 }
 
 async function pintarTickets() {

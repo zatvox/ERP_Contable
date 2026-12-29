@@ -2,13 +2,13 @@
 // inventario/kardex.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getKardex, getTiposCambio, getVentas, getCompras, getContacts } from '../supabase-data.js?v=39'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { supabase } from '../supabase-client.js?v=39'
-import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=39'
-import { convertirEnBuscador } from '../buscador-select.js?v=39'
-import { _escInv } from './ajuste-inventario.js?v=39'
+import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getKardex, getTiposCambio, getVentas, getCompras, getContacts } from '../supabase-data.js?v=42'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { supabase } from '../supabase-client.js?v=42'
+import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=42'
+import { convertirEnBuscador } from '../buscador-select.js?v=42'
+import { _escInv } from './ajuste-inventario.js?v=42'
 
 // ============================================================================
 // KARDEX VALORIZADO (Método Promedio Ponderado)
@@ -338,23 +338,43 @@ window.exportarKardexExcel = async function () {
 
   if (filasAExportar.length === 0) { showToast('No hay movimientos para exportar', 'warning'); return }
 
+  // Columnas numericas del kardex: se declaran a mano, no se adivinan. Si se
+  // adivinara por contenido, un lote «00123» perderia sus ceros y un
+  // documento «20261229» se volveria una cifra. La FECHA si se detecta sola
+  // (dd/mm/aaaa es inequivoco) y se exporta como fecha real, que es lo que
+  // permite ordenarla asc/desc en Excel — antes viajaba como texto.
+  // `costoorig` queda como texto a proposito: trae la moneda delante
+  // («USD 4.8500») y volverlo un numero pelado mezclaria USD con PEN en la
+  // misma columna sin que se note.
+  const COLS_NUMERICAS = new Set([
+    'entrada', 'salida', 'unidentrada', 'unidsalida', 'cantidad', 'unidades',
+    'costounit', 'costototal', 'saldocant', 'saldovalor', 'tc', 'id'
+  ])
+  const { valorExcel, formatearFechasHoja } = await import('../shared/reporte-estilo.js?v=42')
+
   const filasJson = filasAExportar.map(tr => {
     const fila = {}
     for (const th of ths) {
       const key = th.dataset.col
       const label = th.textContent.trim().replace(/[▲▼]/g, '').trim()
       const celda = tr.querySelector(`[data-col="${key}"]`)
-      fila[label] = celda ? celda.textContent.trim().replace(/\s+/g, ' ') : ''
+      const txt = celda ? celda.textContent.trim().replace(/\s+/g, ' ') : ''
+      fila[label] = valorExcel(txt, { numerico: COLS_NUMERICAS.has(key) })
     }
     return fila
   })
 
   try {
     const XLSX = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
-    const ws = XLSX.utils.json_to_sheet(filasJson)
+    // cellDates: las fechas entran como celdas de tipo fecha, no como texto.
+    const ws = XLSX.utils.json_to_sheet(filasJson, { cellDates: true })
+    formatearFechasHoja(XLSX, ws)
     // Ancho de columna al texto más largo: cada celda en una sola línea (2026-10-06)
     const _cab = Object.keys(filasJson[0] || {})
-    ws['!cols'] = _cab.map(k => ({ wch: Math.min(90, Math.max(k.length, ...filasJson.map(f => String(f[k] ?? '').length)) + 2) }))
+    // Ancho: una fecha mide 10 caracteres (dd/mm/aaaa), no el largo del objeto
+    // Date, que con toString() daría 60+ y dejaría la columna enorme.
+    const _largo = v => v instanceof Date ? 10 : String(v ?? '').length
+    ws['!cols'] = _cab.map(k => ({ wch: Math.min(90, Math.max(k.length, ...filasJson.map(f => _largo(f[k]))) + 2) }))
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Kardex')
 
@@ -363,7 +383,7 @@ window.exportarKardexExcel = async function () {
     const prodsVisibles = new Set((_kardexMovsCtx || []).map(m => m._producto).filter(Boolean))
     const nombreProducto = prodsVisibles.size === 1 ? [...prodsVisibles][0] : 'Completo'
     const fechaHoy = new Date().toISOString().slice(0, 10)
-    await (await import('../shared/reporte-estilo.js?v=39')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=42')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
 
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {
@@ -491,14 +511,25 @@ function _kardexHtmlAgrupado(filas, claves, cols) {
       const vEnt = hijas.reduce((t, f) => t + f.valorEntrada, 0)
       const vSal = hijas.reduce((t, f) => t + f.valorSalida, 0)
       const etq = String(etiqueta).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-      out += `<tr class="kardex-grupo" style="background:var(--bg-secondary); cursor:pointer; font-weight:600;"
+      // Sangría del anidado (2026-12-29): antes eran 14px por nivel y los
+      // subgrupos quedaban casi en la misma vertical que su padre — no se
+      // veía que «- », «Partners/Customers» y «Zona A» colgaban de
+      // «Zona B». Ahora cada nivel suma 24px Y dibuja una guía vertical, así
+      // la jerarquía se lee de un vistazo aunque el texto sea parecido.
+      const guias = `<span style="display:inline-block; width:22px; height:15px; margin-left:4px;
+                       border-left:2px solid var(--border-color); vertical-align:-3px;"></span>`.repeat(nivel)
+      // El fondo se aclara un poco con la profundidad, como refuerzo del
+      // escalonado para quien mira la tabla de reojo.
+      const tinte = nivel === 0 ? 'var(--bg-secondary)'
+                  : `color-mix(in srgb, var(--bg-secondary) ${Math.max(100 - nivel * 14, 60)}%, var(--bg-primary))`
+      const etqHtml = `${guias}<span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>${etq}`
+      out += `<tr class="kardex-grupo" style="background:${tinte}; cursor:pointer; font-weight:600;"
                   onclick="window._kardexToggleGrupo('${encodeURIComponent(clave)}')">
         <td data-col="sel"${st('sel')}></td>
         <td data-col="empresa"${st('empresa')}></td>
         <td data-col="id"${st('id')}></td>
-        <td data-col="fecha" style="white-space:nowrap; padding-left:${8 + nivel * 14}px;${cols.fecha ? '' : ' display:none;'}">
-          <span style="display:inline-block; width:14px;">${abierto ? '▾' : '▸'}</span>${etq}</td>
-        <td data-col="tipo"${st('tipo')}>${cols.fecha ? '' : etq}</td>
+        <td data-col="fecha" style="white-space:nowrap; padding-left:8px;${cols.fecha ? '' : ' display:none;'}">${etqHtml}</td>
+        <td data-col="tipo" style="white-space:nowrap;${cols.tipo ? '' : ' display:none;'}">${cols.fecha ? '' : etqHtml}</td>
         <td data-col="concepto" style="color:var(--text-secondary); font-weight:400;${cols.concepto ? '' : ' display:none;'}">${hijas.length} movimiento${hijas.length === 1 ? '' : 's'}</td>
         <td data-col="contacto"${st('contacto')}></td>
         <td data-col="producto"${st('producto')}></td>

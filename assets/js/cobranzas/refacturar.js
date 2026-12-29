@@ -8,8 +8,8 @@
 // Solo entran: CxC de serie NV01 con saldo, y letras EMITIDAS vivas cuya CxC
 // es una NV01. Todo del mismo cliente, misma moneda y misma empresa.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=39'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=39'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=42'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=42'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const n = v => parseFloat(v) || 0

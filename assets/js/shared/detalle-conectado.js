@@ -11,8 +11,8 @@
 // El cajón funciona en CUALQUIER página (vista rápida con datos propios); «Abrir ficha completa»
 // usa el modal real si está en la página, o navega a su módulo con ?ver=tipo:id.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=39'
-import { formatNumber, fechaDMY } from '../helpers.js?v=39'
+import { supabase } from '../supabase-client.js?v=42'
+import { formatNumber, fechaDMY } from '../helpers.js?v=42'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const _n = v => parseFloat(v || 0) || 0
@@ -46,7 +46,7 @@ function _css() {
   if (document.getElementById('dc-css')) return
   const l = document.createElement('link')
   l.id = 'dc-css'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/detalle-conectado.css?v=39', import.meta.url).href
+  l.href = new URL('../../css/detalle-conectado.css?v=42', import.meta.url).href
   document.head.appendChild(l)
 }
 
@@ -528,7 +528,7 @@ function _montarApuntesContables(host, tipo, id) {
     const cuerpo = det.querySelector('.dc-apuntes-host')
     cuerpo.textContent = 'Calculando apuntes…'
     try {
-      const m = await import('./apuntes-contables.js?v=39')
+      const m = await import('./apuntes-contables.js?v=42')
       const ok = await m.montarApuntesDesdeBD(cuerpo, { origenTipo, origenId: id })
       if (!ok) cuerpo.textContent = 'No se encontró el documento para calcular sus apuntes.'
     } catch (e) {

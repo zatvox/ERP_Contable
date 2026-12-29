@@ -14,8 +14,8 @@
 //       Si ExcelJS no carga → XLSX.writeFile de siempre (nunca se pierde el archivo).
 // · temaPDF(): colores del tema para reportes PDF hechos en HTML.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=39'
-import { emisorPDF, textoSobre, tinte } from './pdf-documento.js?v=39'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=42'
+import { emisorPDF, textoSobre, tinte } from './pdf-documento.js?v=42'
 
 export const TEMAS = {
   moderno:   { nombre: 'Moderno',        desc: 'Encabezado de color, filas cebra suaves, totales destacados.' },
@@ -94,7 +94,26 @@ const _argb = hex => 'FF' + String(hex || '#000000').replace('#', '').toUpperCas
 const _fill = hex => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: _argb(hex) } })
 const FMT = {
   text: null, int: '#,##0', qty: '#,##0.00', qty3: '#,##0.000', money: '#,##0.00', money4: '#,##0.00##',
-  soles: '"S/" #,##0.00', usd: '"$" #,##0.00', tc: '0.000', pct: '0.0%'
+  soles: '"S/" #,##0.00', usd: '"$" #,##0.00', tc: '0.000', pct: '0.0%',
+  // Las columnas de fecha necesitan su formato o Excel muestra el numero de
+  // serie (46021) en vez de 29/12/2026 (2026-12-29).
+  // `date` es el nombre que ya usaban modelos como el de Ventas: existia en
+  // sus columnas pero NO en este catalogo, asi que no se aplicaba ningun
+  // formato y la fecha terminaba exportada como texto, sin poder ordenarse.
+  fecha: 'dd/mm/yyyy', date: 'dd/mm/yyyy'
+}
+
+// Convierte a Date lo que viene como texto en una columna declarada de fecha.
+// Los modelos pasan la fecha como string ISO ('2026-12-29') o ya formateada
+// ('29/12/2026'); cualquiera de las dos debe llegar a Excel como fecha real.
+function _aFechaExcel(v) {
+  if (v instanceof Date) return v
+  const t = String(v ?? '').trim()
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]))
+  return null
 }
 
 async function _logoBase64(url) {
@@ -198,7 +217,15 @@ async function _hojaConTema(wb, hoja, est) {
       let v = vals[i]
       if (i === 0 && f.texto && (v == null || v === '')) v = f.texto
       c.value = (v === undefined || v === '') ? null : v
-      if (typeof v === 'number' && FMT[col.fmt]) c.numFmt = FMT[col.fmt]
+      // Columna declarada de fecha: el texto se convierte a Date para que la
+      // celda sea una fecha de verdad y se pueda ordenar asc/desc.
+      if ((col.fmt === 'fecha' || col.fmt === 'date') && v != null && v !== '') {
+        const d = _aFechaExcel(v)
+        if (d) { v = d; c.value = d }
+      }
+      // Un Date tambien lleva numFmt: ExcelJS escribe la celda como fecha real
+      // (ordenable asc/desc), pero sin formato se veria el numero de serie.
+      if ((typeof v === 'number' || v instanceof Date) && FMT[col.fmt]) c.numFmt = FMT[col.fmt]
       c.alignment = { vertical: 'middle', horizontal: col.align || (col.fmt && col.fmt !== 'text' ? 'right' : 'left'), wrapText: col.wrap !== false && col.fmt === 'text' }
       c.font = { ...fuente }
       c.border = bordes
@@ -232,6 +259,64 @@ export async function excelDesdeModelo(modelo) {
  * convierte el libro de SheetJS a una hoja con el tema (títulos arriba del
  * encabezado, filas TOTAL/SUBTOTAL, filas de grupo = una sola celda con texto).
  */
+// ============================================================================
+// Celdas tipadas para Excel (2026-12-29)
+// ----------------------------------------------------------------------------
+// Los exportadores que leen la tabla del DOM sacan `textContent`, así que TODO
+// viajaba como texto: la columna Fecha no se podía ordenar asc/desc y los
+// importes no se podían sumar — Excel los veía como palabras.
+//
+// `valorExcel` devuelve un Date o un Number cuando corresponde, y el texto tal
+// cual cuando no. La fecha se detecta sola (dd/mm/aaaa es inequívoco); el
+// número NO se adivina: lo declara quien exporta, porque hay códigos que
+// parecen números (un lote «00123» convertido perdería sus ceros, y un
+// documento «20261229» se volvería una cifra sin sentido).
+// ============================================================================
+
+/**
+ * @param {string} texto    el contenido de la celda, ya recortado
+ * @param {object} opts     { numerico: true } si esa columna es numérica
+ * @returns {Date|number|string}
+ */
+export function valorExcel(texto, opts = {}) {
+  const t = String(texto ?? '').trim()
+  if (!t || t === '\u2014' || t === '-') return ''
+
+  // dd/mm/aaaa -> Date real (lo que permite ordenar por fecha en Excel)
+  const f = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  if (f) {
+    const [, d, m, a] = f
+    const fecha = new Date(Number(a), Number(m) - 1, Number(d))
+    if (!isNaN(fecha)) return fecha
+  }
+
+  if (opts.numerico) {
+    // Se limpian separadores de miles, el signo menos tipográfico (−, que no
+    // es el guion ASCII) y cualquier prefijo de moneda tipo "USD 4.85".
+    const limpio = t.replace(/\u2212/g, '-').replace(/[^\d.,+-]/g, '').replace(/,/g, '')
+    if (limpio && limpio !== '-' && limpio !== '+') {
+      const n = Number(limpio)
+      if (!isNaN(n)) return n
+    }
+  }
+  return t
+}
+
+/**
+ * Aplica el formato dd/mm/aaaa a toda celda de fecha de la hoja. Sin esto
+ * Excel muestra el número de serie (46021) en vez de la fecha.
+ */
+export function formatearFechasHoja(XLSX, ws) {
+  const rango = XLSX.utils.decode_range(ws['!ref'] || 'A1')
+  for (let R = rango.s.r; R <= rango.e.r; R++) {
+    for (let C = rango.s.c; C <= rango.e.c; C++) {
+      const cel = ws[XLSX.utils.encode_cell({ r: R, c: C })]
+      if (cel && cel.t === 'd') cel.z = 'dd/mm/yyyy'
+    }
+  }
+  return ws
+}
+
 export async function escribirLibroXLSX(XLSX, wbSheet, archivo, opts = {}) {
   try {
     const ExcelJS = await cargarExcelJS()
@@ -262,8 +347,13 @@ export async function escribirLibroXLSX(XLSX, wbSheet, archivo, opts = {}) {
       }
       const anchos = (ws['!cols'] || []).map(c => c?.wch)
       const columnas = (aoa[h] || []).concat(Array(Math.max(0, nCol - (aoa[h] || []).length)).fill('')).map((txt, c) => {
+        const esFecha = aoa.slice(h + 1).some(f => f[c] instanceof Date)
         const esNum = aoa.slice(h + 1).some(f => typeof f[c] === 'number')
-        return { h: String(txt ?? ''), w: anchos[c] ? Math.min(70, anchos[c] + 2) : undefined, fmt: esNum ? '__z' + c : 'text' }
+        // La fecha manda sobre el numero: una columna de fechas no debe caer
+        // en el formato numerico generico, o se exporta como texto y deja de
+        // poder ordenarse, que es justo lo que se vino a arreglar.
+        return { h: String(txt ?? ''), w: anchos[c] ? Math.min(70, anchos[c] + 2) : undefined,
+                 fmt: esFecha ? 'fecha' : (esNum ? '__z' + c : 'text') }
       })
       columnas.forEach((col, c) => { if (col.fmt.startsWith('__z')) { FMT[col.fmt] = fmtCol[c] || (aoa.slice(h + 1).every(f => typeof f[c] !== 'number' || Number.isInteger(f[c])) ? '#,##0' : '#,##0.00') } })
       const filas = aoa.slice(h + 1).filter(f => noVacias(f).length).map(f => {

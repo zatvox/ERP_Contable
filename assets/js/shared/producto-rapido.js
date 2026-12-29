@@ -12,13 +12,13 @@
 //   · items.categoria_id es NOT NULL → si no eligen, va 'General' (o 'Servicios').
 //
 // Uso:
-//   import { abrirProductoRapido, crearItemRapido } from '../shared/producto-rapido.js?v=39'
+//   import { abrirProductoRapido, crearItemRapido } from '../shared/producto-rapido.js?v=42'
 //   abrirProductoRapido({ nombre, unidad, onCreado: item => … })   // modal completo
 //   const it = await crearItemRapido({ nombre, unidad_medida })     // 1 clic, sin modal
 // ============================================================================
-import { getItems, addItem, getCategorias, addCategoria, getMarcas, addMarca } from '../supabase-data.js?v=39'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=39'
-import { showToast } from '../helpers.js?v=39'
+import { getItems, addItem, getCategorias, addCategoria, getMarcas, addMarca } from '../supabase-data.js?v=42'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=42'
+import { showToast } from '../helpers.js?v=42'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 export const normTxt = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()

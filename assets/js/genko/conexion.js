@@ -1,10 +1,12 @@
 // Adaptador real de Genko: Supabase (tickets, chat) y Edge Function `genko-soporte`.
-import { supabase } from '../supabase-client.js?v=39'
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { montarGenko } from './widget.js?v=39'
+import { supabase } from '../supabase-client.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { montarGenko } from './widget.js?v=42'
+import * as consultas from './consultas.js?v=42'
 
 export const api = {
   usuario: () => getCurrentUser()?.nombre || '',
+  consultas,
   async preguntar(body) {
     const { data, error } = await supabase.functions.invoke('genko-soporte', { body })
     if (error) { console.warn('genko-soporte:', error.message); return null }
@@ -29,6 +31,7 @@ export const api = {
 export function iniciarGenko() {
   const pagina = (location.pathname.split('/').pop() || '').replace('.html', '') || 'dashboard'
   const modulo = pagina === 'costeo-importaciones' ? 'costeo' : pagina
+  consultas.aplicarEnlace()
   let intentos = 0
   const revisar = () => {
     if (getCurrentUser()) return montarGenko(api, { pagina: modulo })

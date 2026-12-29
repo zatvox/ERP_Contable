@@ -2,13 +2,13 @@
 // inventario/reportes.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { colStyle } from '../col-menu.js?v=39'
-import { getItems, getLotes, getCategorias, getPartidas, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getKardex, getVentas, getCompras, getContacts } from '../supabase-data.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { getModuloConfig } from '../config-modulo.js?v=39'
-import { cacheado } from '../data-cache.js?v=39'
-import { crearReporte, nombreMes } from '../reportes.js?v=39'
-import { visualKardexLote } from './reportes-visual-lote.js?v=39'
+import { colStyle } from '../col-menu.js?v=42'
+import { getItems, getLotes, getCategorias, getPartidas, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getKardex, getVentas, getCompras, getContacts } from '../supabase-data.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { getModuloConfig } from '../config-modulo.js?v=42'
+import { cacheado } from '../data-cache.js?v=42'
+import { crearReporte, nombreMes } from '../reportes.js?v=42'
+import { visualKardexLote } from './reportes-visual-lote.js?v=42'
 
 // ============================================================================
 // REPORTES — Stock por Partida (bloque de reportes del módulo)

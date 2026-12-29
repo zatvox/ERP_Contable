@@ -2,21 +2,21 @@
 // compras/init.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { getTipoDocumentosMap } from '../supabase-data.js?v=39'
-import { getTCCompra, attachConsultaDocumento, textoAvisoTC } from '../sunat-api.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=39'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=39'
-import { _activarBuscadoresCompras } from './buscadores.js?v=39'
-import { renderCompras } from './compras-lista.js?v=39'
-import { cargarCuentasGastoSelect, cargarItemsSelect, cargarProveedoresSelect } from './formularios.js?v=39'
-import { renderGuias } from './guias-ingreso-lista.js?v=39'
-import { renderOrdenes } from './ordenes-compra.js?v=39'
-import { renderOS } from './ordenes-servicio.js?v=39'
-import { renderProveedores } from './proveedores.js?v=39'
-import { construirReporteCompras } from './reportes.js?v=39'
-import './importar-ordenes-compra.js?v=39'   // expone window.abrirModalImportarOC
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { getTipoDocumentosMap } from '../supabase-data.js?v=42'
+import { getTCCompra, attachConsultaDocumento, textoAvisoTC } from '../sunat-api.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=42'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=42'
+import { _activarBuscadoresCompras } from './buscadores.js?v=42'
+import { renderCompras } from './compras-lista.js?v=42'
+import { cargarCuentasGastoSelect, cargarItemsSelect, cargarProveedoresSelect } from './formularios.js?v=42'
+import { renderGuias } from './guias-ingreso-lista.js?v=42'
+import { renderOrdenes } from './ordenes-compra.js?v=42'
+import { renderOS } from './ordenes-servicio.js?v=42'
+import { renderProveedores } from './proveedores.js?v=42'
+import { construirReporteCompras } from './reportes.js?v=42'
+import './importar-ordenes-compra.js?v=42'   // expone window.abrirModalImportarOC
 
 // ─── Tipo de Cambio automático ────────────────────────────────────────────────
 
@@ -150,7 +150,7 @@ function initTabsCompras() {
 // Solo lee el formulario y muestra el asiento que se generaría. No escribe nada,
 // así que es seguro tenerlo activo mientras el módulo sigue en producción.
 document.addEventListener('DOMContentLoaded', () => {
-  import('../shared/apuntes-previo.js?v=39')
+  import('../shared/apuntes-previo.js?v=42')
     .then(m => m.montarApuntesPreviosDeLaPagina())
     .catch(e => console.warn('apuntes previos (compras):', e))
 })

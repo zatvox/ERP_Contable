@@ -10,19 +10,19 @@
 // módulo y tab correspondiente vía ?tab=..., que cada módulo lee al arrancar.
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=39'
+import { getCurrentUser } from './auth-supabase.js?v=42'
 import {
   getVentas, getCompras, getContacts, getItems, getLotes,
   getCuentasCobrar, getCuentasPagar, getCobros, getPagosProveedores,
   getBancos, getDetalleVentas
-} from './supabase-data.js?v=39'
-import { showToast, formatNumber } from './helpers.js?v=39'
-import { initModuleNavDropdowns } from './main.js?v=39'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=39'
-import { cacheado, invalidarTodo } from './data-cache.js?v=39'
-import { nombreMes, diasVencidos, tramoAntiguedad } from './reportes.js?v=39'
-import { estaAnulado } from './anulacion.js?v=39'
-import { signoDocumento, esNota } from './notas.js?v=39'
+} from './supabase-data.js?v=42'
+import { showToast, formatNumber } from './helpers.js?v=42'
+import { initModuleNavDropdowns } from './main.js?v=42'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=42'
+import { cacheado, invalidarTodo } from './data-cache.js?v=42'
+import { nombreMes, diasVencidos, tramoAntiguedad } from './reportes.js?v=42'
+import { estaAnulado } from './anulacion.js?v=42'
+import { signoDocumento, esNota } from './notas.js?v=42'
 
 const MODULO = 'dashboard'
 let _cfg = getModuloConfig(MODULO)
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     })
 
     // Resumen de tareas oculto a pedido (2026-12-04); el módulo sigue existiendo.
-    // import('./shared/tareas-resumen.js?v=39').then(m => m.montarResumenTareas('.content')).catch(() => {})
+    // import('./shared/tareas-resumen.js?v=42').then(m => m.montarResumenTareas('.content')).catch(() => {})
     await cargarDatos()
     window.refrescarDashboard()
     programarAutoRefresco()

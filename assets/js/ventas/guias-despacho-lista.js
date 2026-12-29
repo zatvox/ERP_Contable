@@ -1,25 +1,25 @@
-import { fechaDMY } from '../helpers.js?v=39'
+import { fechaDMY } from '../helpers.js?v=42'
 // ============================================================================
 // ventas/guias-despacho-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=39'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=39'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=39'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=39'
-import { supabase } from '../supabase-client.js?v=39'
-import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=39'
-import { formatQty } from '../helpers.js?v=39'
-import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { menuAccionesFila } from '../main.js?v=39'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=39'
-import { _invalidarCacheVentas } from './anulacion.js?v=39'
-import '../shared/despacho-viaje.js?v=39'
-import { _esc } from './init.js?v=39'
-import { _guiaEstaVigente } from './ventas-editar.js?v=39'
-import { reduccionDespachoPorNC } from './despacho-nc.js?v=39'
-import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=39'
+import { S } from './state.js?v=42'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=42'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=42'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=42'
+import { supabase } from '../supabase-client.js?v=42'
+import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=42'
+import { formatQty } from '../helpers.js?v=42'
+import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { menuAccionesFila } from '../main.js?v=42'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=42'
+import { _invalidarCacheVentas } from './anulacion.js?v=42'
+import '../shared/despacho-viaje.js?v=42'
+import { _esc } from './init.js?v=42'
+import { _guiaEstaVigente } from './ventas-editar.js?v=42'
+import { reduccionDespachoPorNC } from './despacho-nc.js?v=42'
+import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=42'
 
 /** Compara lo despachado (detalle_guias_despacho_venta) contra lo vendido (detalle_ventas) y actualiza ventas.estado_despacho. */
 export async function _recalcularEstadoDespachoVenta(ventaId) {

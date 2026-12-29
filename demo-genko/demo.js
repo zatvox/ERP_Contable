@@ -1,6 +1,6 @@
 // Demo sin login ni Supabase: todo vive en memoria.
-import { montarGenko } from '../assets/js/genko/widget.js?v=39'
-import { montarOficina } from '../assets/js/genko/oficina.js?v=39'
+import { montarGenko } from '../assets/js/genko/widget.js?v=42'
+import { montarOficina } from '../assets/js/genko/oficina.js?v=42'
 
 const incidencias = [
   { id: 1, codigo: 'INC-0001', titulo: 'Ejemplo: un costo se guardó dos veces', estado: 'resuelta', severidad: 'bloqueante', solucion: 'Se bloqueó el doble clic.' },

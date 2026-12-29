@@ -13,7 +13,7 @@
 // parámetros de negocio se leen al abrir cada modal/listado.
 // ============================================================================
 
-import { ESTILOS_CARGA, estiloActual, estiloPorId } from './animaciones/index.js?v=39'
+import { ESTILOS_CARGA, estiloActual, estiloPorId } from './animaciones/index.js?v=42'
 
 const DEFAULTS = {
   apariencia: {
@@ -582,7 +582,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
             <div id="decolecta-usage-${modulo}" style="min-width:180px; text-align:right; color:var(--text-secondary);">Cargando…</div>
-            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js?v=39').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
+            <button class="btn btn-secondary btn-small" onclick="import('./assets/js/shared/decolecta-historial.js?v=42').then(m => m.abrirHistorialDecolecta())">📜 Historial de consultas</button>
           </div>
         </div>
       </div>
@@ -610,21 +610,21 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
 
   _bindConfig(modulo, campos, opciones.onGuardar)
   campos.filter(c => c.tipo === 'cuentas-gasto').forEach(c =>
-    import('./compras/cuenta-gasto-nueva.js?v=39').then(m => m.montarCuentasGastoConfig(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('cuentas de gasto:', e)))
+    import('./compras/cuenta-gasto-nueva.js?v=42').then(m => m.montarCuentasGastoConfig(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('cuentas de gasto:', e)))
   campos.filter(c => c.tipo === 'tabla10').forEach(c =>
-    import('./shared/tabla10-config.js?v=39').then(m => m.montarTabla10Config(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('tabla 10:', e)))
+    import('./shared/tabla10-config.js?v=42').then(m => m.montarTabla10Config(`cfg-${modulo}-${c.key}`)).catch(e => console.warn('tabla 10:', e)))
   if (incluirApariencia) _bindConfig('apariencia', CAMPOS_APARIENCIA, () => aplicarApariencia())
 
   const btnCache = document.getElementById(`btnLimpiarCache-${modulo}`)
   if (btnCache) {
     btnCache.addEventListener('click', async () => {
-      const { invalidarTodo } = await import('./data-cache.js?v=39')
+      const { invalidarTodo } = await import('./data-cache.js?v=42')
       invalidarTodo()
       btnCache.textContent = '✓ Caché limpio'
       setTimeout(() => { btnCache.textContent = 'Limpiar ahora' }, 2000)
     })
   }
-  import('./data-cache.js?v=39').then(({ estadisticasCache }) => {
+  import('./data-cache.js?v=42').then(({ estadisticasCache }) => {
     const el = document.getElementById(`cache-stats-${modulo}`)
     if (el) {
       const s = estadisticasCache()
@@ -632,7 +632,7 @@ export function renderConfiguracionTab(modulo, containerId, opciones = {}) {
     }
   }).catch(() => {})
 
-  import('./supabase-data.js?v=39').then(({ getDecolectaUsoMesActual }) => getDecolectaUsoMesActual()).then(u => {
+  import('./supabase-data.js?v=42').then(({ getDecolectaUsoMesActual }) => getDecolectaUsoMesActual()).then(u => {
     const el = document.getElementById(`decolecta-usage-${modulo}`)
     if (!el) return
     const color = u.porcentaje >= 90 ? 'var(--color-danger)' : (u.porcentaje >= 70 ? 'var(--color-warning)' : 'var(--color-success)')

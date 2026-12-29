@@ -2,7 +2,7 @@
 // SUPABASE-DATA.JS - Gestión de datos con Supabase
 // ============================================================================
 
-import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=39'
+import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=42'
 
 // Se re-exporta para que los módulos puedan explicar en pantalla por qué
 // falló un borrado (qué tabla sigue referenciando el registro).
@@ -2999,7 +2999,7 @@ export async function generarAsientoVenta(ventaId, userId) {
 //   pago : debe CxP   (USD × T.C. compra) vs  haber banco (USD × T.C. pago)
 // La diferencia va a 776111 (ganancia) o 6761111 (pérdida). Mismo T.C. → nada.
 // Cuentas del módulo Cobranzas, editables en ⚙️ Configuración (2026-10-07).
-import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=39'
+import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=42'
 export function ctaCob(key, porDefecto) {
   try { return String(_cfgModulo('cobranzas')?.[key] || porDefecto || '').trim() || porDefecto } catch (_) { return porDefecto }
 }

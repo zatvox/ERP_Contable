@@ -2,13 +2,13 @@
 // ventas/cpe-asiento.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { getContactById, getVentaById, updateVenta, getDetalleVentas, generarAsientoVenta } from '../supabase-data.js?v=39'
-import { emitirCPE, emitirNota } from '../sunat-api.js?v=39'
-import { serieEsCPE } from '../series.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { TIPO_NC, esNota } from '../notas.js?v=39'
-import { renderVentas } from './ventas-lista.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { getContactById, getVentaById, updateVenta, getDetalleVentas, generarAsientoVenta } from '../supabase-data.js?v=42'
+import { emitirCPE, emitirNota } from '../sunat-api.js?v=42'
+import { serieEsCPE } from '../series.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { TIPO_NC, esNota } from '../notas.js?v=42'
+import { renderVentas } from './ventas-lista.js?v=42'
 
 // ============================================================================
 // CPE — Emitir Comprobante Electrónico con NUBEFACT

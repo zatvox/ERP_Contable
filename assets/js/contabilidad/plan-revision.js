@@ -22,11 +22,11 @@
 //   4. EL ÁRBOL SE ARMA POR codigo_padre, no por el largo del código. Es lo que
 //      permite que la clase 9 (correlativo de 2 y 3 dígitos) cuelgue bien.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=39'
-import { empresasDisponibles } from '../empresa.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=39'
-import { mapearColumnas } from './importar-plan.js?v=39'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=42'
+import { empresasDisponibles } from '../empresa.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=42'
+import { mapearColumnas } from './importar-plan.js?v=42'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')

@@ -11,13 +11,13 @@
 //   liquidación (recepción, CDA, tipo L/C, sustento) van en observaciones.
 // Uso: window.abrirBoletinQuimico(costoId?)  — sin id = registrar; con id = ver/editar.
 // ============================================================================
-import { query, update, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=39'
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=39'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=39'
-import { declararEmpresaModal } from '../empresa.js?v=39'
-import { getTipoCambioDia } from '../sunat-api.js?v=39'
-import { crearLineaCosto, conceptoPorCodigo } from './costos-ledger.js?v=39'
+import { query, update, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=42'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=42'
+import { declararEmpresaModal } from '../empresa.js?v=42'
+import { getTipoCambioDia } from '../sunat-api.js?v=42'
+import { crearLineaCosto, conceptoPorCodigo } from './costos-ledger.js?v=42'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

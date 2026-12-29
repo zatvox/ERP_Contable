@@ -13,11 +13,11 @@
 // el bucket se llena en meses. Los PDF se suben tal cual.
 // ============================================================================
 
-import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=39'
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=39'
-import { cargarPdfjs, abrirVisor } from '../shared/adj-preview.js?v=39'
-import { subirAdjuntos, getAdjuntos, getUrlAdjunto, eliminarAdjunto, validarArchivoAdjunto } from '../supabase-data.js?v=39'
+import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=42'
+import { cargarPdfjs, abrirVisor } from '../shared/adj-preview.js?v=42'
+import { subirAdjuntos, getAdjuntos, getUrlAdjunto, eliminarAdjunto, validarArchivoAdjunto } from '../supabase-data.js?v=42'
 
 const kb = b => `${formatNumber((parseFloat(b) || 0) / 1024, 0)} KB`
 

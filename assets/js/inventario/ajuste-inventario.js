@@ -2,12 +2,12 @@
 // inventario/ajuste-inventario.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=39'
-import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento, addLote, deleteLote, getMarcas, getPartidas, getSuppliers, ultimoErrorInsert, getKardexById, getKardexByLote, deleteKardexMovimiento, ultimoErrorDelete, obtenerSiguienteNumeroSecuencia, getKardex } from '../supabase-data.js?v=39'
-import { showToast } from '../helpers.js?v=39'
-import { renderKardex } from './kardex.js?v=39'
-import { _repInvListos } from './reportes.js?v=39'
-import { registrarAuditoria } from '../auditoria-log.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento, addLote, deleteLote, getMarcas, getPartidas, getSuppliers, ultimoErrorInsert, getKardexById, getKardexByLote, deleteKardexMovimiento, ultimoErrorDelete, obtenerSiguienteNumeroSecuencia, getKardex } from '../supabase-data.js?v=42'
+import { showToast } from '../helpers.js?v=42'
+import { renderKardex } from './kardex.js?v=42'
+import { _repInvListos } from './reportes.js?v=42'
+import { registrarAuditoria } from '../auditoria-log.js?v=42'
 
 // ============================================================================
 // AJUSTE DE INVENTARIO (KARDEX) — botón que estaba sin implementar
@@ -258,7 +258,7 @@ window.abrirSubmodalLineaAjuste = function (linea = null) {
 function _vincularTCLineaAjuste() {
   const tcNL = document.getElementById('ajusteKardexNLTC')
   if (!tcNL) return
-  import('../shared/tc-fecha.js?v=39').then(({ vincularTCaFecha, tcDelDia }) => {
+  import('../shared/tc-fecha.js?v=42').then(({ vincularTCaFecha, tcDelDia }) => {
     vincularTCaFecha({
       fecha: 'ajusteKardexFecha', tc: 'ajusteKardexNLTC', lado: 'compra',
       cuando: () => (document.getElementById('ajusteKardexNLMoneda')?.value || 'PEN') !== 'PEN'
@@ -657,7 +657,7 @@ window.guardarAjusteKardex = async function () {
 }
 
 function _invalidarCacheInventario() {
-  import('../data-cache.js?v=39').then(({ invalidarVarios }) => {
+  import('../data-cache.js?v=42').then(({ invalidarVarios }) => {
     invalidarVarios(['lotes', 'kardex', 'stock_ubicaciones', 'items'])
   }).catch(() => {})
   Object.keys(_repInvListos).forEach(k => { _repInvListos[k] = false })
