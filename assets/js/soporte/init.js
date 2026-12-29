@@ -8,9 +8,9 @@
 // no se aísla por tenant (SQL 221). El permiso vive en users.es_desarrollador,
 // NO en users.role: cambiarle el rol a Luis le quitaría accesos en todo el ERP
 // porque `role === 'admin'` está cableado en main.js, perfil.js y rrhh.js.
-import { supabase } from '../supabase-client.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getAdjuntos, getUrlAdjunto } from '../supabase-data.js?v=34'
+import { supabase } from '../supabase-client.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getAdjuntos, getUrlAdjunto } from '../supabase-data.js?v=37'
 
 const MODULOS = {
   dashboard: 'Dashboard', inventario: 'Inventario', compras: 'Compras', ventas: 'Ventas',

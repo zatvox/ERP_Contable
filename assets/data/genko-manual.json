@@ -1,0 +1,2927 @@
+[
+ {
+  "id": "01-reportar-problema",
+  "modulo": "general",
+  "titulo": "Cómo reportar un problema",
+  "claves": [
+   "reportar",
+   "ticket",
+   "error",
+   "falla",
+   "soporte",
+   "captura",
+   "bug"
+  ],
+  "resumen": "Usa el botón «Ayuda» de la esquina inferior derecha, pestaña «Mis tickets».",
+  "texto": "1. Pulsa «Reportar un problema».\n2. Escribe en una línea qué pasó y, abajo, qué estabas haciendo.\n3. Indica si te bloquea y adjunta capturas (hasta 5).\n4. Envía. Recibirás un código como INC-0001.\nEl sistema adjunta solo la pantalla, la empresa y los errores técnicos."
+ },
+ {
+  "id": "02-seguir-ticket",
+  "modulo": "general",
+  "titulo": "Cómo seguir y cerrar un ticket",
+  "claves": [
+   "estado",
+   "seguimiento",
+   "ticket",
+   "confirmar",
+   "resuelto"
+  ],
+  "resumen": "En «Ayuda», pestaña «Mis tickets», ves el estado de cada reporte tuyo.",
+  "texto": "Recibido → En análisis → En desarrollo → Resuelto → Cerrado.\nCuando diga «Resuelto», pruébalo y pulsa «Confirmar que quedó resuelto»."
+ },
+ {
+  "id": "03-recargar",
+  "modulo": "general",
+  "titulo": "La pantalla se ve rara o no aparece un cambio",
+  "claves": [
+   "cache",
+   "actualizar",
+   "recargar",
+   "pantalla",
+   "lento",
+   "no carga",
+   "version"
+  ],
+  "resumen": "Recarga forzando la descarga de archivos nuevos.",
+  "texto": "1. En PC pulsa Ctrl + Shift + R.\n2. En celular cierra la pestaña y vuelve a abrir el sistema.\n3. Si sigue igual, repórtalo con una captura."
+ },
+ {
+  "id": "04-doble-clic",
+  "modulo": "general",
+  "titulo": "Se registró dos veces el mismo dato",
+  "claves": [
+   "duplicado",
+   "doble",
+   "triplicado",
+   "repetido",
+   "guardar"
+  ],
+  "resumen": "No pulses «Guardar» otra vez mientras el sistema está procesando.",
+  "texto": "Si ya quedó repetido, no crees un registro para compensarlo: repórtalo con el número de documento o de carpeta."
+ },
+ {
+  "id": "10-soporte-niveles",
+  "modulo": "general",
+  "titulo": "Niveles de soporte: quién resuelve qué",
+  "claves": [
+   "soporte",
+   "n1",
+   "n2",
+   "n3",
+   "escalar"
+  ],
+  "resumen": "El soporte tiene tres niveles: Genko atiende primero y escala solo lo que no puede resolver.",
+  "texto": "N1 (Genko / mesa de ayuda): recibe el caso, explica cómo se usa el sistema, revisa casos conocidos y recoge los datos.\nN2 (funcional y técnico): datos que no cuadran, asientos, stock, correcciones en base de datos.\nN3 (desarrollo): errores del programa, parches y cambios en la base de datos.\nRegla: N1 nunca pide al usuario borrar o cambiar datos directamente en la base."
+ },
+ {
+  "id": "11-soporte-prioridad",
+  "modulo": "general",
+  "titulo": "Prioridades P1 a P4 y tiempos de atención",
+  "claves": [
+   "prioridad",
+   "urgente",
+   "bloqueante",
+   "sla",
+   "tiempo"
+  ],
+  "resumen": "La prioridad depende de a cuántos frena el problema y si hay otra forma de seguir trabajando.",
+  "texto": "P1 Bloqueante: nadie puede vender, cobrar, despachar o entrar. Respuesta 15 min, solución 2 h. Primero se busca un camino alterno.\nP2 Alta: un módulo importante falla a medias. Respuesta 30 min, solución 4 h.\nP3 Media: el error de un solo usuario. Respuesta 2 h, solución 8 h hábiles.\nP4 Baja: consultas, mejoras y pedidos. Respuesta 4 h, solución 24 h hábiles.\nEn el ticket: bloqueante = P1, alta = P2, media = P3, baja = P4."
+ },
+ {
+  "id": "12-soporte-datos",
+  "modulo": "general",
+  "titulo": "Qué datos dar al reportar un problema",
+  "claves": [
+   "reportar",
+   "datos",
+   "captura",
+   "error",
+   "ticket"
+  ],
+  "resumen": "Con seis datos el problema se resuelve sin repreguntar.",
+  "texto": "1. Empresa en la que trabajas (JHIRO, BENJI u otra) y RUC si aplica.\n2. Pantalla y botón donde ocurre.\n3. Número del documento (ejemplo: PK-000253, NV01-105, factura, carpeta 12).\n4. Hora aproximada.\n5. Mensaje de error exacto o captura.\n6. Qué esperabas que pasara y qué pasó.\nDi también si te pasa solo a ti o a otros usuarios."
+ },
+ {
+  "id": "13-soporte-etapas",
+  "modulo": "general",
+  "titulo": "Las 5 etapas de atención de un caso",
+  "claves": [
+   "flujo",
+   "etapas",
+   "atencion",
+   "validar",
+   "cerrar"
+  ],
+  "resumen": "Todo caso sigue cinco etapas y no se cierra sin la confirmación de quien reportó.",
+  "texto": "1. Detección: quién es, empresa, módulo y error exacto.\n2. Clasificación: ¿uno o todos? ¿ya está en el manual o en tickets anteriores?\n3. Intervención: se resuelve en N1 o se escala.\n4. Validación: el usuario repite la operación y confirma.\n5. Causa raíz: se anota síntoma, causa, acción y el script o cambio usado.\nEstados del ticket: nueva, análisis, desarrollo, resuelta (por verificar), verificada (cerrada) y descartada."
+ },
+ {
+  "id": "14-soporte-cambios-datos",
+  "modulo": "general",
+  "titulo": "Pedir un cambio directo en los datos (autorización de Gerencia)",
+  "claves": [
+   "cambiar datos",
+   "base de datos",
+   "sql",
+   "autorizacion",
+   "gerencia",
+   "rectificar",
+   "cambiar cliente"
+  ],
+  "resumen": "Los cambios directos en los datos necesitan sustento y autorización de Gerencia.",
+  "texto": "1. Explica qué documento, qué dato está mal, cuál es el correcto y por qué.\n2. Soporte responde con lo que entendió y pide tu confirmación.\n3. Entra a validación de Gerencia. Tienes 24 horas para rectificar el pedido; después no hay vuelta atrás.\n4. Antes de cambiar se revisan los documentos relacionados (guías, cobros, pagos, kardex, asientos).\nSi se puede corregir desde la pantalla con los botones normales, se usa ese camino y no se toca la base."
+ },
+ {
+  "id": "20-pf-no-aparece-cuenta",
+  "modulo": "cobranzas",
+  "titulo": "No aparece una caja o cuenta al cobrar o pagar",
+  "claves": [
+   "caja",
+   "schwartz",
+   "efectivo",
+   "cuenta",
+   "banco",
+   "no aparece"
+  ],
+  "resumen": "La CAJA EFECTIVO no admite ingresos ni salidas; las cajas SCHWARTZ y los bancos sí.",
+  "texto": "Revisa: 1) que estés en la empresa correcta (arriba a la derecha); 2) que la cuenta esté activa en Cuentas bancarias; 3) recarga con Ctrl+Shift+R.\nSi falta una SCHWARTZ o un banco activo, crea un ticket con la empresa y la moneda."
+ },
+ {
+  "id": "21-pf-monto-distinto",
+  "modulo": "costeo",
+  "titulo": "Pagué más o menos que la orden de pago (tipo de cambio)",
+  "claves": [
+   "diferencia de cambio",
+   "monto",
+   "pagar",
+   "ajuste",
+   "tc"
+  ],
+  "resumen": "Si la diferencia es por el tipo de cambio, marca la casilla y se registra lo que realmente salió del banco.",
+  "texto": "En Pagos al proveedor escribe el monto del voucher. Aparece el aviso de pagado mayor o menor: marca «La diferencia es por el tipo de cambio». Pérdida va a la cuenta 6761111 y ganancia a la 776111.\nSi la diferencia no es por tipo de cambio, no marques la casilla: completa el desglose de cada concepto."
+ },
+ {
+  "id": "22-pf-operacion",
+  "modulo": "bancos",
+  "titulo": "Corregir el N° de operación y el correlativo de oficina",
+  "claves": [
+   "numero de operacion",
+   "voucher",
+   "conciliacion",
+   "correlativo",
+   "6 digitos"
+  ],
+  "resumen": "Se guardan dos datos distintos: el N° de operación del banco y el correlativo interno de oficina.",
+  "texto": "Ve a Tesorería, Cuentas bancarias o Conciliación, y pulsa «🧾 Op.» en el movimiento. Verás el voucher adjunto y podrás corregir cualquiera de los dos campos. El cambio también se aplica al cobro o pago de origen.\nNinguno reemplaza al otro: se comparan en la conciliación final."
+ },
+ {
+  "id": "23-pf-flete-seguro",
+  "modulo": "costeo",
+  "titulo": "Registrar la factura de flete o seguro internacional (FOB)",
+  "claves": [
+   "flete",
+   "seguro",
+   "naviera",
+   "forwarder",
+   "factura",
+   "fob"
+  ],
+  "resumen": "El flete y el seguro facturados aparte se registran como compra y quedan en Cuentas por pagar.",
+  "texto": "En la carpeta, Costos y gastos, «+ Nuevo costo»: elige Flete o Seguro, busca el proveedor (naviera o forwarder), pon el tipo de documento (91 si es factura del exterior) y guarda. Luego se abre el registro de la factura para completarla.\nSi todavía no tienes comprobante, usa «Sin comprobante» y complétalo después."
+ },
+ {
+  "id": "24-pf-guias-parciales",
+  "modulo": "costeo",
+  "titulo": "Aviso de guías parciales en una carpeta",
+  "claves": [
+   "guia parcial",
+   "contenedor",
+   "saldo",
+   "kilos"
+  ],
+  "resumen": "El aviso compara lo que dice la guía con lo que ya ingresó al almacén; revisa primero las guías de la carpeta.",
+  "texto": "Verifica que cada contenedor tenga su guía de ingreso y que los kilos sumen lo del packing list. Si el total cuadra y el aviso sigue, repórtalo con el número de carpeta y el CI."
+ },
+ {
+  "id": "25-pf-stock",
+  "modulo": "inventario",
+  "titulo": "El stock no coincide con lo que veo en almacén",
+  "claves": [
+   "stock",
+   "kardex",
+   "lote",
+   "diferencia",
+   "zona"
+  ],
+  "resumen": "El kardex es la fuente de verdad del stock por ubicación: revisa el historial del lote antes de ajustar.",
+  "texto": "1. Confirma empresa, almacén y zona.\n2. Inventario, Historial de Movimientos: busca el lote.\n3. Busca guías anuladas, notas de crédito, traslados o ventas NV (pasan el lote de Zona A a Zona B sin bajar el saldo).\nNo hagas un ajuste de cantidad para tapar la diferencia: repórtalo con producto, lote y cantidad contada."
+ },
+ {
+  "id": "26-pf-no-guarda",
+  "modulo": "general",
+  "titulo": "No me deja guardar o dice que no existe un registro que sí existe",
+  "claves": [
+   "no guarda",
+   "error",
+   "permiso",
+   "no existe",
+   "empresa"
+  ],
+  "resumen": "Casi siempre es la empresa activa, un campo obligatorio o un permiso.",
+  "texto": "1. Revisa la empresa arriba a la derecha: el documento puede ser de la otra.\n2. Completa los campos con asterisco.\n3. Recarga con Ctrl+Shift+R y vuelve a intentar una sola vez.\n4. Si sigue, copia el mensaje exacto y crea el ticket. Puede ser un permiso de la base de datos (N2)."
+ },
+ {
+  "id": "27-pf-tc",
+  "modulo": "general",
+  "titulo": "Tipo de cambio incorrecto o documentos en dólares",
+  "claves": [
+   "tipo de cambio",
+   "tc",
+   "dolares",
+   "soles",
+   "sunat"
+  ],
+  "resumen": "Ventas y compras usan el tipo de cambio venta SUNAT de la fecha del documento.",
+  "texto": "Revisa la fecha del documento y el T.C. que muestra. En soles también se guarda el T.C. del día como referencia, nunca 1.\nSi el documento ya tiene pagos o guías, no lo edites sin consultar: repórtalo con número y fecha."
+ },
+ {
+  "id": "30-proceso-venta",
+  "modulo": "ventas",
+  "titulo": "Proceso de venta: de la cotización al cobro",
+  "claves": [
+   "vender",
+   "proceso",
+   "packing",
+   "factura",
+   "guia",
+   "cobrar"
+  ],
+  "resumen": "El flujo es PK (Packing) → factura, boleta o NV → guía de despacho → cobro.",
+  "texto": "1. Ventas, Packing (PK): cliente, productos, lotes y precios.\n2. Convertir a comprobante. La serie NV01 es factura física y no lleva IGV.\n3. Guía de despacho: saca el stock.\n4. Cobranza y pagos: registra el cobro contra la cuenta por cobrar, con cuenta, fecha, monto y voucher.\nEl PK es la cotización/orden; el packing list de un lote o de una importación es otra cosa."
+ },
+ {
+  "id": "31-proceso-anular",
+  "modulo": "ventas",
+  "titulo": "Anular una guía o emitir una nota de crédito",
+  "claves": [
+   "anular",
+   "nota de credito",
+   "devolucion",
+   "guia",
+   "revertida"
+  ],
+  "resumen": "La nota de crédito no anula la factura: solo la comunicación de baja la anula.",
+  "texto": "Anular guía: el stock vuelve a su lote y zona, y la factura queda pendiente o parcial.\nNC con devolución total y guía: la guía pasa a revertida y la factura queda sin despacho (NC).\nNC sin guía en el ERP: el sistema pregunta si no salió, si salió y volvió, o si queda pendiente.\nNC por descuento: no mueve stock.\nAntes de anular revisa si hay cobros aplicados."
+ },
+ {
+  "id": "32-proceso-cobro",
+  "modulo": "cobranzas",
+  "titulo": "Proceso de cobro y voucher",
+  "claves": [
+   "cobro",
+   "registrar",
+   "voucher",
+   "recibo",
+   "retencion"
+  ],
+  "resumen": "Cada cobro lleva cuenta de destino, fecha, monto en la moneda correcta, T.C. y voucher.",
+  "texto": "1. Cobranza y pagos, Cuentas por Cobrar: elige el documento.\n2. Registrar Cobro: cuenta (banco o caja SCHWARTZ), N° de operación del banco y correlativo interno de oficina.\n3. Adjunta el voucher.\n4. Revisa en Cobros Registrados y en los movimientos de la cuenta.\nRespeta la moneda de la factura o letra original."
+ },
+ {
+  "id": "33-proceso-compra",
+  "modulo": "compras",
+  "titulo": "Proceso de compra: OC, factura, ingreso y pago",
+  "claves": [
+   "comprar",
+   "orden de compra",
+   "factura",
+   "guia de ingreso",
+   "pagar"
+  ],
+  "resumen": "La orden de compra no es obligatoria: se puede registrar la compra directa.",
+  "texto": "1. Compras: proveedor, tipo y número de comprobante, fecha, moneda y productos.\n2. Guía de remisión o ingreso: el stock entra al almacén y zona.\n3. La compra queda en Cuentas por Pagar.\n4. Registrar pago desde Cobranza y pagos, con cuenta de origen, fecha y T.C.\nLos servicios (cuadrilla, comisión) se registran como compra de servicio con recibo por honorarios."
+ },
+ {
+  "id": "34-proceso-devolucion-prov",
+  "modulo": "compras",
+  "titulo": "Devolver mercadería a un proveedor",
+  "claves": [
+   "devolucion",
+   "proveedor",
+   "nota de credito de compra",
+   "guia de devolucion"
+  ],
+  "resumen": "Son dos pasos separados: primero la nota de crédito y luego la guía de devolución.",
+  "texto": "1. Registra la NC de compra ligada a la factura original, con motivo de devolución e ítems por lote. No mueve stock.\n2. Cuando el proveedor recoge, emite la Guía de Devolución: ahí sale el stock y se registra en kardex.\nEl estado queda pendiente, parcial o completa."
+ },
+ {
+  "id": "35-proceso-tesoreria",
+  "modulo": "tesoreria",
+  "titulo": "Tesorería: gastos, entregas a rendir y transferencias",
+  "claves": [
+   "caja",
+   "gasto",
+   "entrega",
+   "rendir",
+   "reposicion",
+   "transferencia"
+  ],
+  "resumen": "Todo movimiento de dinero queda en el libro de caja de su cuenta.",
+  "texto": "Gastos: monto, categoría, caja y comprobante; si falta, queda en pendientes de factura.\nEntregas a rendir: se entrega efectivo a una persona y se rinde con comprobantes.\nReposiciones: devuelven la caja a su fondo fijo.\nTransferencias entre cuentas: eligen origen y destino.\nConciliación: compara cada movimiento con el estado de cuenta."
+ },
+ {
+  "id": "40-glosario-documentos",
+  "modulo": "general",
+  "titulo": "Glosario: documentos (PK, NV, OC, PI, CI, BL, DAM)",
+  "claves": [
+   "glosario",
+   "pk",
+   "nv",
+   "oc",
+   "pi",
+   "ci",
+   "bl",
+   "dam",
+   "nc",
+   "significado"
+  ],
+  "resumen": "Siglas de los documentos del sistema.",
+  "texto": "PK: Packing, cotización u orden de venta; inicia el flujo de almacén.\nNV / NV01: factura física, sin IGV, no se envía a SUNAT por el facturador.\nCPE: comprobante de pago electrónico.\nNC: nota de crédito.\nOC: orden de compra.\nPI: Proforma Invoice, proforma del proveedor del exterior.\nCI: Commercial Invoice, factura comercial de importación.\nBL: conocimiento de embarque marítimo.\nDAM: declaración aduanera de mercancías.\nRH: recibo por honorarios."
+ },
+ {
+  "id": "41-glosario-costos",
+  "modulo": "costeo",
+  "titulo": "Glosario: costos de importación y tributos",
+  "claves": [
+   "glosario",
+   "fob",
+   "cif",
+   "ad valorem",
+   "igv",
+   "ipm",
+   "percepcion",
+   "costeo",
+   "incoterm"
+  ],
+  "resumen": "Términos de costos y tributos de importación.",
+  "texto": "FOB: precio puesto en el puerto de origen; flete y seguro van aparte.\nCIF: precio con costo, seguro y flete incluidos.\nAd valorem: arancel de aduana.\nIGV e IPM: impuesto a las ventas y promoción municipal.\nPercepción: cobro adelantado de IGV que se paga con liquidación aparte.\nAjuste de valor: mayor tributo que fija Aduanas; se registra aparte y no reemplaza lo de la DAM.\nCosto contable: lo que permite la norma. Costo de gestión: todo lo pagado hasta el almacén."
+ },
+ {
+  "id": "42-glosario-finanzas",
+  "modulo": "general",
+  "titulo": "Glosario: cobranzas, pagos y almacén",
+  "claves": [
+   "glosario",
+   "cxc",
+   "cxp",
+   "letra",
+   "anticipo",
+   "amarre",
+   "conciliacion",
+   "kardex",
+   "lote",
+   "correlativo",
+   "serie"
+  ],
+  "resumen": "Términos de finanzas y almacén.",
+  "texto": "CxC / CxP: cuentas por cobrar / por pagar.\nLetra: título de crédito con fecha de vencimiento.\nAnticipo: pago antes de tener la factura final; luego se aplica.\nRetención / detracción: parte del pago que va a SUNAT.\nT.C.: tipo de cambio.\nConciliación: cruzar el sistema con el estado de cuenta.\nLote: partida de un producto con su costo y ubicación.\nKardex: historial de entradas y salidas.\nZona: ubicación dentro de un almacén.\nSerie y correlativo: identificador y número consecutivo del documento."
+ },
+ {
+  "id": "43-proceso-importacion",
+  "modulo": "costeo",
+  "titulo": "Proceso de importación: las 4 etapas",
+  "claves": [
+   "importacion",
+   "etapas",
+   "carpeta",
+   "anticipo",
+   "saldo",
+   "levante",
+   "liquidacion"
+  ],
+  "resumen": "Una importación pasa por cuatro etapas dentro de su carpeta.",
+  "texto": "1. Compra inicial: OC → Proforma Invoice (PI) y anticipo, normalmente 20%.\n2. Embarque: llegan CI, BL, packing list, seguro y certificados; se paga el saldo antes de que arribe al Callao.\n3. Aduanas: boletín químico, aforo, levante, ajustes de valor y sobreestadías. Todo pagado para que salgan los contenedores.\n4. Liquidación del agente aduanero y cierre de la carpeta.\nUna PI puede dividirse en varios CI, cada uno con su BL y su saldo."
+ },
+ {
+  "id": "44-costo-comercial",
+  "modulo": "costeo",
+  "titulo": "¿Qué es el costo comercial (costo de gestión)?",
+  "claves": [
+   "costo comercial",
+   "costo de gestion",
+   "costo contable",
+   "nic 2",
+   "factor de distribucion",
+   "costo peru",
+   "gerencia"
+  ],
+  "resumen": "Costo comercial y costo de gestión son lo mismo: todo lo pagado para que la mercadería llegue al almacén; sirve a Gerencia para decidir precios.",
+  "texto": "Incluye CIF más lo pagado que se considera costo: ad valorem, gastos locales, gastos financieros, IGV, IPM y percepción.\nEl costo contable (NIC 2) es distinto: solo lo que forma parte del inventario (CIF, ad valorem, boletín químico, gastos locales sin IGV). No entran IGV, IPM, percepción ni financieros.\nDónde verlo: Importaciones, hoja de costeo, sección 6 «Factor de distribución y costo Perú», botones «Costo contable (NIC 2)» y «Costo comercial».\nFactor de distribución = total del costo elegido entre FOB."
+ },
+ {
+  "id": "carpeta-1",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 1: Orden de compra → Proforma Invoice (PI)",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "La carpeta NACE de la PI, no al revés. Desde la carpeta 10 en adelante el flujo oficial es OC → PI → CI: no se registra el CI al crear la carpeta.",
+  "texto": "Dónde: Compras → Órdenes de compra → «Generar Proforma (PI)»\nDesbloquea: Con la PI confirmada, la carpeta ya se puede abrir y aparece en «+ Nueva carpeta».\nOjo: Si creaste la carpeta desde un CI que no tenía PI y después generas la PI, verifica que la carpeta quedó enlazada a ella."
+ },
+ {
+  "id": "carpeta-2",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 2: Abrir la carpeta desde la PI",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Eliges la PI y la carpeta hereda proveedor, incoterm, moneda y mercadería. No vuelvas a teclear lo que ya está en la PI.",
+  "texto": "Dónde: Importaciones → «+ Nueva carpeta»\nDesbloquea: La línea de tiempo de 9 pasos y la hoja de costeo.\nOjo: Una PI puede partirse en VARIOS CI (caso carpetas 12 y 13). El anticipo se pagó por el total de la PI, pero el saldo se separa por CI."
+ },
+ {
+  "id": "carpeta-3",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 3: Pagar el anticipo (20 %)",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Todo pago necesita cuenta de origen, fecha y T.C. El T.C. se trae solo de la fecha; no lo escribas a mano.",
+  "texto": "Dónde: Hoja de costeo → «Ver pagos» → «+ Registrar pago» → documento «Anticipo (PI)»\nDesbloquea: El paso «PI y anticipo» de la línea de tiempo queda en verde.\nOjo: El anticipo se paga contra la PI pero al final forma parte del Commercial Invoice. Pagos históricos se registran sin descontar de Bancos."
+ },
+ {
+  "id": "carpeta-4",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 4: Registrar el CI, el B/L y el saldo (80 %)",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Unos 25-30 días después del anticipo parten los contenedores; el tránsito es de 35-60 días. Con el CI, B/L, packing list, seguro, certificado de origen y test report se calcula el saldo.",
+  "texto": "Dónde: Hoja de costeo → «+ Nueva» (CI) · tile B/L → «Registrar B/L»\nDesbloquea: La fecha de llegada del B/L, que es la que manda para estimar cuándo pagar los tributos.\nOjo: El saldo se paga 15-20 días ANTES de que llegue al Callao. Si falta la fecha de llegada (ETA) del B/L, la línea de tiempo te lo avisa en rojo."
+ },
+ {
+  "id": "carpeta-5",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 5: DAM y tributos",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Los tributos de la DAM los paga la empresa directo (banco o SUNAT virtual). La percepción se paga APARTE, con otra liquidación, aunque en el banco a veces vaya en el mismo cheque.",
+  "texto": "Dónde: Tile DAM → «Ver / editar la DAM»; pago en «Ver pagos» → «Tributos DAM»\nDesbloquea: Al registrar el pago, los tributos pasan SOLOS al costeo. No hace falta adjuntar el voucher para que eso ocurra.\nOjo: Son dos obligaciones distintas: «Tributos DAM» y «Percepción DAM». Si pagaste todo junto, igual regístralas por separado."
+ },
+ {
+  "id": "carpeta-6",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 6: Contingencias: ajuste de valor, boletín químico, estadía",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Un ajuste NO cambia la DAM original: se registra como adicional y la hoja muestra «DAM original» y «Ajuste de valor» en columnas separadas. Un ajuste puede ser solo de tributos, solo de percepción, o de ambos.",
+  "texto": "Dónde: Tile DAM → menú ⋯ → «⚖ Ajustar valor»\nDesbloquea: Nada, hasta que esté pagado Y enviado al costeo. Son DOS acciones distintas.\nOjo: ESTE ES EL PASO QUE MÁS SE ATASCA. El estado del ajuste sale de sus pagos: no se elige a mano, por eso «Pagada» está deshabilitado. Y una vez pagado hay que pulsar «➡ Enviar al costeo» — si no, sus tributos y su percepción NO suman en la hoja. La carpeta te avisa con «Ajuste pagado sin enviar al costeo»."
+ },
+ {
+  "id": "carpeta-7",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 7: Guía de ingreso al almacén",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Es el traslado del Callao a tu almacén. Primero se vincula la guía a la carpeta; después se llenan transportista, placa, conductor, contenedor y precinto.",
+  "texto": "Dónde: Hoja de costeo → «🔗 Vincular / registrar guía» → «🚚 Datos de traslado»\nDesbloquea: Que el costo final de la carpeta llegue al LOTE. Sin guía vinculada, el lote queda sin costeo.\nOjo: Si falta un campo obligatorio, la guía queda pendiente pero NO bloquea. El modal te dice si las guías suman lo mismo que el CI: si suman de más, hay guías repetidas."
+ },
+ {
+  "id": "carpeta-8",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 8: Gastos de cadena local y liquidación del agente",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "El agente aduanero paga los gastos locales y de origen (incluido el B/L) y entrega los comprobantes como sustento. La cuadrilla y la comisión del agente interno son compras tipo SERVICIO con RH.",
+  "texto": "Dónde: Hoja de costeo → sección 4 «+ Nuevo gasto» · tile «Liquidación del agente»\nDesbloquea: El costo comercial completo.\nOjo: Ley del ERP: todo comprobante o gasto, venga de donde venga, aparece en Compras y en CxP. Nunca se registra dos veces."
+ },
+ {
+  "id": "carpeta-9",
+  "modulo": "costeo",
+  "titulo": "Importación, paso 9: Cerrar la carpeta",
+  "claves": [
+   "importacion",
+   "carpeta"
+  ],
+  "resumen": "Al cerrar se fija el factor de distribución y el costo definitivo por kilo. Quedan dos costos: el CONTABLE (NIC 2) y el COMERCIAL o de gestión (absolutamente todo lo pagado para que llegue al almacén).",
+  "texto": "Dónde: Hoja de costeo → revisar «Alertas e incongruencias» → cerrar\nDesbloquea: El costeo definitivo del lote.\nOjo: Una carpeta CERRADA ya no deja editar ni eliminar sus líneas de costo. Si tienes que corregir algo, reábrela, corrige y vuelve a cerrarla."
+ },
+ {
+  "id": "cob.cxc",
+  "modulo": "cobranzas",
+  "titulo": "Cuentas por Cobrar",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Lo que tus clientes te deben: una fila por comprobante, con saldo, vencimiento y estado.",
+  "texto": "• **Saldo** = total del comprobante − cobros − retenciones − notas de crédito.\n• Las filas en rojo suave están **vencidas**.\n• Un comprobante anulado no genera deuda (sale tachado).\n## Cómo cobrar\nUsa **+ Registrar Cobro** para un comprobante o **Cobro masivo** si un solo depósito paga varios comprobantes."
+ },
+ {
+  "id": "cob.cobros",
+  "modulo": "cobranzas",
+  "titulo": "Cobros registrados",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Historial de cada cobro: fecha, medio, cuenta de destino y comprobantes que pagó.",
+  "texto": "Aquí puedes revisar o adjuntar el voucher de un cobro. Un cobro masivo aparece marcado con su lote."
+ },
+ {
+  "id": "cob.letras",
+  "modulo": "cobranzas",
+  "titulo": "Letras",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Letras de cambio por cobrar o por pagar: se generan desde un comprobante con término de pago en cuotas.",
+  "texto": "Puedes **unificar** varias letras o **refinanciar** una. Al pagarla, se registra como cobro (o pago) como cualquier otro."
+ },
+ {
+  "id": "cob.recibos",
+  "modulo": "cobranzas",
+  "titulo": "Recibos de cobranza",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Los recibos físicos de cobranza numerados, para cuadrar con el cobrador.",
+  "texto": "Escribe el N° del recibo y presiona **Enter** para ligarlo al cobro."
+ },
+ {
+  "id": "cob.ret",
+  "modulo": "cobranzas",
+  "titulo": "Retenciones de IGV",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "IGV que tus clientes te retuvieron al pagar. Se descuenta de tu IGV del periodo.",
+  "texto": "• **Registrar comprobante de retención (CRE)**: carga el comprobante que te entregó el cliente.\n• **Aplicar deducción a IGV del periodo**: toma las retenciones del periodo y las descuenta en el cálculo de IGV.\nSin el comprobante, la retención queda pendiente de sustento."
+ },
+ {
+  "id": "cob.cxp",
+  "modulo": "cobranzas",
+  "titulo": "Cuentas por Pagar",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Lo que tú debes a proveedores: una fila por compra con saldo y vencimiento.",
+  "texto": "Si el proveedor está sujeto a **detracción**, el filtro 🧾 Detracción te muestra cuáles faltan depositar. **+ Registrar Pago** abre el pago al proveedor."
+ },
+ {
+  "id": "cob.pagos",
+  "modulo": "cobranzas",
+  "titulo": "Pagos registrados",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Historial de los pagos hechos a proveedores, con su cuenta y comprobante.",
+  "texto": ""
+ },
+ {
+  "id": "cob.reportes",
+  "modulo": "cobranzas",
+  "titulo": "Reportes de cobranza y pagos",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Antigüedad de deudas, estado de cuenta, flujo proyectado y más.",
+  "texto": "• **Antigüedad CxC/CxP**: agrupa las deudas por días de atraso.\n• **Flujo proyectado**: cuánto entra y sale en las próximas semanas según vencimientos.\n• **Estado de cuenta**: el detalle de un cliente o proveedor."
+ },
+ {
+  "id": "cob.f.buscador",
+  "modulo": "cobranzas",
+  "titulo": "Filtros, agrupar y favoritos",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Un solo campo reemplaza los filtros sueltos: escribe para buscar y abre ▼ para filtrar, agrupar o guardar la vista.",
+  "texto": "• **Filtros**: los del mismo bloque se suman con «o» (Pendiente o Parcial); los de bloques distintos con «y» (Pendiente **y** en dólares).\n• **📅 Emitidas entre**: limita por fecha de **emisión**, no de vencimiento.\n• **Agrupar por**: el orden en que haces clic es el orden de anidamiento. El subtotal de cada grupo va **por moneda**: soles y dólares no se suman.\n• **⭐ Favoritos**: guarda la combinación que usas siempre (ej. «Detracciones por depositar») y vuelve a ella en un clic. Se guardan en este navegador.\n• **🧾 Detracción** (solo CxP): ve cuáles faltan depositar al proveedor o a SUNAT."
+ },
+ {
+  "id": "cob.b.masivo",
+  "modulo": "cobranzas",
+  "titulo": "Cobro masivo",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Un solo depósito que paga varios comprobantes: repártelo y queda todo conciliado.",
+  "texto": "Elige el cliente, ingresa el monto depositado y el sistema aplica el pago a los comprobantes pendientes. Queda un **lote** para rastrearlo."
+ },
+ {
+  "id": "cob.b.cobro",
+  "modulo": "cobranzas",
+  "titulo": "Registrar cobro",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Registra que un cliente pagó (total o parcial) un comprobante.",
+  "texto": "Indica fecha, medio de pago, cuenta de destino y moneda. Si cobras en otra moneda, el sistema usa el **tipo de cambio** (botón «Del día»)."
+ },
+ {
+  "id": "cob.b.pago",
+  "modulo": "cobranzas",
+  "titulo": "Registrar pago",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Registra un pago a proveedor y descuenta su saldo.",
+  "texto": "Si el proveedor tiene detracción, esa parte se paga/deposita aparte; el sistema lo avisa."
+ },
+ {
+  "id": "cob.b.csv",
+  "modulo": "cobranzas",
+  "titulo": "Exportar CSV",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Descarga lo que ves en la tabla (con los filtros aplicados) para abrirlo en Excel.",
+  "texto": ""
+ },
+ {
+  "id": "cob.m.cxc",
+  "modulo": "cobranzas",
+  "titulo": "Cuenta por cobrar",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "El comprobante que estás cobrando. Muestra su saldo pendiente.",
+  "texto": ""
+ },
+ {
+  "id": "cob.m.medio",
+  "modulo": "cobranzas",
+  "titulo": "Medio de pago",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Efectivo, transferencia, Yape, etc. Si no es efectivo, elige el banco destino.",
+  "texto": ""
+ },
+ {
+  "id": "cob.m.ref",
+  "modulo": "cobranzas",
+  "titulo": "N° de operación",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Número del voucher o transferencia: sirve para conciliar con el banco y evitar cobros duplicados.",
+  "texto": ""
+ },
+ {
+  "id": "cob.m.moneda",
+  "modulo": "cobranzas",
+  "titulo": "Moneda del cobro",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Si cobras en una moneda distinta a la factura, se convierte con el T. Cambio.",
+  "texto": "**Importe recibido** = lo que entró al banco; **Se aplica a la factura** = lo que descuenta de la deuda."
+ },
+ {
+  "id": "cob.m.recibo",
+  "modulo": "cobranzas",
+  "titulo": "N° de recibo de cobranza",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Número del recibo físico que entregó el cobrador, para cuadrar su rendición.",
+  "texto": ""
+ },
+ {
+  "id": "cob.m.cxp",
+  "modulo": "cobranzas",
+  "titulo": "Cuenta por pagar",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "La compra que estás pagando. Muestra el saldo pendiente.",
+  "texto": ""
+ },
+ {
+  "id": "cob.m.pmoneda",
+  "modulo": "cobranzas",
+  "titulo": "Moneda del pago",
+  "claves": [
+   "cobranzas"
+  ],
+  "resumen": "Si pagas en otra moneda a la de la compra, se convierte con el T. Cambio.",
+  "texto": "**Importe pagado** = lo que sale del banco; **Se aplica a la factura** = lo que baja la deuda."
+ },
+ {
+  "id": "com.oc",
+  "modulo": "compras",
+  "titulo": "Órdenes de compra (OC)",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Lo que pides al proveedor antes de recibir: productos, cantidades y precio acordado.",
+  "texto": "La OC no mueve stock ni deuda; es el compromiso. Al recibir la mercadería registras la **compra** y la **guía**."
+ },
+ {
+  "id": "com.compras",
+  "modulo": "compras",
+  "titulo": "Compras",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Facturas y comprobantes de proveedores. Genera la deuda (CxP) y, con la guía, el stock.",
+  "texto": "Tipos: **Mercadería**, **Servicio/Gasto** y **Anticipo a proveedor**. Si el proveedor es de 4ta categoría se calcula la retención automáticamente."
+ },
+ {
+  "id": "com.guias",
+  "modulo": "compras",
+  "titulo": "Guía de remisión",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Ingreso físico de la mercadería comprada. Al procesarla entra al kardex y al stock.",
+  "texto": "El **kardex** es la fuente de verdad del stock: toda entrada o salida deja su movimiento."
+ },
+ {
+  "id": "com.prov",
+  "modulo": "compras",
+  "titulo": "Proveedores",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Tu lista de proveedores con datos tributarios, moneda y condiciones de pago.",
+  "texto": ""
+ },
+ {
+  "id": "com.reportes",
+  "modulo": "compras",
+  "titulo": "Reportes de compras",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Evolución, por proveedor, por producto, estado de pago e historial por carpeta de importación.",
+  "texto": ""
+ },
+ {
+  "id": "com.f.buscador",
+  "modulo": "compras",
+  "titulo": "Filtros, agrupar y favoritos",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Un solo campo reemplaza los filtros sueltos: escribe para buscar y abre ▼ para filtrar, agrupar o guardar la vista.",
+  "texto": "• Por defecto ves **solo las vigentes**; para ver anuladas marca «Solo anulados» (o ambas).\n• **📅 Emitidas entre**: limita por fecha de emisión.\n• **Agrupar por**: cada grupo muestra **base, IGV y total por moneda** — útil para cuadrar el crédito fiscal del periodo. Al agrupar se quita la paginación para que los subtotales cuadren.\n• Las notas de crédito suman en **negativo**, igual que en la columna Total.\n• **⭐ Favoritos**: guarda la vista que repites cada mes."
+ },
+ {
+  "id": "com.b.recalc",
+  "modulo": "compras",
+  "titulo": "Recalcular desde el detalle",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Vuelve a sumar el total de la compra a partir de las líneas de productos.",
+  "texto": "Úsalo si cambiaste cantidades o precios y el total no coincide con el comprobante."
+ },
+ {
+  "id": "com.m.tipocomp",
+  "modulo": "compras",
+  "titulo": "Tipo de comprobante",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Factura, boleta, recibo por honorarios u otro: define si hay crédito fiscal de IGV.",
+  "texto": ""
+ },
+ {
+  "id": "com.m.numero",
+  "modulo": "compras",
+  "titulo": "N° de comprobante",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Serie-correlativo tal como figura en el documento del proveedor. El sistema avisa si ya existe (duplicado).",
+  "texto": ""
+ },
+ {
+  "id": "com.m.proveedor",
+  "modulo": "compras",
+  "titulo": "Proveedor",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Busca por nombre o RUC. Si está sujeto a detracción/retención, se aplicará al pagar.",
+  "texto": ""
+ },
+ {
+  "id": "com.m.venc",
+  "modulo": "compras",
+  "titulo": "Fecha de vencimiento",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Cuándo debes pagar: alimenta Cuentas por Pagar y el flujo de caja proyectado.",
+  "texto": ""
+ },
+ {
+  "id": "com.m.os",
+  "modulo": "compras",
+  "titulo": "Orden de servicio (estampado)",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Liga esta factura de servicio a una OS para que su costo entre al costo de la tela.",
+  "texto": "Indica **metros facturados** y **precio por metro** (sin IGV); el subtotal se calcula solo."
+ },
+ {
+  "id": "com.m.cuenta",
+  "modulo": "compras",
+  "titulo": "Cuenta de gasto",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Cuenta contable donde se registra el gasto de este servicio.",
+  "texto": ""
+ },
+ {
+  "id": "com.m.ret4ta",
+  "modulo": "compras",
+  "titulo": "Retención de 4ta categoría",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Solo para recibos por honorarios: monto retenido que no se paga al proveedor sino a SUNAT.",
+  "texto": ""
+ },
+ {
+  "id": "com.m.ocimport",
+  "modulo": "compras",
+  "titulo": "Incoterm",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Condición de entrega pactada (FOB, CIF, EXW…): define quién paga flete y seguro y entra al costeo.",
+  "texto": ""
+ },
+ {
+  "id": "com.m.ocanticipo",
+  "modulo": "compras",
+  "titulo": "Anticipo (%)",
+  "claves": [
+   "compras"
+  ],
+  "resumen": "Porcentaje que se paga al proveedor antes del embarque; el plazo corre desde que lo pagas.",
+  "texto": ""
+ },
+ {
+  "id": "con.cuentas",
+  "modulo": "contabilidad",
+  "titulo": "Plan de cuentas",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "El catálogo de cuentas contables que usa el sistema.",
+  "texto": ""
+ },
+ {
+  "id": "con.asientos",
+  "modulo": "contabilidad",
+  "titulo": "Asientos",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Registros contables (Debe = Haber). Muchos se generan solos al vender, comprar, cobrar o pagar.",
+  "texto": "Con **+ Asiento** creas uno manual. Debe cuadrar siempre."
+ },
+ {
+  "id": "con.apuntes",
+  "modulo": "contabilidad",
+  "titulo": "Apuntes",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Cada línea de un asiento, útil para buscar movimientos por cuenta.",
+  "texto": ""
+ },
+ {
+  "id": "con.diarios",
+  "modulo": "contabilidad",
+  "titulo": "Plantillas de diario",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Plantillas para repetir asientos frecuentes.",
+  "texto": ""
+ },
+ {
+  "id": "con.diario",
+  "modulo": "contabilidad",
+  "titulo": "Libro diario",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Todos los asientos en orden cronológico.",
+  "texto": "El filtro de período usa el formato **AAAA-MM** (ej. 2026-10)."
+ },
+ {
+  "id": "con.mayor",
+  "modulo": "contabilidad",
+  "titulo": "Libro mayor",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Movimientos agrupados por cuenta.",
+  "texto": ""
+ },
+ {
+  "id": "con.balance",
+  "modulo": "contabilidad",
+  "titulo": "Balance de comprobación",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Saldos de todas las cuentas para verificar que todo cuadra.",
+  "texto": ""
+ },
+ {
+  "id": "con.er",
+  "modulo": "contabilidad",
+  "titulo": "Estado de resultados",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Ingresos, costos y gastos del período: tu ganancia o pérdida.",
+  "texto": ""
+ },
+ {
+  "id": "con.bg",
+  "modulo": "contabilidad",
+  "titulo": "Balance general",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Lo que tienes, lo que debes y tu patrimonio a una fecha.",
+  "texto": ""
+ },
+ {
+  "id": "con.per",
+  "modulo": "contabilidad",
+  "titulo": "Períodos contables",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Abre y cierra meses. Un período cerrado no admite cambios.",
+  "texto": "Cerrar un período **no se puede deshacer** a la ligera: confirma que todo esté registrado antes."
+ },
+ {
+  "id": "con.cp",
+  "modulo": "contabilidad",
+  "titulo": "Cobros y pagos",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Cobros y pagos vistos desde la contabilidad.",
+  "texto": ""
+ },
+ {
+  "id": "con.rep",
+  "modulo": "contabilidad",
+  "titulo": "Reportes contables",
+  "claves": [
+   "contabilidad"
+  ],
+  "resumen": "Saldos por cuenta, IGV del período, control de asientos y PDTs.",
+  "texto": "**PDT 621** resume tu IGV mensual para declarar a SUNAT."
+ },
+ {
+  "id": "imp.cab",
+  "modulo": "costeo",
+  "titulo": "Hoja de costeo (PI y CI)",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Datos de la carpeta de importación: proforma (PI), factura comercial (CI), productos y condiciones.",
+  "texto": "El **FOB** es el precio de la mercadería en origen. El sistema lo calcula; puedes corregirlo manualmente si difiere."
+ },
+ {
+  "id": "imp.pagos",
+  "modulo": "costeo",
+  "titulo": "Pagos y CxP",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Anticipos y saldos pagados al proveedor del exterior, con sus vouchers.",
+  "texto": ""
+ },
+ {
+  "id": "imp.bl",
+  "modulo": "costeo",
+  "titulo": "Bill of Lading",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "El BL es el documento de embarque; aquí registras sus contenedores.",
+  "texto": ""
+ },
+ {
+  "id": "imp.dam",
+  "modulo": "costeo",
+  "titulo": "DAM",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Declaración Aduanera de Mercancías: tributos pagados y ajustes.",
+  "texto": ""
+ },
+ {
+  "id": "imp.costos",
+  "modulo": "costeo",
+  "titulo": "Costos y gastos",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Gastos locales de la importación (agente, almacén, flete…) que se suman al costo.",
+  "texto": ""
+ },
+ {
+  "id": "imp.guia",
+  "modulo": "costeo",
+  "titulo": "Guía de remisión",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Vincula o registra la guía con la que ingresa la mercadería al almacén.",
+  "texto": "Al procesarla se crean los **lotes** con su costo final."
+ },
+ {
+  "id": "imp.resumen",
+  "modulo": "costeo",
+  "titulo": "Resumen final",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Costo total y costo unitario de la importación; puedes ver una carpeta o todas consolidadas.",
+  "texto": "Exporta el análisis a **Excel o PDF**."
+ },
+ {
+  "id": "imp.e1",
+  "modulo": "costeo",
+  "titulo": "Etapa 1: Compra y anticipo",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Se acuerda la compra con el proveedor (proforma) y se paga el anticipo.",
+  "texto": "Aquí vive la **hoja de costeo** (PI y CI) y los pagos al proveedor."
+ },
+ {
+  "id": "imp.e2",
+  "modulo": "costeo",
+  "titulo": "Etapa 2: Embarque y saldo",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "La mercadería sale en barco: BL, contenedores y pago del saldo.",
+  "texto": ""
+ },
+ {
+  "id": "imp.e3",
+  "modulo": "costeo",
+  "titulo": "Etapa 3: Nacionalización",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "La carga llega a Perú: DAM, tributos, gastos locales y guía de ingreso.",
+  "texto": ""
+ },
+ {
+  "id": "imp.e4",
+  "modulo": "costeo",
+  "titulo": "Etapa 4: Liquidación y cierre",
+  "claves": [
+   "costeo"
+  ],
+  "resumen": "Se liquida al agente, se calcula el costo final por lote y se cierra la carpeta.",
+  "texto": ""
+ },
+ {
+  "id": "crm.cot",
+  "modulo": "crm",
+  "titulo": "Cotizaciones",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Seguimiento comercial de las ofertas enviadas.",
+  "texto": ""
+ },
+ {
+  "id": "crm.stk",
+  "modulo": "crm",
+  "titulo": "Stock y lotes",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Lo disponible para ofrecer, por producto y lote.",
+  "texto": ""
+ },
+ {
+  "id": "crm.pre",
+  "modulo": "crm",
+  "titulo": "Precios",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Lista de precios y márgenes para cotizar.",
+  "texto": "Cotizar por debajo del precio de lista genera un aviso en la campanita."
+ },
+ {
+  "id": "crm.cat",
+  "modulo": "crm",
+  "titulo": "Catálogo web",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Los productos que se muestran en el catálogo para clientes.",
+  "texto": ""
+ },
+ {
+  "id": "crm.web",
+  "modulo": "crm",
+  "titulo": "Web y flete",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Parámetros del catálogo web y costos de flete.",
+  "texto": ""
+ },
+ {
+  "id": "crm.map",
+  "modulo": "crm",
+  "titulo": "Mapa",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Ubicación de clientes y entregas en el mapa.",
+  "texto": ""
+ },
+ {
+  "id": "crm.doc",
+  "modulo": "crm",
+  "titulo": "Documentos",
+  "claves": [
+   "crm"
+  ],
+  "resumen": "Formatos de documentos comerciales (cotización, speech de venta, catálogo).",
+  "texto": ""
+ },
+ {
+  "id": "das.fin",
+  "modulo": "dashboard",
+  "titulo": "Resumen financiero",
+  "claves": [
+   "dashboard"
+  ],
+  "resumen": "Lo que te deben, lo que debes, bancos, IGV y retenciones del período.",
+  "texto": "**Posición** = por cobrar + bancos − por pagar. Los vencimientos próximos y los top deudores te dicen dónde actuar primero."
+ },
+ {
+  "id": "das.com",
+  "modulo": "dashboard",
+  "titulo": "Resumen comercial",
+  "claves": [
+   "dashboard"
+  ],
+  "resumen": "Ventas, compras, inventario y despachos pendientes.",
+  "texto": ""
+ },
+ {
+  "id": "das.est",
+  "modulo": "dashboard",
+  "titulo": "Estadísticas",
+  "claves": [
+   "dashboard"
+  ],
+  "resumen": "Centro de estadísticas con gráficos y comparativos.",
+  "texto": ""
+ },
+ {
+  "id": "das.cfg",
+  "modulo": "dashboard",
+  "titulo": "Configuración del dashboard",
+  "claves": [
+   "dashboard"
+  ],
+  "resumen": "Elige la vista y el período con que abre el dashboard, y cada cuánto se actualiza.",
+  "texto": ""
+ },
+ {
+  "id": "das.per",
+  "modulo": "dashboard",
+  "titulo": "Período",
+  "claves": [
+   "dashboard"
+  ],
+  "resumen": "Rango de fechas de las cifras: mes, año o personalizado.",
+  "texto": ""
+ },
+ {
+  "id": "das.mon",
+  "modulo": "dashboard",
+  "titulo": "Moneda",
+  "claves": [
+   "dashboard"
+  ],
+  "resumen": "Muestra las cifras en soles, dólares o ambas sin mezclar.",
+  "texto": ""
+ },
+ {
+  "id": "g.campanita",
+  "modulo": "general",
+  "titulo": "La campanita de avisos",
+  "claves": [
+   "general"
+  ],
+  "resumen": "Aquí llegan tus avisos: tareas que te asignaron, vencidas, recordatorios de despacho y alertas del sistema.",
+  "texto": "Cada aviso es un enlace: al hacer clic te lleva al lugar donde debes actuar.\n• **Avisos**: se guardan hasta que los marques como leídos.\n• **Recordatorios**: desaparecen solos cuando resuelves el tema (por ejemplo, al emitir la guía pendiente).\n• **Tareas**: si alguien te espera, aparece primero."
+ },
+ {
+  "id": "g.tema",
+  "modulo": "general",
+  "titulo": "Modo claro / oscuro",
+  "claves": [
+   "general"
+  ],
+  "resumen": "Cambia los colores de toda la pantalla. Se recuerda en este equipo.",
+  "texto": ""
+ },
+ {
+  "id": "g.empresa",
+  "modulo": "general",
+  "titulo": "Selector de empresa",
+  "claves": [
+   "general"
+  ],
+  "resumen": "Elige con qué empresa trabajas. Los datos que ves y los documentos que creas dependen de esta selección.",
+  "texto": "• Puedes activar **varias empresas** para ver datos combinados (solo lectura combinada en reportes).\n• La **empresa de trabajo** (con la estrella/punto) es la que se usa al crear documentos nuevos.\nAl cambiar de empresa la pantalla se recarga."
+ },
+ {
+  "id": "g.menu",
+  "modulo": "general",
+  "titulo": "Tareas",
+  "claves": [
+   "general"
+  ],
+  "resumen": "Lo que debes hacer y lo que otros te piden, con fechas y responsables.",
+  "texto": ""
+ },
+ {
+  "id": "inv.prod",
+  "modulo": "inventario",
+  "titulo": "Productos",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Tu catálogo: cada producto con su familia, unidad, partida y estado.",
+  "texto": "Un producto se organiza en **familia → categoría → marca**. La **partida** arancelaria se usa en importaciones."
+ },
+ {
+  "id": "inv.attr",
+  "modulo": "inventario",
+  "titulo": "Familias y atributos",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Define cómo se clasifican y describen tus productos (familias, categorías, marcas, partidas).",
+  "texto": ""
+ },
+ {
+  "id": "inv.lotes",
+  "modulo": "inventario",
+  "titulo": "Lotes",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Cada lote es una compra/producción identificable, con su costo y ubicación.",
+  "texto": "El lote permite saber **cuánto costó** lo que vendiste y de qué importación vino."
+ },
+ {
+  "id": "inv.resumen",
+  "modulo": "inventario",
+  "titulo": "Resumen de stock",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Stock actual en una sola tabla: General (total) o Por ubicación (almacén/zona).",
+  "texto": "Puedes exportar a Excel o PDF lo que ves. El orden se cambia haciendo clic en las columnas."
+ },
+ {
+  "id": "inv.kardex",
+  "modulo": "inventario",
+  "titulo": "Kardex valorizado",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "El libro de movimientos de inventario con cantidades y valor.",
+  "texto": "Es la **fuente de verdad** del stock: toda compra, venta, traslado y ajuste deja un movimiento aquí."
+ },
+ {
+  "id": "inv.hist",
+  "modulo": "inventario",
+  "titulo": "Historial de movimientos",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Línea de tiempo de cada movimiento con su documento de origen.",
+  "texto": ""
+ },
+ {
+  "id": "inv.rep",
+  "modulo": "inventario",
+  "titulo": "Reportes de inventario",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Valorización, rotación/sin movimiento, lotes y ubicaciones, kardex resumido.",
+  "texto": ""
+ },
+ {
+  "id": "inv.f.stock",
+  "modulo": "inventario",
+  "titulo": "Filtro Stock total",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Con stock, sin stock o bajo mínimo.",
+  "texto": ""
+ },
+ {
+  "id": "inv.f.buscador",
+  "modulo": "inventario",
+  "titulo": "Filtros, agrupar y favoritos",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Un solo campo reemplaza los filtros sueltos: escribe para buscar y abre ▼ para filtrar, agrupar o guardar la vista.",
+  "texto": "• **Productos**: por defecto ves los **activos con stock**; marca «Sin stock» o «Inactivos» para ampliar.\n• **Lotes**: el subtotal de cada grupo es el **stock que queda**, no lo que ingresó. Si el grupo mezcla unidades (kg y m) se avisa y no se suma.\n• **Agrupar por categoría** te da el stock y el valor de inventario por categoría sin exportar nada.\n• **⭐ Favoritos**: guarda vistas como «lotes por vencer en 30 días»."
+ },
+ {
+  "id": "inv.f.zona",
+  "modulo": "inventario",
+  "titulo": "Filtro Zona",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Limita el stock a una zona del almacén.",
+  "texto": ""
+ },
+ {
+  "id": "inv.b.traslado",
+  "modulo": "inventario",
+  "titulo": "Nuevo traslado",
+  "claves": [
+   "inventario"
+  ],
+  "resumen": "Mueve mercadería entre almacenes o zonas sin cambiar el stock total.",
+  "texto": ""
+ },
+ {
+  "id": "per.datos",
+  "modulo": "perfil",
+  "titulo": "Mis datos",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Tu información personal y de contacto.",
+  "texto": ""
+ },
+ {
+  "id": "per.seg",
+  "modulo": "perfil",
+  "titulo": "Seguridad",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Cambia tu contraseña. Usa mínimo 8 caracteres.",
+  "texto": ""
+ },
+ {
+  "id": "per.act",
+  "modulo": "perfil",
+  "titulo": "Mi actividad",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Lo que has hecho en el sistema.",
+  "texto": ""
+ },
+ {
+  "id": "per.pref",
+  "modulo": "perfil",
+  "titulo": "Preferencias",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Cómo se ve y comporta el sistema para ti (tema, vistas por defecto).",
+  "texto": ""
+ },
+ {
+  "id": "per.multi",
+  "modulo": "perfil",
+  "titulo": "Multiempresa",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Administra las empresas y sus datos: logo, cabecera de documentos y ámbito familiar.",
+  "texto": ""
+ },
+ {
+  "id": "per.cmd",
+  "modulo": "perfil",
+  "titulo": "Comandos",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Atajos de texto para hacer acciones rápidas.",
+  "texto": "",
+  "verificar": true
+ },
+ {
+  "id": "per.limpiar",
+  "modulo": "perfil",
+  "titulo": "Limpiar datos locales",
+  "claves": [
+   "perfil"
+  ],
+  "resumen": "Borra lo que el sistema guardó en este navegador (preferencias y cachés). No toca tu información en el servidor.",
+  "texto": ""
+ },
+ {
+  "id": "rrhh.emp",
+  "modulo": "rrhh",
+  "titulo": "Empleados",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Tu equipo: personas con ficha por empresa (cargo, sueldo, régimen, horario).",
+  "texto": "Una persona puede tener ficha en varias empresas. Pueden aparecer también usuarios **por completar** (tienen cuenta pero aún no ficha).\nEn la ficha defines **Área** y **Jefe de área** para el módulo Tareas."
+ },
+ {
+  "id": "rrhh.asis",
+  "modulo": "rrhh",
+  "titulo": "Asistencia",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Marcas de ingreso, almuerzo y salida, por día, semana o mes.",
+  "texto": "• **Día**: lista del día con horas netas y tardanzas.\n• **Semana / Mes**: grilla empleados × días.\n• **Falta** = día laborable (según su horario) sin marca.\nLa hora oficial es la del servidor (Lima); nadie puede marcar con otra hora."
+ },
+ {
+  "id": "rrhh.reg",
+  "modulo": "rrhh",
+  "titulo": "Régimen y parámetros",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Reglas laborales y de pensión (AFP/ONP), RMV, EsSalud y demás parámetros de planilla.",
+  "texto": "",
+  "verificar": true
+ },
+ {
+  "id": "rrhh.usu",
+  "modulo": "rrhh",
+  "titulo": "Usuarios y accesos",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Quién puede entrar al sistema y con qué rol.",
+  "texto": "El rol **Administrador** da acceso total. Puedes dar o quitar ese rol desde las acciones de la fila; tú no puedes quitártelo a ti mismo."
+ },
+ {
+  "id": "rrhh.cambiar",
+  "modulo": "rrhh",
+  "titulo": "Cambiar de empresa",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Dos caminos según el caso.",
+  "texto": "• **Mover**: la ficha estaba mal asignada; se corrige sin dejar rastro laboral.\n• **Transferir**: la persona pasa de una empresa a otra; se cierra la ficha anterior y se abre una nueva."
+ },
+ {
+  "id": "rrhh.area",
+  "modulo": "rrhh",
+  "titulo": "Área",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Equipo al que pertenece (Contabilidad, Ventas, Almacén…). Define qué tareas ve su jefe.",
+  "texto": ""
+ },
+ {
+  "id": "rrhh.jefe",
+  "modulo": "rrhh",
+  "titulo": "Jefe de área",
+  "claves": [
+   "rrhh"
+  ],
+  "resumen": "Si lo marcas, esta persona ve y reparte las tareas de su área.",
+  "texto": ""
+ },
+ {
+  "id": "tar.mias",
+  "modulo": "tareas",
+  "titulo": "Mis tareas",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Las tareas que te asignaron a ti, ordenadas por urgencia.",
+  "texto": "Las vencidas aparecen primero con una barra roja y los días de atraso. Las nuevas llevan la etiqueta **Nueva** hasta que las abres.\n## ¿Qué hago con una tarea?\n• **Empezar**: pasa a «En proceso».\n• **Marcar hecha**: la cierra.\n• **Estoy esperando a…**: úsalo cuando algo te frena (ver ayuda de «Bloqueada»)."
+ },
+ {
+  "id": "tar.pedidas",
+  "modulo": "tareas",
+  "titulo": "Las que pedí",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Tareas que tú creaste para otras personas. Aquí ves cómo avanzan.",
+  "texto": "Puedes reasignarlas, editarlas o anularlas mientras estén abiertas. Si una está **bloqueada**, verás a quién espera y desde cuándo, sin necesidad de preguntar."
+ },
+ {
+  "id": "tar.gerencia",
+  "modulo": "tareas",
+  "titulo": "Gerencia",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Vista de todo lo abierto: el administrador ve todo; el jefe de área, lo de su área.",
+  "texto": "Arriba verás cuatro números: pendientes, vencidas, bloqueadas y cerradas esta semana.\nAquí se detectan cuellos de botella: una tarea **bloqueada** muestra de quién depende y cuántos días lleva detenida.\n## ¿Quién es jefe de área?\nSe marca en RRHH → Empleados → Contrato → casilla «Jefe de área», junto al área de la persona."
+ },
+ {
+  "id": "tar.nueva",
+  "modulo": "tareas",
+  "titulo": "Crear una tarea",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Pide algo a alguien con fecha límite. Queda registrado quién lo pidió y cuándo.",
+  "texto": "• Si eliges responsable, la tarea hereda su **área** automáticamente.\n• Puedes asignarla a alguien **sin cuenta** en el sistema: la verá su jefe o gerencia.\n• Quien no tiene relación con la tarea no puede verla."
+ },
+ {
+  "id": "tar.rec",
+  "modulo": "tareas",
+  "titulo": "Tareas recurrentes",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Tareas que se crean solas cada día, semana, quincena o mes (cierres, arqueos, declaraciones).",
+  "texto": "La fecha límite se calcula sola. En mensual, si eliges día 31 y el mes tiene menos días, se usa el **último día del mes**.\nSe generan al abrir este módulo; no se duplican aunque lo abras muchas veces. Puedes **pausar** una recurrente cuando no aplique."
+ },
+ {
+  "id": "tar.buscar",
+  "modulo": "tareas",
+  "titulo": "Buscar tareas",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Escribe parte del título, del nombre de la persona o del área.",
+  "texto": ""
+ },
+ {
+  "id": "tar.abiertas",
+  "modulo": "tareas",
+  "titulo": "Solo abiertas",
+  "claves": [
+   "tareas"
+  ],
+  "resumen": "Oculta las tareas hechas y anuladas. Desmárcalo para ver el historial reciente.",
+  "texto": ""
+ },
+ {
+  "id": "tes.inicio",
+  "modulo": "tesoreria",
+  "titulo": "Inicio de Tesorería",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Resumen de tus cajas y bancos: saldos, gastos recientes y alertas de reposición.",
+  "texto": ""
+ },
+ {
+  "id": "tes.libro",
+  "modulo": "tesoreria",
+  "titulo": "Libro de caja",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Todos los movimientos de efectivo y banco en orden de fecha, con saldo acumulado.",
+  "texto": ""
+ },
+ {
+  "id": "tes.gastos",
+  "modulo": "tesoreria",
+  "titulo": "Gastos",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Registro de gastos pagados desde una caja o cuenta, con categoría y sustento.",
+  "texto": "• **Ámbito**: empresa o familiar.\n• **Sustento**: factura, boleta o sin sustento (afecta si es deducible).\n• Usa **+ Gasto** para registrar uno rápido desde cualquier pestaña."
+ },
+ {
+  "id": "tes.entregas",
+  "modulo": "tesoreria",
+  "titulo": "Entregas a rendir",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Dinero que entregas a alguien para gastar y luego sustentar.",
+  "texto": "La persona **rinde** presentando comprobantes; lo no gastado vuelve a caja. Puedes bajar el **PDF de rendición**."
+ },
+ {
+  "id": "tes.repos",
+  "modulo": "tesoreria",
+  "titulo": "Reposiciones",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Reponer el efectivo de una caja chica desde el banco.",
+  "texto": ""
+ },
+ {
+  "id": "tes.cajas",
+  "modulo": "tesoreria",
+  "titulo": "Cajas",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Tus cajas de efectivo (por moneda y responsable).",
+  "texto": ""
+ },
+ {
+  "id": "tes.bancos",
+  "modulo": "tesoreria",
+  "titulo": "Cuentas bancarias",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Tus cuentas por empresa y moneda, con su saldo contable.",
+  "texto": ""
+ },
+ {
+  "id": "tes.transf",
+  "modulo": "tesoreria",
+  "titulo": "Transferencias entre cuentas",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Mover dinero entre tus cuentas o cajas sin que sea ingreso ni gasto.",
+  "texto": "Si las cuentas son de distinta moneda se usa tipo de cambio."
+ },
+ {
+  "id": "tes.conc",
+  "modulo": "tesoreria",
+  "titulo": "Conciliación",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Compara el saldo del sistema contra el estado de cuenta del banco para encontrar diferencias.",
+  "texto": "Elige el mes y pulsa **Ver diferencia**: te muestra qué movimientos faltan a un lado u otro."
+ },
+ {
+  "id": "tes.repb",
+  "modulo": "tesoreria",
+  "titulo": "Reportes bancarios",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Reportes de movimientos y saldos por cuenta bancaria.",
+  "texto": ""
+ },
+ {
+  "id": "tes.rep",
+  "modulo": "tesoreria",
+  "titulo": "Reportes de tesorería",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Flujo por mes, por categoría, por cuenta y posición de tesorería.",
+  "texto": ""
+ },
+ {
+  "id": "tes.f.sustento",
+  "modulo": "tesoreria",
+  "titulo": "Filtro Sustento",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Gastos con o sin comprobante.",
+  "texto": ""
+ },
+ {
+  "id": "tes.f.ambito",
+  "modulo": "tesoreria",
+  "titulo": "Filtro Ámbito",
+  "claves": [
+   "tesoreria"
+  ],
+  "resumen": "Empresa o familiar: separa lo del negocio de lo personal.",
+  "texto": ""
+ },
+ {
+  "id": "ven.packing",
+  "modulo": "ventas",
+  "titulo": "Packing (PK)",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "La lista de empaque: qué lotes y cuántos kilos/conos se van a un cliente antes de facturar.",
+  "texto": "El PK reserva la mercadería. De un PK se emite la **factura** y luego la **guía de despacho**. Puedes importar PK en lote con la plantilla de ejemplo."
+ },
+ {
+  "id": "ven.cpe",
+  "modulo": "ventas",
+  "titulo": "Ventas (CPE)",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Comprobantes de pago electrónicos: facturas, boletas y notas.",
+  "texto": "Al guardar, el sistema genera el asiento contable y la cuenta por cobrar. Una venta **anulada** deja de generar deuda.\nElige **Mercadería** o **Anticipo de cliente** según lo que estés facturando."
+ },
+ {
+  "id": "ven.guias",
+  "modulo": "ventas",
+  "titulo": "Guías de despacho",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Documentos de traslado de la mercadería vendida.",
+  "texto": "Si una factura no tiene guía, la **campanita** te lo recuerda. Una guía parcial indica que falta despachar el resto."
+ },
+ {
+  "id": "ven.cot",
+  "modulo": "ventas",
+  "titulo": "Cotizaciones",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Ofertas a clientes con precio y validez. Al aceptarse se convierten en venta o PK.",
+  "texto": "Si cotizas por debajo del precio de lista, el sistema genera un aviso para gerencia."
+ },
+ {
+  "id": "ven.cli",
+  "modulo": "ventas",
+  "titulo": "Clientes",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Tu cartera: datos tributarios, condiciones de pago y contactos.",
+  "texto": "Al escribir un RUC o DNI el sistema consulta los datos automáticamente."
+ },
+ {
+  "id": "ven.reportes",
+  "modulo": "ventas",
+  "titulo": "Reportes de ventas",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Evolución, por cliente, por producto, margen, vendedor, rentabilidad por lote y estado de despacho.",
+  "texto": "**Rentabilidad por lote** sigue cada lote desde su costo hasta su venta para ver cuánto ganaste realmente."
+ },
+ {
+  "id": "ven.f.periodo",
+  "modulo": "ventas",
+  "titulo": "Período contable",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Mes contable al que pertenece el comprobante. Define en qué libro de ventas e IGV se declara.",
+  "texto": ""
+ },
+ {
+  "id": "ven.f.moneda",
+  "modulo": "ventas",
+  "titulo": "Moneda",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Moneda del comprobante. Si es dólares se usa el tipo de cambio de la fecha.",
+  "texto": ""
+ },
+ {
+  "id": "ven.b.tc",
+  "modulo": "ventas",
+  "titulo": "Consultar tipo de cambio",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Trae el tipo de cambio oficial de la fecha del comprobante.",
+  "texto": ""
+ },
+ {
+  "id": "ven.b.nuevaguia",
+  "modulo": "ventas",
+  "titulo": "Nueva guía de despacho",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Crea la guía de una venta ya facturada.",
+  "texto": ""
+ },
+ {
+  "id": "ven.m.tipoventa",
+  "modulo": "ventas",
+  "titulo": "Tipo de comprobante",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Factura, boleta o nota de venta: define la serie y si lleva IGV.",
+  "texto": "• **Factura/Boleta** se declaran en el libro de ventas y generan IGV.\n• **Nota de venta (NV)** es un documento interno, sin IGV."
+ },
+ {
+  "id": "ven.m.cliente",
+  "modulo": "ventas",
+  "titulo": "Cliente",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Busca por nombre o RUC/DNI; si no existe lo puedes crear desde el mismo buscador.",
+  "texto": "El cliente define a quién se le cobra y la dirección de entrega por defecto."
+ },
+ {
+  "id": "ven.m.vence",
+  "modulo": "ventas",
+  "titulo": "Fecha de vencimiento",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Fecha límite de pago: se usa para marcar la deuda como vencida en Cobranzas.",
+  "texto": ""
+ },
+ {
+  "id": "ven.m.tc",
+  "modulo": "ventas",
+  "titulo": "Tipo de cambio",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Solo aplica si la venta es en dólares. Usa el T.C. venta SUNAT de la fecha de emisión.",
+  "texto": "Con **🔎 Consultar** se trae el oficial. Cambiarlo recalcula los importes en soles."
+ },
+ {
+  "id": "ven.m.vendedor",
+  "modulo": "ventas",
+  "titulo": "Vendedor",
+  "claves": [
+   "ventas"
+  ],
+  "resumen": "Quién hizo la venta: alimenta el reporte de ventas por vendedor y comisiones.",
+  "texto": ""
+ },
+ {
+  "id": "campos-ventas-modal-importar-guias-despacho-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Importar Guías de Despacho (masivo)",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Importar Guías de Despacho (masivo)» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Archivo (.xlsx / .csv) *\n• Sólo simular: valida stock y todo el archivo sin grabar nada."
+ },
+ {
+  "id": "campos-ventas-modal-importar-packing-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Importar Packings (masivo)",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Importar Packings (masivo)» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Archivo (.xlsx / .csv) *\n• Sólo simular: valida todo el archivo sin grabar nada."
+ },
+ {
+  "id": "campos-ventas-modal-importar-ventas-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Importar Ventas (masivo)",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Importar Ventas (masivo)» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Archivo (.xlsx / .csv) *\n• Sólo simular: valida todo el archivo sin grabar nada."
+ },
+ {
+  "id": "campos-ventas-modal-nueva-guia-despacho-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Nueva Guía de Despacho de Venta",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Nueva Guía de Despacho de Venta» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Venta *\n• N° de Guía * — Ej: T001-00001\n• Fecha de Guía *\n• Destino (kardex) *\n• Observaciones — Opcional\n• Cambiar dirección\n• Dirección * — Calle, número, referencia\n• Distrito — Ej.: Ate\n• Link de Google Maps — https://maps.app.goo.gl/…\n• Coordenadas (para el mapa) — -12.0464, -77.0428 (se toman del link largo de Maps)\n• Hora de salida del camión"
+ },
+ {
+  "id": "campos-ventas-modal-nueva-venta-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Nueva Venta — Comprobante Electrónico",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Nueva Venta — Comprobante Electrónico» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Tipo de Venta\n• Tipo Comprobante: 01 - Factura | 03 - Boleta\n• Serie\n• N° Comprobante — 00000001\n• Período Contable — YYYY-MM\n• Vendedor\n• Cliente\n• Fecha Emisión\n• Fecha Vencimiento\n• Moneda: PEN - Soles | USD - Dólares\n• T.C. VENTA SUNAT\n• Descripción — Aparece en el comprobante\n• Observaciones — Notas internas\n• Descripción * — Ej: Anticipo 100% - Pedido X\n• Referencia Pedido (opcional) — Ej: PED-0045\n• IGV (%): 18% | 10% | Exonerado\n• Subtotal * — 0.00\n• IGV (editable) — 0.00\n• Total (editable) — 0.00"
+ },
+ {
+  "id": "campos-ventas-modal-agregar-linea-venta-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Agregar Producto a la Venta",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Agregar Producto a la Venta» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Producto\n• Descripción — Opcional\n• N° Unidades *\n• Peso por caja/bolsa * — kg por caja\n• Unidad\n• Cantidad total (kg) *\n• Precio Unit. — 0.000000\n• Tipo IGV: Gravada 18% | Gravada 18% (incluido) | Exonerada | Inafecta\n• Subtotal\n• IGV\n• Total"
+ },
+ {
+  "id": "campos-ventas-modal-editar-venta-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Editar Venta",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Editar Venta» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Tipo\n• Serie\n• N° Comprobante\n• Período Contable — AAAA-MM\n• Cliente\n• Vendedor\n• Fecha Emisión\n• Moneda: PEN | USD\n• Tipo de Cambio\n• Descripción — Aparece en el comprobante\n• Observaciones — Notas internas"
+ },
+ {
+  "id": "campos-ventas-modal-nueva-cot-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Nueva Cotización",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Nueva Cotización» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Cliente *\n• Moneda: USD | PEN\n• Tipo de Pago: Crédito | Contado\n• Producto *\n• Lote *\n• Cantidad *\n• Precio Venta * — 0.000000\n• IGV (%): 18% | 10% | Exonerado"
+ },
+ {
+  "id": "campos-ventas-modal-nuevo-producto-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Nuevo Producto",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Producto» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: Laptop HP 15.6\n• SKU * — Ej: LP-HP-001\n• Descripción — Detalles del producto\n• Categoría — Ej: Electrónica\n• Activo: Sí | No"
+ },
+ {
+  "id": "campos-ventas-modal-nuevo-lote-1",
+  "modulo": "ventas",
+  "titulo": "Campos: Nuevo Lote",
+  "claves": [
+   "campos",
+   "ventas"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Lote» (ventas). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Número de Lote * — Ej: LOTE-001-2025\n• Cantidad Inicial\n• Costo Unitario — 0.000000\n• Costo de Destino (Flete, Impuestos) — 0.00\n• Fecha de Vencimiento *\n• Usuario Ingreso"
+ },
+ {
+  "id": "campos-compras-modal-nueva-oc-1",
+  "modulo": "compras",
+  "titulo": "Campos: Nueva Orden de Compra",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Nueva Orden de Compra» (compras). El asterisco indica obligatorio.",
+  "texto": "• Proveedor *\n• Moneda: USD | PEN\n• Fecha *\n• Tipo de Pago: Crédito | Contado\n• Es importación (Proforma Invoice)\n• N° de proforma del proveedor * — Ej: NY 2491\n• Incoterm *\n• Marca — Ej: HENGYI\n• Puerto de embarque (opcional) — Ej: ANY PORT OF CHINA\n• Puerto de destino (opcional) — Ej: CALLAO, PERU\n• País de origen (opcional) — Ej: CHINA\n• Flete estimado (solo FOB/EXW…) — 0.00\n• Seguro estimado (solo FOB/EXW…) — 0.00\n• Anticipo (%) — Ej: 30\n• Tolerancia cantidad (%)\n• Plazo para pagar el anticipo (días) — Ej: 2\n• Plazo de embarque (días desde el anticipo) — Ej: 20\n• Entrega pactada — Ej: JULIO 2026\n• Saldo: días desde la fecha del B/L — Ej: 30\n• Validez de la oferta (hasta)"
+ },
+ {
+  "id": "campos-compras-modal-nuevo-detalle-oc-1",
+  "modulo": "compras",
+  "titulo": "Campos: Agregar Producto a OC",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Agregar Producto a OC» (compras). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Cantidad *\n• Unidad de medida *: KG | M | Unidad\n• Precio unitario * — 0.000000\n• Descuento %\n• Peso neto (KG) — 0.00\n• Partida arancelaria (opcional) — Ej: 5402.33.00\n• Bultos (cajas, cartones o conos; no es la cantidad)\n• Peso bruto (KG) (neto + embalaje) — 0.00\n• IGV (%): 18% | 10% | 0% — No gravada (factura del exterior)\n• Subtotal — 0.00\n• IGV — 0.00\n• Total — 0.00"
+ },
+ {
+  "id": "campos-compras-modal-nueva-compra-mercaderia-1",
+  "modulo": "compras",
+  "titulo": "Campos: Nuevo Registro",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Registro» (compras). El asterisco indica obligatorio.",
+  "texto": "• Tipo de Compra\n• Tipo de Comprobante: Factura (01) | Recibo por Honorarios (02) — solo Servicio | Invoice — No Domiciliado (91)\n• N° Comprobante — Ej: F001-00012345\n• Fecha *\n• Fecha Vencimiento\n• Proveedor *\n• Moneda: USD | PEN\n• Tipo de Cambio (USD → PEN) COMPRA SUNAT — Ej: 3.750\n• Descripción *\n• Más opciones (cuenta de gasto, orden de servicio, glosa)\n• Glosa del comprobante — Ej: diciembre 2026\n• 🧵 Orden de servicio (estampado) — opcional: — No es de una orden de servicio —\n• Metros facturados *\n• Precio por metro (sin IGV) *\n• Subtotal\n• Cuenta de Gasto\n• Tipo de Pago: Crédito | Contado\n• Tipo de IGV: 18%\n• Subtotal * — 0.00\n• IGV — 0.00\n• Total — 0.00\n• Retención 4ta\n• Neto a pagar al proveedor\n• &nbsp;\n• Archivo (opcional — PDF, JPEG o PNG)\n• Descripción * — Ej: Anticipo 100% - Pedido P00396\n• Referencia Pedido/OC (opcional) — Ej: P00396\n• IGV (%): 18% | 10% | Exonerado\n• Documento (opcional — PDF, JPEG o PNG)"
+ },
+ {
+  "id": "campos-compras-modal-importar-compras-1",
+  "modulo": "compras",
+  "titulo": "Campos: Importar Compras (masivo)",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Importar Compras (masivo)» (compras). El asterisco indica obligatorio.",
+  "texto": "• Archivo (.xlsx / .csv) *\n• Sólo simular: valida todo el archivo sin grabar nada."
+ },
+ {
+  "id": "campos-compras-modal-importar-guias-1",
+  "modulo": "compras",
+  "titulo": "Campos: Importar Guías de Ingreso (masivo)",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Importar Guías de Ingreso (masivo)» (compras). El asterisco indica obligatorio.",
+  "texto": "• Archivo (.xlsx / .csv) *\n• Sólo simular: valida todo el archivo sin grabar nada."
+ },
+ {
+  "id": "campos-compras-modal-nuevo-detalle-compra-1",
+  "modulo": "compras",
+  "titulo": "Campos: Agregar Producto a la Compra",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Agregar Producto a la Compra» (compras). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Descripción — Opcional: por defecto el nombre del producto\n• Cantidad *\n• Unidad *: KG | M | Unidad\n• N° Unidades — Ej: 10\n• Precio Unitario * — 0.000000\n• Descuento %\n• Tipo IGV: 18% | 18% (incluido) | 10% | 0% — No gravada (factura del exterior)\n• Subtotal — 0.00\n• IGV — 0.00\n• Total — 0.00"
+ },
+ {
+  "id": "campos-compras-modal-nueva-guia-1",
+  "modulo": "compras",
+  "titulo": "Campos: Nueva Guía de Remisión",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Nueva Guía de Remisión» (compras). El asterisco indica obligatorio.",
+  "texto": "• Compra *\n• N° de Guía * — Ej: T001-00001\n• Fecha de Guía *\n• Observaciones — Opcional\n• Fecha de traslado\n• Transportista\n• RUC transportista\n• Placa\n• Conductor\n• Licencia\n• Peso bruto (kg)\n• N° contenedor\n• Precinto\n• Tipo de guía: Remitente | Transportista\n• Punto de partida — Terminal / depósito\n• Punto de llegada (almacén)"
+ },
+ {
+  "id": "campos-compras-modal-editar-guia-1",
+  "modulo": "compras",
+  "titulo": "Campos: Editar Guía de Remisión",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Editar Guía de Remisión» (compras). El asterisco indica obligatorio.",
+  "texto": "• N° de Guía *\n• Fecha de Guía *\n• Observaciones"
+ },
+ {
+  "id": "campos-compras-modal-guia-devolucion-1",
+  "modulo": "compras",
+  "titulo": "Campos: ↩️ Emitir Guía de Devolución",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «↩️ Emitir Guía de Devolución» (compras). El asterisco indica obligatorio.",
+  "texto": "• N° de Guía * — Ej: T001-00001\n• Fecha de Guía *\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-compras-modal-editar-guia-devolucion-1",
+  "modulo": "compras",
+  "titulo": "Campos: Editar Guía de Devolución",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Editar Guía de Devolución» (compras). El asterisco indica obligatorio.",
+  "texto": "• N° de Guía *\n• Fecha de Guía *\n• Observaciones"
+ },
+ {
+  "id": "campos-compras-modal-editar-compra-1",
+  "modulo": "compras",
+  "titulo": "Campos: Detalle de Compra",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Detalle de Compra» (compras). El asterisco indica obligatorio.",
+  "texto": "• Referencia\n• Fecha Emisión\n• Fecha Recepción\n• N° Comprobante\n• Moneda: PEN | USD\n• Tipo de Cambio\n• Estado de Pago: Pendiente | Parcial | Pagado"
+ },
+ {
+  "id": "campos-compras-modal-nuevo-producto-1",
+  "modulo": "compras",
+  "titulo": "Campos: Nuevo Producto",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Producto» (compras). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: HILADO SPUN 10/1 RW\n• SKU * — Ej: SPUN-10-1-RW\n• Marca — Ej: BENJI\n• Descripción — Detalles del producto\n• Categoría — Ej: Electrónica\n• Activo: Sí | No"
+ },
+ {
+  "id": "campos-compras-modal-nuevo-lote-1",
+  "modulo": "compras",
+  "titulo": "Campos: Nuevo Lote",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Lote» (compras). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Número de Lote * — Ej: LOTE-001-2025\n• Cantidad Inicial *\n• Costo Unitario * — 0.000000\n• Costo de Destino (Flete, Impuestos) — 0.00\n• Fecha de Vencimiento *"
+ },
+ {
+  "id": "campos-compras-modal-adjunto-compra-1",
+  "modulo": "compras",
+  "titulo": "Campos: Documento Adjunto",
+  "claves": [
+   "campos",
+   "compras"
+  ],
+  "resumen": "Campos de la ventana «Documento Adjunto» (compras). El asterisco indica obligatorio.",
+  "texto": "• Subir / reemplazar (PDF, JPEG o PNG, máx. 10 MB)"
+ },
+ {
+  "id": "campos-cobranzas-modal-termino-pago-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Nuevo Término de Pago",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Término de Pago» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: Crédito 90 días\n• Tipo: Crédito (días desde la emisión) | Contado | Por hito / evento\n• Aplica a: Ventas y compras | Solo ventas | Solo compras\n• Descripción — Opcional: cuándo se usa este término"
+ },
+ {
+  "id": "campos-cobranzas-modal-nueva-letra-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Canje en Letras de Cambio",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Canje en Letras de Cambio» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Tipo *: Emitida — a un cliente (CxC) | Recibida — de un proveedor (CxP)\n• Cuota pendiente a canjear *\n• Cantidad\n• Prefijo del N° — Ej: LT.376-\n• Fecha de emisión *\n• 1er vencimiento *\n• Cada (días)\n• Observaciones — Opcional — se guarda en cada letra"
+ },
+ {
+  "id": "campos-cobranzas-modal-letra-banco-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: 🏦 Llevar letra a banco",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «🏦 Llevar letra a banco» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Banco *\n• N° de Operación — Opcional\n• Comisión — 0.00\n• Proveedor (banco) *"
+ },
+ {
+  "id": "campos-cobranzas-modal-registrar-cobro-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Registrar Cobro de Cliente",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Registrar Cobro de Cliente» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Cuenta por Cobrar *\n• Fecha de Cobro *\n• Medio de Pago: Transferencia Bancaria | Depósito en Cuenta | Efectivo | Cheque | Detracción | Otro\n• Banco Destino\n• N° Operación / Referencia — N° transferencia o cheque\n• Correlativo interno de oficina — N° que lleva oficina (opcional)\n• N° Recibo de cobranza — N° del talonario físico (opcional)\n• Observaciones — Opcional\n• Moneda del cobro: PEN - Soles | USD - Dólares\n• T. Cambio — 3.750\n• Importe recibido * — 0.00\n• Se aplica a la factura — 0.00\n• Cliente sujeto a retención IGV — aplicar retención en este cobro"
+ },
+ {
+  "id": "campos-cobranzas-modal-registrar-pago-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Registrar Pago a Proveedor",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Registrar Pago a Proveedor» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Cuenta por Pagar *\n• Fecha de Pago *\n• Medio de Pago: Transferencia | Cheque | Efectivo | Depósito | Detracción | Otro\n• Banco Origen\n• N° Operación / Referencia — N° transferencia\n• Moneda del pago: PEN - Soles | USD - Dólares\n• T. Cambio — 3.750\n• Importe pagado * — 0.00\n• Se aplica a la factura — 0.00"
+ },
+ {
+  "id": "campos-cobranzas-modal-cancelar-letra-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Cobrar letra",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Cobrar letra» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Medio *\n• Cuenta (banco / caja) *\n• Fecha *\n• N° operación / N° único banco — Ej: 8650159\n• N° Recibo de cobranza — Talonario\n• Moneda letra / cuenta\n• T.C. del día\n• Monto a amortizar (capital) *\n• Cobrar interés moratorio\n• Hubo gastos (ITF, comisión por depósito de otra plaza, etc.)\n• Portes\n• Comisión\n• Otros gastos\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-cobranzas-modal-refinanciar-letras-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Refinanciar letras",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Refinanciar letras» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• 2. Paga una parte en el acto (amortización)\n• Fecha de pago *\n• Medio *\n• Cuenta (banco / caja) *\n• N° operación\n• N° Recibo de cobranza\n• Moneda letra / cuenta\n• T.C. del día\n• % que paga\n• Amortización *\n• Interés moratorio (se paga ahora)\n• Hubo gastos (ITF, comisión…)\n• Comisión renov.\n• Portes\n• Otros\n• 3. Sumar interés de refinanciación a las letras nuevas\n• % sobre el saldo a refinanciar\n• Interés (monto, incl. IGV)\n• Interés + IGV 18%\n• Cantidad\n• Prefijo del N° — Vacío = N°-R\n• 1er vencimiento *\n• Cada (días)\n• T.C. letras nuevas\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-cobranzas-modal-editar-letra-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Editar letra",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Editar letra» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• N° Letra *\n• Monto *\n• F. Emisión *\n• F. Vencimiento *\n• Observaciones — Opcional\n• Cuenta bancaria *\n• Fecha *\n• N° Operación\n• T.C. del cobro/pago"
+ },
+ {
+  "id": "campos-cobranzas-modal-editar-cuota-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Editar cuota",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Editar cuota» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Vencimiento *\n• Monto *\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-cobranzas-modal-editar-cp-1",
+  "modulo": "cobranzas",
+  "titulo": "Campos: Editar",
+  "claves": [
+   "campos",
+   "cobranzas"
+  ],
+  "resumen": "Campos de la ventana «Editar» (cobranzas). El asterisco indica obligatorio.",
+  "texto": "• Fecha *\n• Medio de pago\n• Banco destino\n• N° Operación / Referencia — N° transferencia o cheque\n• N° Recibo de cobranza — N° del talonario físico (opcional)\n• T. Cambio\n• Monto aplicado *\n• Retención IGV\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-inventario-modal-nuevo-producto-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nuevo Producto",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Producto» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: Laptop HP 15.6\n• SKU * — Ej: LP-HP-001\n• Unidad de Medida — Ej: Unidad, KG, MTR\n• Descripción — Detalles del producto\n• Categoría\n• Marca\n• Activo: Sí | No"
+ },
+ {
+  "id": "campos-inventario-modal-nuevo-lote-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nuevo Lote",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Lote» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Partida\n• Número de Lote * — Ej: LOTE-001-2025\n• Cantidad Inicial\n• Unidad de Medida: KG | M | Unidad\n• N° de Unidades (bultos/cajas) — Ej: 10\n• Costo Unitario — 0.000000\n• Costo de Destino (Flete, Impuestos) — 0.00\n• Fecha de Vencimiento *\n• Usuario Ingreso"
+ },
+ {
+  "id": "campos-inventario-modal-editar-lote-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Editar Lote",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Editar Lote» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Número de Lote\n• Stock Actual *\n• Unidad de Medida: KG | M | Unidad\n• N° de Unidades (bultos/cajas) — Ej: 10\n• Costo Unitario *\n• Costo de Destino\n• Fecha de Vencimiento *"
+ },
+ {
+  "id": "campos-inventario-modal-nueva-categoria-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nueva Categoría",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nueva Categoría» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: Electrónica\n• Descripción — Detalles de la categoría\n• Activo: Sí | No"
+ },
+ {
+  "id": "campos-inventario-modal-familia-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nueva Familia",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nueva Familia» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: 10/1 Spun colores\n• Descripción — Opcional\n• Buscar — Producto, SKU, lote o marca...\n• Categoría: Todas\n• Mostrar: Disponibles + seleccionados | Solo seleccionados | Todos (incluye de otras familias)"
+ },
+ {
+  "id": "campos-inventario-modal-nueva-marca-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nueva Marca",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nueva Marca» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Nombre * — Ej: Samsung\n• Descripción — Detalles de la marca\n• País de Origen — Ej: Corea del Sur\n• Activo: Sí | No"
+ },
+ {
+  "id": "campos-inventario-modal-nueva-partida-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nueva Partida",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nueva Partida» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Número de Partida * — Ej: PART-001-2025\n• Descripción — Detalles de la partida\n• Fecha Inicio *\n• Fecha Fin\n• Estado: Activa | Cerrada | Cancelada"
+ },
+ {
+  "id": "campos-inventario-modal-nuevo-almacen-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nuevo Almacén",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Almacén» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Código * — Ej: ALM-01\n• Nombre * — Ej: Almacén Lima\n• Dirección * — Dirección fiscal\n• Ubigeo — Ej: 150101\n• Código Establecimiento SUNAT — Opcional\n• Es almacén principal"
+ },
+ {
+  "id": "campos-inventario-modal-nueva-zona-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Nueva Zona",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Nueva Zona» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Almacén *\n• Código * — Ej: ZONA-A\n• Nombre * — Ej: Zona A\n• Tipo: Zona | Rack | Pasillo | Otro"
+ },
+ {
+  "id": "campos-inventario-modal-traslado-interno-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Traslado Interno entre Zonas",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Traslado Interno entre Zonas» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Zona Origen *\n• Zona Destino *\n• Fecha *\n• Documento de Referencia — Ej: N° de guía interna, ticket, etc.\n• Descripción — Motivo del traslado"
+ },
+ {
+  "id": "campos-inventario-modal-detalle-traslado-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Agregar Producto al Traslado",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Agregar Producto al Traslado» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Producto *\n• Lote *\n• Cantidad (kg) *\n• N° Unidades\n• Bultos a trasladar *"
+ },
+ {
+  "id": "campos-inventario-modal-importar-traslados-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Importar Traslados Internos (masivo)",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Importar Traslados Internos (masivo)» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Archivo (.xlsx / .csv) *\n• Sólo simular: valida todo el archivo sin grabar nada."
+ },
+ {
+  "id": "campos-inventario-modal-ajuste-kardex-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Ajuste de Inventario",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Ajuste de Inventario» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Tipo de Ajuste *: Ajuste Entrada (+) | Ajuste Salida (−)\n• Fecha *\n• Almacén / Zona *\n• Concepto / Motivo * — Ej: Ajuste por conteo físico"
+ },
+ {
+  "id": "campos-inventario-modal-linea-ajuste-1",
+  "modulo": "inventario",
+  "titulo": "Campos: Agregar producto",
+  "claves": [
+   "campos",
+   "inventario"
+  ],
+  "resumen": "Campos de la ventana «Agregar producto» (inventario). El asterisco indica obligatorio.",
+  "texto": "• Ítem *\n• Lote *\n• N° de Lote * — Ej: LT-00123\n• ¿Cuántos?\n• Empezar en\n• Marca\n• Moneda *: PEN | USD\n• T.C. * — 1.0000\n• Peso por unidad — opcional\n• Proveedor\n• N° de factura — opcional\n• Partida arancelaria\n• Cantidad * — 0.000\n• N° Unidades\n• Costo Unitario * — 0.000000"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nueva-importacion-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nueva Importación",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nueva Importación» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Orden de Compra *\n• Proveedor\n• Commercial Invoice *\n• Proforma Invoice *\n• Producto Principal *\n• Fecha Comercial Invoice *\n• Términos Delivery (FOB, CIF): EXW | FOB | CIF | CFR | DDP\n• Costo Flete Maritimo\n• Costo seguro maritimo\n• Términos Payment — Ej: 20% advance - 80% against BL copy\n• Puerto de Embarque\n• Pais de Origen\n• Valor CIF Total\n• Valor FOB Total"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-editar-importacion-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Editar Commercial Invoice",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Editar Commercial Invoice» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Proveedor *\n• Commercial Invoice *\n• Proforma Invoice *\n• Producto Principal *\n• Fecha *\n• Estado: Borrador | Confirmado | En Proceso | Completado | Cancelado\n• Términos Delivery (FOB, CIF): EXW | FCA | FAS | FOB | CFR | CIF | CIP | CPT\n• Flete incluido en el precio (CIF/CFR…)\n• Seguro incluido en el precio\n• Términos Payment — Ej: 20% advance - 80% against BL copy\n• Puerto de Embarque\n• Pais de Origen"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nuevo-BL-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nuevo Bill of Lading",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Bill of Lading» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Numero de Importacion\n• Estado: Pendiente | Recibido | Despachado\n• Número de BL — Ej: 108799\n• Número Contenedor * — Ej: CONT-001\n• Número Precinto * — Ej: PREC-001\n• Fecha Emision\n• Peso Gross KG\n• BL por pagar"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-editar-BL-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Editar Bill of Lading",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Editar Bill of Lading» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Número de BL — Ej: 108799\n• Número Contenedor * — Ej: CONT-001\n• Número Precinto * — Ej: PREC-001\n• Fecha Emision\n• Estado: Pendiente | Recibido | Despachado"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nuevo-proveedor-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nuevo Proveedor",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Proveedor» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Nombre *\n• Tipo Documento *: RUC | DNI | VAT\n• Nro Documento — 11 dígitos\n• Email\n• Teléfono\n• Direccion *\n• Distrito *\n• Pais *"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nuevo-dam-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nueva DAM",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nueva DAM» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Número de Importación\n• Número DAM * — Ej: 0001-000100\n• Fecha DAM *\n• Fecha de pago de tributos\n• Valor CIF — 0.00\n• Flete Maritimo\n• Seguro Maritimo\n• Valor FOB\n• AdValorem 6% USD\n• IMP 2% USD\n• IGV 16% USD\n• Total Liquidacion a Pagar\n• Percepcion\n• T.C. VENTA SUNAT · fecha de pago — 3.451\n• Estado: Pendiente | Pagado"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-editar-dam-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Editar DAM",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Editar DAM» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Número DAM * — Ej: 0001-000100\n• Fecha DAM *\n• Fecha de pago de tributos\n• Valor CIF — 0.00\n• Flete Maritimo\n• Seguro Maritimo\n• Valor FOB\n• AdValorem 6% USD\n• IMP 2% USD\n• IGV 16% USD\n• Total Liquidacion a Pagar\n• Percepcion\n• T.C. VENTA SUNAT · fecha de pago — 3.451\n• Estado: Pendiente | Pagado"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nueva-guia-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nueva Guía de Remisión",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nueva Guía de Remisión» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Número de Importación\n• Proveedor *\n• Número Guía * — Ej: T001-000001\n• Fecha Guía *\n• Peso Bruto Kg\n• Direccion de Destino — Ej: Almacén Central\n• Nro Contenedor\n• Nro Precinto — Ej: P001\n• DAMs Relacionados\n• Estado: En Tránsito | Recibido | Pendiente\n• Valor de Mercadería (S/) — 0.00"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nuevo-pago-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nuevo Pago",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Pago» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Número de Importación\n• Tipo de Pago *: Commercial Invoice | Arancel (DAM) | IGV (DAM) | Gasto Local | Otro\n• Referencia (Número Documento) — Ej: 0001-000100\n• Monto USD * — 0.00\n• T.C. — 3.37\n• Monto S/ (Auto)\n• Fecha de Pago *\n• Medio de Pago *: Transferencia | Cheque | Efectivo | Tarjeta | Otro\n• Número de Comprobante de Pago — Ej: TRF-123456\n• Banco/Entidad Financiera — Nombre del banco\n• Observaciones — Notas adicionales"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nuevo-detalle-ci-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Agregar Producto",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Agregar Producto» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Lote: — Elige primero el producto —\n• Producto *\n• Cantidad Neto Kg * — 0.00\n• Cantidad Gross Kg * — 0.00\n• Cantidad Unid *\n• Costo Unitario $ * — 0.000000\n• Costo Total $ (Auto)"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-editar-detalle-ci-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Editar Línea de Detalle",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Editar Línea de Detalle» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Lote: — Elige primero el producto —\n• Producto *\n• Cantidad Neto Kg * — 0.00\n• Cantidad Gross Kg * — 0.00\n• Cantidad Unid *\n• Costo Unitario $ * — 0.000000\n• Costo Total $ (Auto)"
+ },
+ {
+  "id": "campos-costeo-importaciones-modal-nuevo-contenedor-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nuevo contenedor",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nuevo contenedor» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Numero de contenedor * — ONEU1234567\n• Tipo: 40 HC | 40 GP | 20 GP | LCL (carga suelta)\n• Etiqueta corta (CONT.) — 1.1\n• Peso bruto (KG) — 0.00\n• Bultos\n• Precinto — Opcional\n• Canal de control: Verde | Naranja | Rojo\n• ETA\n• Fecha de llegada"
+ },
+ {
+  "id": "campos-tesoreria-modal-gasto-1",
+  "modulo": "tesoreria",
+  "titulo": "Campos: Nuevo Gasto",
+  "claves": [
+   "campos",
+   "tesoreria"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Gasto» (tesoreria). El asterisco indica obligatorio.",
+  "texto": "• Caja / cuenta *\n• N° de recibo *\n• Fecha *\n• Moneda: PEN | USD\n• Monto * — 0.00\n• Ámbito *: Empresa\n• Empresa *\n• Categoría *\n• Responsable\n• Detalle * — Ej: 68 bolsas spun del 2do piso / CL Angelo\n• Destino del costo *: Gasto operativo | Costo de venta (despacho) | Viático reembolsable | Gasto de personal | No deducible\n• Tipo de sustento *: Sin documento | Factura | Boleta | Recibo por honorarios | Vale\n• &nbsp;\n• Deducible\n• Guía de despacho\n• Todavía no tengo el comprobante en mano\n• Descontar de una entrega a rendir\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-tesoreria-modal-entrega-1",
+  "modulo": "tesoreria",
+  "titulo": "Campos: Nueva entrega a rendir",
+  "claves": [
+   "campos",
+   "tesoreria"
+  ],
+  "resumen": "Campos de la ventana «Nueva entrega a rendir» (tesoreria). El asterisco indica obligatorio.",
+  "texto": "• Caja / cuenta *\n• Persona *\n• Fecha *\n• Moneda: PEN | USD\n• Monto entregado * — 0.00\n• Concepto — Ej: compras de oficina"
+ },
+ {
+  "id": "campos-tesoreria-modal-rendir-1",
+  "modulo": "tesoreria",
+  "titulo": "Campos: Rendir entrega",
+  "claves": [
+   "campos",
+   "tesoreria"
+  ],
+  "resumen": "Campos de la ventana «Rendir entrega» (tesoreria). El asterisco indica obligatorio.",
+  "texto": "• Vuelto que devuelve a caja — 0.00"
+ },
+ {
+  "id": "campos-tesoreria-modal-reposicion-1",
+  "modulo": "tesoreria",
+  "titulo": "Campos: Reposición de caja",
+  "claves": [
+   "campos",
+   "tesoreria"
+  ],
+  "resumen": "Campos de la ventana «Reposición de caja» (tesoreria). El asterisco indica obligatorio.",
+  "texto": "• Caja *\n• Desde *\n• Hasta *\n• Saldo físico contado — 0.00\n• Diferencia\n• Origen de la reposición\n• Monto a reponer — 0.00\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-tesoreria-modal-categoria-gasto-1",
+  "modulo": "tesoreria",
+  "titulo": "Campos: Nueva categoría de gasto",
+  "claves": [
+   "campos",
+   "tesoreria"
+  ],
+  "resumen": "Campos de la ventana «Nueva categoría de gasto» (tesoreria). El asterisco indica obligatorio.",
+  "texto": "• Código * — OFICINA\n• Nombre * — Oficina y útiles\n• Ámbito sugerido: Ambos | Empresa\n• Destino sugerido: Gasto operativo | Costo de venta | Viático reembolsable | Gasto de personal | No deducible\n• Deducible por defecto"
+ },
+ {
+  "id": "campos-tesoreria-modal-cuenta-banco-1",
+  "modulo": "tesoreria",
+  "titulo": "Campos: Nueva Cuenta Bancaria",
+  "claves": [
+   "campos",
+   "tesoreria"
+  ],
+  "resumen": "Campos de la ventana «Nueva Cuenta Bancaria» (tesoreria). El asterisco indica obligatorio.",
+  "texto": "• Tipo de Cuenta *: 💵 Caja (efectivo) | Cuenta Corriente | Cuenta de Ahorro | Cuenta de Detracciones | Cuenta de Recaudación\n• Moneda *: PEN - Soles | USD - Dólares\n• Nombre / Alias * — Ej: BCP Principal PEN\n• Banco * — Escribe o elige de la lista...\n• Número de Cuenta * — 000-0000000-0-00\n• CCI (20 dígitos) — 00200000000000000000\n• Saldo Inicial — 0.00\n• Fecha del Saldo Inicial\n• Cuenta Contable (plan de cuentas)"
+ },
+ {
+  "id": "campos-contabilidad-modal-linea-manual-1",
+  "modulo": "contabilidad",
+  "titulo": "Campos: Agregar Línea Manual",
+  "claves": [
+   "campos",
+   "contabilidad"
+  ],
+  "resumen": "Campos de la ventana «Agregar Línea Manual» (contabilidad). El asterisco indica obligatorio.",
+  "texto": "• Cuenta\n• Tipo: Debe | Haber\n• Importe\n• Descripción"
+ },
+ {
+  "id": "campos-contabilidad-modal-nuevo-asiento-1",
+  "modulo": "contabilidad",
+  "titulo": "Campos: Nuevo Asiento Contable Manual",
+  "claves": [
+   "campos",
+   "contabilidad"
+  ],
+  "resumen": "Campos de la ventana «Nuevo Asiento Contable Manual» (contabilidad). El asterisco indica obligatorio.",
+  "texto": "• Fecha\n• Período Contable — YYYY-MM\n• Doc. Referencia (opcional) — Nº factura, guía, etc.\n• Descripción / Glosa — Descripción del asiento"
+ },
+ {
+  "id": "campos-contabilidad-modal-nuevo-diario-1",
+  "modulo": "contabilidad",
+  "titulo": "Campos: Nueva Plantilla de Diario",
+  "claves": [
+   "campos",
+   "contabilidad"
+  ],
+  "resumen": "Campos de la ventana «Nueva Plantilla de Diario» (contabilidad). El asterisco indica obligatorio.",
+  "texto": "• Nombre — Ej: Venta al contado PEN\n• Tipo de Movimiento — Ej: Venta, Compra, Pago, Cobro\n• Tipo de Documento SUNAT (opcional): — Ninguno — | 01 - Factura | 03 - Boleta | 07 - Nota Crédito | 08 - Nota Débito | 09 - Guía Remisión\n• Moneda: — Ambas — | PEN - Soles | USD - Dólares"
+ },
+ {
+  "id": "campos-rrhh-modal-empleado-1",
+  "modulo": "rrhh",
+  "titulo": "Campos: Nuevo empleado",
+  "claves": [
+   "campos",
+   "rrhh"
+  ],
+  "resumen": "Campos de la ventana «Nuevo empleado» (rrhh). El asterisco indica obligatorio.",
+  "texto": "• Persona (contacto) *: — Elige una persona —\n• Empresa *\n• Cuenta de acceso al sistema: Sin cuenta\n• Vínculo *: En planilla | Prestador (Recibo por Honorarios)\n• Sueldo mensual * — 0.00\n• Fecha de ingreso\n• Área (para Tareas) — Ej: Contabilidad, Ventas, Almacén…\n• Jefe de área\n• Cargo(s)\n• Sede: —\n• Notas — Opcional\n• Entrada base\n• Salida base\n• Almuerzo (min): Sin almuerzo | 30 | 45 | 60 | 90\n• Tolerancia (min)\n• Sistema de pensiones: ONP | AFP | Sin aporte\n• AFP: —\n• Comisión: Sobre flujo | Mixta\n• CUSPP — Opcional\n• Asignación familiar: No | Sí (hijos menores)"
+ },
+ {
+  "id": "campos-rrhh-modal-usuario-1",
+  "modulo": "rrhh",
+  "titulo": "Campos: Nuevo usuario",
+  "claves": [
+   "campos",
+   "rrhh"
+  ],
+  "resumen": "Campos de la ventana «Nuevo usuario» (rrhh). El asterisco indica obligatorio.",
+  "texto": "• Nombre completo * — Ej: María García López\n• Correo electrónico * — usuario@correo.com\n• Contraseña inicial * — Mínimo 8 caracteres\n• Rol: Oficina (administración y CRM) | Vendedor (CRM: sus clientes y cotizaciones) | Contador | Almacén | Administrador (acceso total)"
+ },
+ {
+  "id": "campos-rrhh-modal-asistencia-1",
+  "modulo": "rrhh",
+  "titulo": "Campos: Editar marcación",
+  "claves": [
+   "campos",
+   "rrhh"
+  ],
+  "resumen": "Campos de la ventana «Editar marcación» (rrhh). El asterisco indica obligatorio.",
+  "texto": "• Ingreso *\n• Salida de labores\n• Salida a almuerzo\n• Regreso de almuerzo\n• Motivo del cambio * — Ej: olvidó marcar / se registró tarde / corrección"
+ },
+ {
+  "id": "campos-rrhh-modal-password-1",
+  "modulo": "rrhh",
+  "titulo": "Campos: Cambiar mi contraseña",
+  "claves": [
+   "campos",
+   "rrhh"
+  ],
+  "resumen": "Campos de la ventana «Cambiar mi contraseña» (rrhh). El asterisco indica obligatorio.",
+  "texto": "• Nueva contraseña — Mínimo 8 caracteres\n• Confirmar contraseña — Repite la contraseña"
+ },
+ {
+  "id": "campos-soporte-modal-nueva-incidencia-1",
+  "modulo": "soporte",
+  "titulo": "Campos: Nueva incidencia",
+  "claves": [
+   "campos",
+   "soporte"
+  ],
+  "resumen": "Campos de la ventana «Nueva incidencia» (soporte). El asterisco indica obligatorio.",
+  "texto": "• Título * — Ej: la Comisión de Aduanas se triplica al guardar\n• Descripción — Qué pasa, cómo repetirlo, y el diagnóstico si ya lo tienes.\n• Módulo\n• Tipo: Bug | Mejora | Consulta\n• Severidad: Bloqueante | Alta | Media | Baja\n• Reportado por — Nombre de quien lo reportó\n• Origen: WhatsApp | Manual | Desde el ERP | Otro\n• Referencia — Carpeta 6, F001-123…"
+ },
+ {
+  "id": "campos-cobro-masivo-modal-cobro-masivo-1",
+  "modulo": "general",
+  "titulo": "Campos: 💰 Cobro masivo — un depósito, varios documentos",
+  "claves": [
+   "campos",
+   "general"
+  ],
+  "resumen": "Campos de la ventana «💰 Cobro masivo — un depósito, varios documentos» (general). El asterisco indica obligatorio.",
+  "texto": "• Cliente *\n• N° Recibo de cobranza\n• Incluir letras\n• Retención IGV\n• Fecha de cobro *\n• Cuenta (banco / caja) *\n• Medio\n• N° operación\n• T. Cambio\n• Importe recibido *\n• Observaciones — Opcional\n• Saldo # ·  : ''} · disponible usar\n• Registrar el sobrante () como SALDO A FAVOR del cliente."
+ },
+ {
+  "id": "campos-cuenta-gasto-nueva-modal-cuenta-gasto-1",
+  "modulo": "general",
+  "titulo": "Campos: ➕ Nueva cuenta contable",
+  "claves": [
+   "campos",
+   "general"
+  ],
+  "resumen": "Campos de la ventana «➕ Nueva cuenta contable» (general). El asterisco indica obligatorio.",
+  "texto": "• Grupo del plan contable *: — Elige el grupo —\n• Nombre de la cuenta * — Ej: SERVICIO DE VIGILANCIA\n• Código *"
+ },
+ {
+  "id": "campos-importar-plan-modal-importar-plan-1",
+  "modulo": "general",
+  "titulo": "Campos: 📥 Importar plan de cuentas",
+  "claves": [
+   "campos",
+   "general"
+  ],
+  "resumen": "Campos de la ventana «📥 Importar plan de cuentas» (general). El asterisco indica obligatorio.",
+  "texto": "• Desactivar las cuentas que el archivo ya no trae (nunca se borran)\n• Crear las cuentas de agrupación que falten"
+ },
+ {
+  "id": "campos-adjuntos-carpeta-modal-adjuntos-carpeta-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Documentos de la carpeta",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Documentos de la carpeta» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Tipo de documento\n• Archivo (cualquier tipo, máx. 10 MB)"
+ },
+ {
+  "id": "campos-bl-modal-modal-bl-carpeta-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Bill of Lading",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Bill of Lading» (costeo). El asterisco indica obligatorio.",
+  "texto": "• N° de BL * (B/L No.)\n• Booking (Booking No.)\n• Estado: Pendiente | Recibido | Despachado\n• Naviera (Carrier / As carrier) — ONE\n• Nave y viaje (Ocean vessel / Voyage no.) — HMM IVY 005E\n• Embarque a bordo (Date laden on board)\n• Bultos (Packages)\n• Peso bruto (kg) (Gross weight)\n• Volumen (CBM) (Measurement)\n• ETA al puerto (Estimated arrival)\n• Llegada / descarga (Discharge)\n• Prepagado USD (Freight prepaid)\n• Prepagado CNY (Freight prepaid)\n• Por cobrar en destino USD (Freight collect)"
+ },
+ {
+  "id": "campos-boletin-modal-modal-dam-boletin-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Boletín químico",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Boletín químico» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Carpeta\n• N° de liquidación * (Número de Liquidación) — 118-324755-26\n• N° de recepción (Número de Recepción) — 26-003330\n• C.D.A. (C.D.A.) — 118-26-10-436155-99-8-02\n• Tipo de liquidación (Tipo L/C)\n• Concepto (Código · Descripción)\n• Sustento (Sustento) — BOLETIN QUIMICO DAM: 118-2026-10-… DE FECHA: dd/mm/aaaa\n• Fecha de liquidación * (Liquidado)\n• Fecha de cancelación * (Cancelado)\n• Total S/ * (Total Liquidado en SOLES)\n• T.C. venta SUNAT"
+ },
+ {
+  "id": "campos-carpeta-nueva-modal-nueva-carpeta-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nueva carpeta de importación",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nueva carpeta de importación» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Compra de importación\n• N° de carpeta *\n• Proveedor *\n• Fecha de apertura *\n• Moneda: USD | PEN\n• Incoterm: — Elegir —\n• Flete incluido en el precio (opcional)\n• Seguro incluido (opcional)\n• Valor FOB resultante\n• Descripción — Ej: 150/48 RW NIM — 2 contenedores"
+ },
+ {
+  "id": "campos-ci-nuevo-modal-modal-registrar-ci-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Registrar Commercial Invoice",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Registrar Commercial Invoice» (costeo). El asterisco indica obligatorio.",
+  "texto": "• N° de Commercial Invoice * — Ej: TKCI2661388\n• Fecha del CI *\n• Incoterm\n• Flete incluido en el precio\n• Seguro incluido en el precio\n• Esta Proforma se dividirá en varios CI\n• Anticipo que absorbe este CI"
+ },
+ {
+  "id": "campos-costos-ledger-modal-linea-costo-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Nuevo costo de importacion",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Nuevo costo de importacion» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Proveedor *\n• Tipo de documento *\n• Serie — F001\n• Numero — 1645\n• Fecha de emision *\n• Vencimiento\n• Moneda *: USD | PEN\n• T.C. (S/ por USD) *\n• Estado de pago: Pendiente | Parcial | Pagado | No aplica\n• Concepto *\n• Clasificacion contable *\n• Base de prorrateo *\n• Contenedor: Toda la carpeta\n• Linea de la Commercial Invoice *\n• Descripcion del concepto — Se llena con el concepto; puedes precisarlo\n• Entra al costo contable (NIC 2)\n• Entra al costo de gestion\n• Es provisional (proforma del agente)\n• Tiene comprobante valido\n• Tipo de IGV *\n• Importe sin IGV * — 0.0000\n• IGV del documento — 0.00\n• Total del documento\n• Equivalente\n• Retencion 4ta (8%) — 0.00\n• Neto pagado\n• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-dam-declaracion-modal-dam-declaracion-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Declaración completa",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Declaración completa» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Ad valorem %\n• IGV %\n• IPM %\n• Percepción %"
+ },
+ {
+  "id": "campos-dam-modal-modal-dam-carpeta-1",
+  "modulo": "costeo",
+  "titulo": "Campos: DAM",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «DAM» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Carpeta\n• Fecha de numeración * (Hoja A · «Fch. Numeración»)\n• Canal de control (consulta SUNAT · semáforo): — sin canal — | 🟢 Verde | 🟠 Naranja | 🔴 Rojo\n• Modalidad de despacho (consulta SUNAT): — | Anticipado | Excepcional | Diferido | Urgente\n• Agente de aduana (Hoja A · 8.1 Declarante): —\n• Estado (sale de los pagos): Pendiente | Pagado\n• Depósito temporal / terminal (Hoja A · 4.1 Terminal de Almacenamiento): —\n• Levante autorizado (consulta SUNAT · «Fecha levante»)\n• Empresa de transporte (Hoja A · 3.1) — Ej: TRANSMERIDIAN S.A.C.\n• N° de manifiesto (Hoja A · 3.2) — Ej: 1182026764\n• Fecha término descarga (Hoja A · 3.4 Fch.Term.Desc/Embar)\n• Puerto de embarque (Hoja A · 7.6, ej. SHANGHAI)\n• Doc. de transporte (Hoja A · 7.8 = N° B/L) — Ej: YIJH60111600\n• FOB USD (Hoja A · 6.1 / Hoja C · 3.1)\n• Flete USD (Hoja A · 6.2 / Hoja C · 3.2)\n• Seguro USD (Hoja A · 6.3 / Hoja C · 3.3)\n• CIF USD (Hoja A · 6.5 «Valor aduana» = FOB + flete + seguro)\n• Ad valorem USD (Hoja C · 4.1 Ad/Valorem)"
+ },
+ {
+  "id": "campos-dam-modal-modal-dam-carpeta-2",
+  "modulo": "costeo",
+  "titulo": "Campos: DAM (2)",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «DAM» (costeo). El asterisco indica obligatorio.",
+  "texto": "• IPM USD (Hoja C · 4.5 Imp. Prom. Municipal)\n• IGV USD (Hoja C · 4.6 Imp. Gral. Ventas)\n• Total liquidación USD (Hoja C · 4.13 Total)\n• Percepción S/ (Constancia de percepción IGV · «Total en soles»)\n• Último día de pago (liquidación · vencimiento)\n• TLC aplicable (ad valorem liberado): No | Sí, por TLC\n• Fecha de pago de tributos (se llena sola al registrar el pago)\n• T.C. venta SUNAT\n• Subpartida nacional (Hoja A · 7.19) — 10 dígitos\n• Bultos (Hoja A · 7.12 Cant. Bult.)\n• Peso bruto (kg) (Hoja A · 7.15 Peso Bruto)\n• Peso neto (kg) (Hoja A · 7.14 Peso Neto)"
+ },
+ {
+  "id": "campos-dam-modal-modal-dam-ajuste-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Ajustar valor",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Ajustar valor» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Motivo\n• N° de notificación — 118-2026-34680\n• Fecha de notificación\n• N° de liquidación de cobranza — 118-329439-26\n• Fecha de liquidación *\n• Fecha de pago\n• T.C. venta SUNAT\n• Indicador de precios de SUNAT — 118-10-2026-80787 (Item 4)\n• FOB unitario declarado\n• FOB unitario de referencia\n• Valor adicional en aduana USD\n• Ad valorem USD\n• IPM USD\n• IGV USD\n• Intereses USD\n• Total pagado USD\n• Percepción IGV S/\n• N° L/C de la percepción — 118-421192-26\n• CDA de los tributos — 118-26-10-557806-99-6-03\n• CDA de la percepción — 118-26-10-557806-25-2-02\n• Garantía: Ninguna | Depósito | Carta fianza | Póliza\n• Monto de la garantía USD\n• Estado (sale de los pagos; «Desestimada» se elige aquí): Pendiente de pago | Pagada | Desestimada (se sustentó el precio)\n• Observaciones"
+ },
+ {
+  "id": "campos-estadia-modal-modal-estadia-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Control de estadía",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Control de estadía» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Fecha de descarga *\n• Fuente / constancia — Aviso de llegada ONE · SUNAT consulta de manifiesto…\n• N° contenedor\n• Días libres\n• Tarifa por día (USD)\n• Devolución del vacío\n• Terminal / depósito\n• Retiro de la carga\n• Observaciones"
+ },
+ {
+  "id": "campos-gasto-factura-modal-gasto-factura-1",
+  "modulo": "costeo",
+  "titulo": "Campos: 🧾 Registrar gasto · factura del proveedor",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «🧾 Registrar gasto · factura del proveedor» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Proveedor (emisor) *: — Selecciona —\n• Tipo de comprobante\n• Serie * — F001\n• Número * — 00007419\n• Fecha de emisión *\n• Moneda: USD | PEN\n• T.C. venta SUNAT\n• Cuenta de gasto *: — Selecciona —\n• Base imponible *\n• IGV\n• Monto IGV\n• Total del comprobante\n• Retención 4ta\n• Factura (PDF / imagen) (opcional · si aún no llegó, se sube después)"
+ },
+ {
+  "id": "campos-guia-carpeta-modal-modal-guia-carpeta-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Guía de ingreso al almacén",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Guía de ingreso al almacén» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Carpeta\n• Buscar CI (N° o proveedor) — Escribe HY5012-26-1…\n• Tipo de guía: Remitente | Transportista\n• N° de guía *\n• Fecha de emisión *\n• Fecha de traslado\n• Transportista\n• RUC transportista\n• Placa\n• Conductor\n• Licencia\n• Peso bruto (kg)\n• N° contenedor\n• Precinto\n• Estado: Recibido | En tránsito | Pendiente\n• Punto de partida — Terminal / depósito\n• Punto de llegada (almacén)\n• Observaciones\n• Compra enlazada"
+ },
+ {
+  "id": "campos-liquidacion-agente-modal-modal-liq-agente-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Liquidación del agente",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Liquidación del agente» (costeo). El asterisco indica obligatorio.",
+  "texto": "• Carpeta\n• N° de proforma — 2026-091\n• Fecha\n• T.C. de la proforma\n• N° de liquidación * — 2026-080\n• Fecha *\n• Estado: Conforme | Observada | Borrador\n• DAM\n• Monto USD\n• Medio — Transferencia interbancaria\n• N° de operación\n• Cuenta que recibe\n• Estado: — sin devolución — | En proceso | Recibida\n• Comisión a cargo de: Agente | Cliente\n• Observaciones"
+ },
+ {
+  "id": "campos-pagos-proveedor-modal-pagos-proveedor-1",
+  "modulo": "costeo",
+  "titulo": "Campos: Pagos de la carpeta",
+  "claves": [
+   "campos",
+   "costeo"
+  ],
+  "resumen": "Campos de la ventana «Pagos de la carpeta» (costeo). El asterisco indica obligatorio.",
+  "texto": "• ¿Qué se paga?\n• Ad valorem US$\n• IPM US$\n• IGV US$\n• Intereses US$\n• Percepción S/\n• Cuenta de origen *\n• Fecha de operación *\n• Medio de pago *\n• T.C. (S/ por US$) *\n• Moneda de la cuenta\n• Monto pagado *\n• N° operación / cheque *\n• Comisión bancaria\n• Comisión SWIFT\n• Total debitado\n• Estado: Ejecutado | En proceso | Observado (no cuenta como pagado)\n• Beneficiario\n• Banco del beneficiario\n• SWIFT / BIC\n• UETR (seguimiento SWIFT)\n• Referencia / observaciones — Ej. Anticipo 20% PI 8300318\n• elígelos"
+ },
+ {
+  "id": "campos-notas-modal-nota-cd-content-1",
+  "modulo": "general",
+  "titulo": "Campos: Nota",
+  "claves": [
+   "campos",
+   "general"
+  ],
+  "resumen": "Campos de la ventana «Nota» (general). El asterisco indica obligatorio.",
+  "texto": "• Motivo SUNAT *\n• Fecha de emisión *\n• Serie — Ej: FC01\n• N° de documento — Se sugiere automáticamente\n• Moneda (del comprobante)\n• Tipo de cambio (del comprobante)\n• Base imponible — 0.00\n• IGV — 0.00\n• Importe total de la nota * — 0.00\n• Descripción / sustento * — Detalle de la nota (aparece en el comprobante)"
+ },
+ {
+  "id": "campos-retencion-cre-modal-cre-1",
+  "modulo": "general",
+  "titulo": "Campos: 🧾 Registrar comprobante de retención (CRE)",
+  "claves": [
+   "campos",
+   "general"
+  ],
+  "resumen": "Campos de la ventana «🧾 Registrar comprobante de retención (CRE)» (general). El asterisco indica obligatorio.",
+  "texto": "• Observaciones — Opcional"
+ },
+ {
+  "id": "campos-operacion-corregir-modal-op-corregir-1",
+  "modulo": "general",
+  "titulo": "Campos: 🧾 N° de operación",
+  "claves": [
+   "campos",
+   "general"
+  ],
+  "resumen": "Campos de la ventana «🧾 N° de operación» (general). El asterisco indica obligatorio.",
+  "texto": "• N° de operación (estado de cuenta)\n• Correlativo interno de oficina"
+ }
+]

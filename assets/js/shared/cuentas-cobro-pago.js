@@ -12,7 +12,10 @@
 // cambia en los cuatro selectores a la vez.
 const MEDIOS_BLOQUEADOS = ['efectivo']
 
-export const esCajaBloqueada = b => MEDIOS_BLOQUEADOS.includes(String(b?.medio || '').toLowerCase())
+// INC-0010 (2026-12-28): solo la CAJA EFECTIVO queda fuera. Las cajas SCHWARTZ también son
+// medio='efectivo' pero sí cobran y pagan. Manda el dato `sin_movimientos` (SQL 233).
+// Antes: export const esCajaBloqueada = b => MEDIOS_BLOQUEADOS.includes(String(b?.medio || '').toLowerCase())
+export const esCajaBloqueada = b => b?.sin_movimientos ?? /caja\s+efectivo/i.test(b?.nombre || '')
 
 /**
  * Cuentas elegibles para un cobro o un pago.

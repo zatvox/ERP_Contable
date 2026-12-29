@@ -14,8 +14,8 @@
 //       Si ExcelJS no carga → XLSX.writeFile de siempre (nunca se pierde el archivo).
 // · temaPDF(): colores del tema para reportes PDF hechos en HTML.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=34'
-import { emisorPDF, textoSobre, tinte } from './pdf-documento.js?v=34'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=37'
+import { emisorPDF, textoSobre, tinte } from './pdf-documento.js?v=37'
 
 export const TEMAS = {
   moderno:   { nombre: 'Moderno',        desc: 'Encabezado de color, filas cebra suaves, totales destacados.' },

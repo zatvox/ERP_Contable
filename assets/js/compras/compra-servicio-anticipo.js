@@ -2,21 +2,23 @@
 // compras/compra-servicio-anticipo.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=34'
-import { esSoloServicio, nombreComprobante, avisoComprobante } from '../shared/tipos-comprobante.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js?v=34'
-import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js?v=34'
-import { query as _qRH } from '../supabase-client.js?v=34'
-import { estaAnulado } from '../anulacion.js?v=34'
-import { _escCompras } from './buscadores.js?v=34'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=34'
-import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js?v=34'
-import { renderCompras } from './compras-lista.js?v=34'
-import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=34'
-import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.js?v=34'
+import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=37'
+import { esSoloServicio, nombreComprobante, avisoComprobante } from '../shared/tipos-comprobante.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getItems, getCuentasGasto, getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js?v=37'
+import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js?v=37'
+import { query as _qRH } from '../supabase-client.js?v=37'
+import { estaAnulado } from '../anulacion.js?v=37'
+import { _escCompras } from './buscadores.js?v=37'
+import { crearItemRapido, etiquetaItem, normTxt } from '../shared/producto-rapido.js?v=37'
+import { refrescarBuscador } from '../buscador-select.js?v=37'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=37'
+import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js?v=37'
+import { renderCompras } from './compras-lista.js?v=37'
+import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=37'
+import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.js?v=37'
 
 // ============================================================================
 // COMPRA DE SERVICIO / GASTO (sin producto, sin stock — ej: transporte, luz)
@@ -174,7 +176,19 @@ window.guardarCompraServicio = async function () {
     const fecha          = document.getElementById('nqFecha')?.value
     const nroComprobante = document.getElementById('nqNumeroComprobante')?.value?.trim() || null
     const tipoComprobante = document.getElementById('nqTipoComprobante')?.value || '01'
-    const descripcion  = document.getElementById('csDescripcion')?.value?.trim()
+    // 2026-12-28 · la descripción sale del buscador de ítems (csItem). Si quedó un texto suelto
+    // (p.ej. precargado por Tesorería) se crea el ítem ahora; si ya existía uno igual se reutiliza.
+    const itemSel = document.getElementById('csItem')
+    let itemId = parseInt(itemSel?.value || 0) || null
+    let concepto = document.getElementById('csDescripcion')?.value?.trim() || ''
+    if (!itemId && String(itemSel?.value || '').startsWith('txt:') && concepto) {
+      const it = await crearItemRapido({ nombre: concepto, tipo_item: 'servicio', unidad_medida: 'UNIDAD' })
+      itemId = it.id; concepto = it.nombre
+    }
+    const glosa = document.getElementById('csGlosa')?.value?.trim() || ''
+    const descripcion = concepto ? (glosa ? `${concepto} — ${glosa}` : concepto) : ''
+    // La cuenta de gasto va sola (recordada por ítem o por palabras clave) mientras no se haya tocado
+    if (!document.getElementById('csCuentaGasto')?.value && !document.getElementById('csOS')?.value) await window._csAutoCuenta?.()
     const cuentaSelect = document.getElementById('csCuentaGasto')
     const cuentaCodigo = cuentaSelect?.value || ''
     const cuentaNombre = cuentaSelect?.selectedOptions?.[0]?.textContent || ''
@@ -187,7 +201,7 @@ window.guardarCompraServicio = async function () {
       showToast('Ingresa el Tipo de Cambio para una compra en dólares (usa "↻ Auto" para traer el de la SBS)', 'warning')
       return
     }
-    if (!descripcion)  { showToast('Ingresa la descripción', 'warning'); return }
+    if (!descripcion)  { showToast('Busca o escribe el servicio o gasto (usa «＋ Crear y usar» si es nuevo)', 'warning'); return }
     const osId = parseInt(document.getElementById('csOS')?.value || 0) || null
     const osMetros = osId ? (parseFloat(document.getElementById('csOSMetros')?.value || 0) || 0) : 0
     if (osId && !(osMetros > 0)) { showToast('Indica los metros facturados de la orden de servicio', 'warning'); return }
@@ -199,7 +213,10 @@ window.guardarCompraServicio = async function () {
       if (+osx.empresa_id !== +_empOS()) { showToast('La orden pertenece a otra empresa: cambia la empresa de trabajo', 'warning'); return }
       if (tipoComprobante === '02') { showToast('Una orden de servicio se factura con Factura (01), no con RH', 'warning'); return }
     }
-    if (!cuentaCodigo && !osId) { showToast('Selecciona la cuenta de gasto', 'warning'); return }
+    if (!cuentaCodigo && !osId) {
+      window._csMostrarAvanzado?.(true)
+      showToast('No pude deducir la cuenta de gasto: elígela en «Más opciones»', 'warning'); return
+    }
     if (!typedSub || typedSub <= 0) { showToast('Ingresa un subtotal válido', 'warning'); return }
 
     // Asegura que csIGVMonto/csTotal estén calculados aunque el usuario no
@@ -267,7 +284,7 @@ window.guardarCompraServicio = async function () {
 
     await addCompraDetalle({
       compra_id:       compra.id,
-      item_id:         null,
+      item_id:         itemId,
       descripcion,
       unidad_medida:   osId ? 'MTR' : 'UND',
       cantidad:        osId ? osMetros : 1,
@@ -299,6 +316,7 @@ window.guardarCompraServicio = async function () {
       try { await guardarDetraccionCompra({ compraId: compra.id, valores: detr.valores, perfilPatch: detr.perfilPatch, contactId }) } catch (e) { console.warn('perfil detracción', e) }
     }
     if (osId) { try { await _osAlVincular(osId, compra.id) } catch (e) { console.warn('OS vincular', e); showToast('Compra registrada, pero no se pudo recostear la orden: ' + e.message, 'warning') } }
+    window._csRecordarCuenta?.(itemId, cuentaCodigo)
     window._csDetrReiniciar?.()
     showToast('Compra de servicio registrada exitosamente', 'success')
     // Modo embebido (Tesorería): avisa qué compra y CxP nacieron para vincularlas al gasto
@@ -613,7 +631,7 @@ window._csOSCambio = async function () {
   const on = !!document.getElementById('csOS')?.value
   const box = document.getElementById('csOSBox'); if (box) box.style.display = on ? '' : 'none'
   const d = document.getElementById('csDescripcion')
-  if (on && d && !d.value.trim()) d.value = 'Servicio de estampado de tela'
+  if (on && d && !d.value.trim()) window._csSetConcepto?.('Servicio de estampado de tela')
   const info = document.getElementById('csOSInfo')
   if (on) {
     try {
@@ -643,7 +661,129 @@ window.abrirCompraServicioParaOS = async function (osId) {
   window.abrirModalNuevaCompra()
   window.cambiarTipoCompra('servicio')
   const prov = document.getElementById('nqProveedor')
-  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js?v=34'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
+  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js?v=37'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
   await window._csOSCargar(); const sel = document.getElementById('csOS'); if (sel) sel.value = String(osId)
   window._csOSCambio()
 }
+
+
+// ============================================================================
+// MODO SIMPLE DEL SERVICIO/GASTO (2026-12-28)
+//   · Descripción = buscador de ítems (tipo servicio/otro) con «＋ Crear y usar».
+//   · Cuenta de gasto y Orden de servicio quedan tras «Más opciones»; la cuenta se asigna sola:
+//       1) la que se usó la última vez con ese ítem (localStorage), 2) palabras clave del nombre
+//       sobre el plan de cuentas de ESTE tenant (por nombre, no por código fijo), 3) «otros servicios».
+//     Si nada calza, se abre «Más opciones» al guardar para que la elijan. No se quita ninguna validación.
+// ============================================================================
+const _CTA_REGLAS = [
+  [/alquiler|arrendamiento|renta del local/,                  ['alquiler']],
+  [/\bluz\b|energia|electric/,                                ['energia electrica', 'electricidad', 'energia']],
+  [/\bagua\b|desague|sedapal/,                                ['agua']],
+  [/internet|telefon|celular|movil|comunicac/,                ['comunicac', 'telefon', 'internet']],
+  [/transporte|flete|movilidad|taxi|delivery|pasaje|envio/,   ['transporte', 'pasaje']],
+  [/mantenimiento|reparac|taller|mecanic|soldadura|pintura/,  ['mantenimiento', 'reparac']],
+  [/honorario|asesor|consult|contab|abogad|legal/,            ['honorarios', 'asesor', 'consult']],
+  [/publicidad|marketing|anuncio|volante|facebook|instagram/, ['publicidad']],
+  [/seguro|poliza/,                                           ['seguro']],
+  [/limpieza|vigilancia|seguridad|guardian/,                  ['limpieza', 'vigilancia']],
+  [/comision|bancari|banco/,                                  ['bancari', 'comision']],
+  [/estampad|bordado|confeccion|maquila/,                     ['maquila', 'confeccion', 'estampad']],
+]
+const _ctaKey = itemId => `zv_cuenta_item_${itemId}`
+window._csRecordarCuenta = function (itemId, codigo) {
+  try { if (itemId && codigo) localStorage.setItem(_ctaKey(itemId), String(codigo)) } catch { /* sin storage */ }
+}
+
+async function _csSugerirCuenta(itemId, texto) {
+  const cuentas = await getCuentasGasto()
+  const porCodigo = c => cuentas.find(x => String(x.codigo).trim() === String(c))
+  let recordada = null
+  try { recordada = itemId ? localStorage.getItem(_ctaKey(itemId)) : null } catch { /* sin storage */ }
+  if (recordada && porCodigo(recordada)) return porCodigo(recordada)
+  const t = normTxt(texto)
+  const gastos = cuentas.filter(c => /^6/.test(String(c.codigo)))   // clase 6: gastos por naturaleza
+  const busca = claves => gastos.find(c => claves.some(k => normTxt(c.nombre).includes(k)))
+  for (const [re, claves] of _CTA_REGLAS) if (re.test(t)) { const r = busca(claves); if (r) return r }
+  return busca(['otros servicios']) || gastos.find(c => /^639/.test(String(c.codigo))) || null
+}
+
+function _csPintarCuentaAuto(c, manual) {
+  const el = document.getElementById('csCuentaAuto'); if (!el) return
+  const desc = document.getElementById('csDescripcion')?.value
+  el.innerHTML = !desc ? '' : c
+    ? `Cuenta de gasto: <strong>${_escCompras(c.codigo)} · ${_escCompras(c.nombre)}</strong> ${manual ? '' : '(automática)'} · <a href="#" onclick="window._csMostrarAvanzado(true);return false;">cambiar</a>`
+    : `Cuenta de gasto: <em>sin sugerencia</em> · <a href="#" onclick="window._csMostrarAvanzado(true);return false;">elegir</a>`
+}
+
+/** Pone la cuenta sugerida en el select (si el usuario no eligió otra antes). Devuelve true si quedó una. */
+window._csAutoCuenta = async function (forzar = false) {
+  const sel = document.getElementById('csCuentaGasto'); if (!sel) return false
+  if (sel.value && !forzar && sel.dataset.manual === '1') return true
+  const itemId = parseInt(document.getElementById('csItem')?.value || 0) || null
+  const c = await _csSugerirCuenta(itemId, document.getElementById('csDescripcion')?.value || '')
+  if (c) { sel.value = String(c.codigo).trim(); sel.dataset.manual = ''; refrescarBuscador(sel) }
+  _csPintarCuentaAuto(c, false)
+  return !!c
+}
+
+window._csMostrarAvanzado = function (on) {
+  const box = document.getElementById('csAvanzado'), chk = document.getElementById('csMasOpc')
+  if (box) box.style.display = on ? '' : 'none'
+  if (chk) chk.checked = !!on
+  if (!on) {   // cerrar = volver a lo simple: sin orden de servicio ni glosa
+    const os = document.getElementById('csOS'); if (os?.value) { os.value = ''; window._csOSCambio?.() }
+    const g = document.getElementById('csGlosa'); if (g) g.value = ''
+  }
+}
+
+let _csItemsListos = Promise.resolve()
+async function _csCargarItems() {
+  const sel = document.getElementById('csItem'); if (!sel) return
+  const actual = sel.value, textoActual = sel.selectedOptions?.[0]?.textContent
+  const items = ((await getItems()) || []).filter(i => i.activo !== false && i.tipo_item !== 'mercaderia')
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)))
+  sel.innerHTML = '<option value="">-- Ej: Alquiler del local, Luz, Transporte --</option>' +
+    items.map(i => `<option value="${i.id}">${_escCompras(i.nombre)}</option>`).join('')
+  if (actual && [...sel.options].some(o => o.value === actual)) sel.value = actual
+  else if (actual?.startsWith('txt:')) { sel.insertAdjacentHTML('beforeend', `<option value="${_escCompras(actual)}">${_escCompras(textoActual || '')}</option>`); sel.value = actual }
+  refrescarBuscador(sel)
+}
+
+/** Se llama al abrir la pestaña Servicio/Gasto: limpia lo simple y carga los ítems. */
+window._csPrepararModal = function () {
+  const dsc = document.getElementById('csDescripcion')
+  if (!document.getElementById('csItem')?.value && dsc) dsc.value = ''
+  const cta = document.getElementById('csCuentaGasto'); if (cta && !document.getElementById('csItem')?.value) { cta.dataset.manual = ''; refrescarBuscador(cta) }
+  _csPintarCuentaAuto(null)
+  window._csMostrarAvanzado(!!document.getElementById('csOS')?.value)
+  _csItemsListos = _csCargarItems()
+  return _csItemsListos
+}
+
+/** Pone un texto como concepto (p.ej. Tesorería o la orden de servicio): reutiliza el ítem si ya existe. */
+window._csSetConcepto = async function (texto) {
+  const t = String(texto || '').trim(); if (!t) return
+  await _csItemsListos
+  const sel = document.getElementById('csItem'); if (!sel) return
+  let op = [...sel.options].find(o => o.value && normTxt(o.textContent) === normTxt(t))
+  if (!op) { op = document.createElement('option'); op.value = 'txt:' + t; op.textContent = t; sel.appendChild(op) }
+  sel.value = op.value
+  sel.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+document.addEventListener('change', async ev => {
+  if (ev.target?.id === 'csItem') {
+    const sel = ev.target
+    const op = sel.selectedOptions?.[0]
+    const dsc = document.getElementById('csDescripcion')
+    if (dsc) { dsc.value = sel.value ? (op?.textContent || '').replace(/^\([^)]*\)\s*/, '').trim() : ''; dsc.dispatchEvent(new Event('change', { bubbles: true })) }
+    const cta = document.getElementById('csCuentaGasto'); if (cta) cta.dataset.manual = ''
+    if (sel.value) await window._csAutoCuenta(true); else _csPintarCuentaAuto(null)
+  }
+  if (ev.target?.id === 'csCuentaGasto') {   // el auto-llenado NO dispara 'change': todo change es una elección del usuario → se respeta y se recuerda
+    ev.target.dataset.manual = '1'
+    const c = (await getCuentasGasto()).find(x => String(x.codigo).trim() === ev.target.value)
+    _csPintarCuentaAuto(c || null, true)
+    window._csRecordarCuenta(parseInt(document.getElementById('csItem')?.value || 0) || null, ev.target.value)
+  }
+})

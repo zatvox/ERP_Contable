@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Compras</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=34">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
+  <link rel="stylesheet" href="assets/css/styles.css?v=37">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=37">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -28,7 +28,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
-        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#127911; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -73,7 +73,15 @@
             </div>
             <div class="card-header" style="padding-right:34px;">
               <h3 class="card-title">Órdenes de Compra</h3>
-              <button class="btn btn-primary btn-small" onclick="window.ocNueva()">+ Nueva Orden de Compra</button>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <button class="btn btn-primary btn-small" onclick="window.ocNueva()">+ Nueva Orden de Compra</button>
+                <div class="col-menu menu-tuerca">
+                  <button type="button" class="card-menu-btn" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open')" title="Más acciones">⚙️</button>
+                  <div class="col-menu-dropdown">
+                    <label onclick="this.closest('.col-menu').classList.remove('open'); window.abrirModalImportarOC()">📥 Importar masivo</label>
+                  </div>
+                </div>
+              </div>
             </div>
             <!-- Buscador estilo Odoo (2026-12-24): OC no tenía ningún filtro -->
             <div id="ocBuscadorHost" style="border-bottom:1px solid var(--border-color, #e0e0e0);"></div>
@@ -424,7 +432,7 @@
             <select id="newDetalleOCProducto" style="flex: 1; min-width: 0; width: 100%;" required>
               <option value="">-- Selecciona un producto --</option>
             </select>
-            <button type="button" class="btn btn-secondary btn-small" onclick="abrirFormularioProducto()" style="margin-bottom: 0; white-space: nowrap;">+ Nuevo</button>
+            <button type="button" class="btn btn-secondary btn-small" onclick="abrirFormularioProducto('newDetalleOCProducto')" style="margin-bottom: 0; white-space: nowrap;">+ Nuevo</button>
           </div>
         </div>
 
@@ -659,9 +667,21 @@
 
           <div style="margin-bottom:18px;">
             <strong style="display:block;margin:0 0 10px;color:var(--text-secondary);font-size:.85rem;text-transform:uppercase;letter-spacing:.03em;">Concepto</strong>
+            <!-- 2026-12-28 · Descripción = buscador de ítems (servicio/gasto) con «＋ Crear y usar».
+                 csDescripcion queda oculto y sincronizado: el resto del código lo sigue leyendo igual. -->
             <div class="form-group">
-              <label>Descripción *</label>
-              <input type="text" id="csDescripcion" placeholder="Ej: Servicio de transporte">
+              <label>Descripción * <small style="color:var(--text-secondary);font-weight:400;">busca un servicio o gasto, o escribe uno nuevo</small></label>
+              <select id="csItem"><option value="">-- Ej: Alquiler del local, Luz, Transporte --</option></select>
+              <input type="hidden" id="csDescripcion">
+              <div id="csCuentaAuto" style="margin-top:6px;font-size:.8rem;color:var(--text-secondary);"></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin:2px 0 12px;cursor:pointer;font-size:.88rem;">
+              <input type="checkbox" id="csMasOpc" style="width:auto;" onchange="window._csMostrarAvanzado(this.checked)"> Más opciones (cuenta de gasto, orden de servicio, glosa)
+            </label>
+            <div id="csAvanzado" style="display:none;">
+            <div class="form-group">
+              <label>Glosa del comprobante <small style="color:var(--text-secondary);font-weight:400;">opcional · ej. mes o detalle; se agrega a la descripción</small></label>
+              <input type="text" id="csGlosa" placeholder="Ej: diciembre 2026">
             </div>
             <!-- Orden de servicio (transformación): opcional · SQL 180 -->
             <div class="form-group" style="border:1px dashed var(--border-color);border-radius:8px;padding:10px 12px;">
@@ -678,9 +698,10 @@
               </div>
             </div>
             <div class="form-group">
-              <label>Cuenta de Gasto *</label>
+              <label>Cuenta de Gasto <small style="color:var(--text-secondary);font-weight:400;">se asigna sola según la descripción; cámbiala si quieres</small></label>
               <select id="csCuentaGasto"><option value="">-- Selecciona --</option></select>
             </div>
+            </div><!-- /csAvanzado -->
           </div>
 
           <div style="margin-bottom:18px;">
@@ -879,7 +900,7 @@
               <select id="newDetalleCompraProducto" style="flex:1; min-width:0;" required>
                 <option value="">-- Selecciona un producto --</option>
               </select>
-              <button type="button" class="btn btn-secondary btn-small" onclick="abrirFormularioProducto()" style="margin-bottom:0; white-space:nowrap;">+ Nuevo</button>
+              <button type="button" class="btn btn-secondary btn-small" onclick="abrirFormularioProducto('newDetalleCompraProducto')" style="margin-bottom:0; white-space:nowrap;">+ Nuevo</button>
             </div>
           </div>
           <div style="flex:1 1 220px;">
@@ -1364,14 +1385,14 @@
   </div>
   -->
 
-  <script type="module" src="assets/js/config.js?v=34"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
-  <script type="module" src="assets/js/auth-init.js?v=34"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
-  <script type="module" src="assets/js/helpers.js?v=34"></script>
-  <script type="module" src="assets/js/main.js?v=34"></script>
-  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
-  <script type="module" src="assets/js/compras.js?v=34"></script>
+  <script type="module" src="assets/js/config.js?v=37"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=37"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=37"></script>
+  <script type="module" src="assets/js/auth-init.js?v=37"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=37"></script>
+  <script type="module" src="assets/js/helpers.js?v=37"></script>
+  <script type="module" src="assets/js/main.js?v=37"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=37"></script>
+  <script type="module" src="assets/js/compras.js?v=37"></script>
 </body>
 </html>

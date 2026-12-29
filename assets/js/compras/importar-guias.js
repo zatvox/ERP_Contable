@@ -2,17 +2,17 @@
 // compras/importar-guias.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { costoNetoLineaCompra } from './compra-nueva.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getCompras, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, updateStockUbicacion, getStockUbicacionesByLote } from '../supabase-data.js?v=34'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=34'
-import { showToast, formatQty } from '../helpers.js?v=34'
-import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=34'
-import { _invalidarCacheCompras } from './anulacion.js?v=34'
-import { _escCompras } from './buscadores.js?v=34'
-import { renderCompras } from './compras-lista.js?v=34'
-import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=34'
-import { _leerArchivoImportGenerico, _parseFechaImportGenerico } from './importar-compras.js?v=34'
+import { costoNetoLineaCompra } from './compra-nueva.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getCompras, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, updateStockUbicacion, getStockUbicacionesByLote } from '../supabase-data.js?v=37'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=37'
+import { showToast, formatQty } from '../helpers.js?v=37'
+import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=37'
+import { _invalidarCacheCompras } from './anulacion.js?v=37'
+import { _escCompras } from './buscadores.js?v=37'
+import { renderCompras } from './compras-lista.js?v=37'
+import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=37'
+import { _leerArchivoImportGenerico, _parseFechaImportGenerico } from './importar-compras.js?v=37'
 
 // ============================================================================
 // IMPORTACIÓN MASIVA DE GUÍAS DE INGRESO
@@ -38,7 +38,7 @@ window.abrirModalImportarGuias = function () {
 }
 
 window.descargarPlantillaGuiasCompra = async function () {
-  const { descargarCSV } = await import('../reportes.js?v=34')
+  const { descargarCSV } = await import('../reportes.js?v=37')
   descargarCSV('plantilla_guias_ingreso.csv', [
     ['numero_guia', 'fecha_guia', 'compra_numero', 'sku', 'cantidad', 'numero_unidades',
      'numero_lote', 'marca', 'codigo_partida', 'almacen', 'zona', 'observaciones'],
@@ -164,9 +164,21 @@ window.procesarImportacionGuias = async function () {
     for (const z of (zonas || [])) {
       const alm = almacenPorId.get(z.almacen_id)
       if (alm?.es_virtual) continue   // Partners/Vendors no es una zona real de recepción
-      zonaPorClave.set(`${String(alm?.nombre || '').trim().toUpperCase()}|${String(z.nombre || '').trim().toUpperCase()}`, z)
-      const soloNombre = String(z.nombre || '').trim().toUpperCase()
-      zonaPorNombreSolo.set(soloNombre, zonaPorNombreSolo.has(soloNombre) ? null : z) // null = ambiguo
+      // Se indexa por NOMBRE y por CÓDIGO: la pantalla de almacenes muestra
+      // el código (ALM-01 / Z1) y el usuario lo copia tal cual al Excel.
+      // Aceptar sólo el nombre era una trampa silenciosa. (2026-12-28)
+      const almNom = String(alm?.nombre || '').trim().toUpperCase()
+      const almCod = String(alm?.codigo || '').trim().toUpperCase()
+      const zNom   = String(z.nombre || '').trim().toUpperCase()
+      const zCod   = String(z.codigo || '').trim().toUpperCase()
+      for (const a of new Set([almNom, almCod].filter(Boolean))) {
+        for (const zz of new Set([zNom, zCod].filter(Boolean))) {
+          zonaPorClave.set(`${a}|${zz}`, z)
+        }
+      }
+      for (const zz of new Set([zNom, zCod].filter(Boolean))) {
+        zonaPorNombreSolo.set(zz, zonaPorNombreSolo.has(zz) ? null : z)
+      }
     }
 
     const lotePorItemNumero = new Map()

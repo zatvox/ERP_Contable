@@ -2,7 +2,7 @@
 // SUPABASE-DATA.JS - Gestión de datos con Supabase
 // ============================================================================
 
-import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=34'
+import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=37'
 
 // Se re-exporta para que los módulos puedan explicar en pantalla por qué
 // falló un borrado (qué tabla sigue referenciando el registro).
@@ -2751,7 +2751,69 @@ export async function getKardexByItem(itemId) { return await query('kardex', { i
 export async function getKardexByCompra(compraId) { return await query('kardex', { compra_id: compraId }) }
 export async function getKardexByVenta(ventaId) { return await query('kardex', { venta_id: ventaId }) }
 export async function getKardexByLote(loteId) { return await query('kardex', { lote_id: loteId }) }
-export async function addKardexMovimiento(k) { return await insert('kardex', k) }
+// Tipo de documento Odoo que le toca a cada movimiento de kardex.
+//   IN compras · OUT ventas · INT traslados · AJU ajustes
+export function tipoDocKardex(tipoMovimiento) {
+  if (tipoMovimiento === 'entrada' || tipoMovimiento === 'devolucion_venta') return 'IN'
+  if (tipoMovimiento === 'salida'  || tipoMovimiento === 'devolucion_compra') return 'OUT'
+  if (tipoMovimiento === 'traslado_interno') return 'INT'
+  return 'AJU'
+}
+
+/**
+ * Correlativo de documento para el kardex, estilo Odoo: ALM-01/IN/00042.
+ *
+ * Se llama UNA vez por documento, no por línea: todas las filas de la misma
+ * guía comparten el número (una guía de ingreso con 5 productos son 5 filas
+ * de kardex con un solo correlativo). Usa la función atómica de Postgres, así
+ * que no hay forma de que dos usuarios saquen el mismo número a la vez.
+ */
+export async function numeroDocKardex(mov) {
+  const tipo = tipoDocKardex(mov?.tipo_movimiento)
+  const almacenes = await getAlmacenes()
+  const reales = (almacenes || []).filter(a => !a.es_virtual)
+  let almacenId = mov?.almacen_id || null
+
+  // Casi ningún sitio pasa almacen_id: trabajan con zonas. El almacén se
+  // resuelve desde ellas, y SIEMPRE el real — una venta sale de SJL2/Zona A
+  // hacia Partners/Customers, y numerar por PARTNERS (virtual) juntaría
+  // compras y ventas en la misma secuencia. Mismo criterio que el SQL 237.
+  if (!almacenId || !reales.some(a => a.id === almacenId)) {
+    const ubicaciones = await getUbicaciones()
+    const zonaAlm = (id) => {
+      if (!id) return null
+      const z = (ubicaciones || []).find(u => u.id === id)
+      const a = z && reales.find(x => x.id === z.almacen_id)
+      return a ? a.id : null
+    }
+    almacenId = zonaAlm(mov?.ubicacion_origen_id) || zonaAlm(mov?.ubicacion_destino_id) || almacenId
+  }
+
+  const alm = reales.find(a => a.id === almacenId) || (almacenes || []).find(a => a.id === almacenId)
+  if (!alm?.codigo) return null
+  const n = await obtenerSiguienteNumeroSecuencia(alm.id, tipo)
+  return `${alm.codigo}/${tipo}/${String(n).padStart(5, '0')}`
+}
+
+export async function addKardexMovimiento(k) {
+  // Red de seguridad: hay 12 sitios que crean kardex y cualquiera nuevo puede
+  // olvidarse del correlativo. Si la fila llega sin numero_documento se le
+  // genera uno aquí, de modo que ningún movimiento vuelva a nacer en blanco
+  // (lo que dejó el 92% del histórico sin número hasta el 28/12).
+  // Quien quiera que varias líneas compartan documento debe pedir el número
+  // ANTES con numeroDocKardex() y pasarlo en cada línea.
+  if (!k?.numero_documento) {
+    try {
+      const num = await numeroDocKardex(k)
+      if (num) k = { ...k, numero_documento: num }
+    } catch (e) {
+      // El correlativo es trazabilidad, no integridad: si falla, el
+      // movimiento se graba igual y queda sin número (el SQL 237 lo rellena).
+      console.warn('numero_documento no generado:', e?.message || e)
+    }
+  }
+  return await insert('kardex', k)
+}
 export async function deleteKardexMovimiento(id) { return await deleteRecord('kardex', id) }
 
 /**
@@ -2937,7 +2999,7 @@ export async function generarAsientoVenta(ventaId, userId) {
 //   pago : debe CxP   (USD × T.C. compra) vs  haber banco (USD × T.C. pago)
 // La diferencia va a 776111 (ganancia) o 6761111 (pérdida). Mismo T.C. → nada.
 // Cuentas del módulo Cobranzas, editables en ⚙️ Configuración (2026-10-07).
-import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=34'
+import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=37'
 export function ctaCob(key, porDefecto) {
   try { return String(_cfgModulo('cobranzas')?.[key] || porDefecto || '').trim() || porDefecto } catch (_) { return porDefecto }
 }

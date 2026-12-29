@@ -1,6 +1,6 @@
-import { fechaDMY } from './helpers.js?v=34'
-import { renderMultiempresa } from './multiempresa-config.js?v=34'
-import { renderTenants, esSuperadmin } from './tenants.js?v=34'
+import { fechaDMY } from './helpers.js?v=37'
+import { renderMultiempresa } from './multiempresa-config.js?v=37'
+import { renderTenants, esSuperadmin } from './tenants.js?v=37'
 // ============================================================================
 // PERFIL.JS — Mi Perfil (para todos los usuarios)
 // ============================================================================
@@ -11,15 +11,15 @@ import { renderTenants, esSuperadmin } from './tenants.js?v=34'
 // `data-solo-admin` y solo se muestra si el rol es admin.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=34'
-import { getCurrentUser, logout } from './auth-supabase.js?v=34'
-import { getVentas, getCompras, getJournalEntries } from './supabase-data.js?v=34'
-import { showToast, formatNumber } from './helpers.js?v=34'
-import { initModuleNavDropdowns } from './main.js?v=34'
-import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=34'
-import { cacheado, invalidarTodo } from './data-cache.js?v=34'
-import { renderComandos } from './comandos.js?v=34'
-import { renderAuditoria } from './auditoria-log.js?v=34'
+import { supabase } from './supabase-client.js?v=37'
+import { getCurrentUser, logout } from './auth-supabase.js?v=37'
+import { getVentas, getCompras, getJournalEntries } from './supabase-data.js?v=37'
+import { showToast, formatNumber } from './helpers.js?v=37'
+import { initModuleNavDropdowns } from './main.js?v=37'
+import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=37'
+import { cacheado, invalidarTodo } from './data-cache.js?v=37'
+import { renderComandos } from './comandos.js?v=37'
+import { renderAuditoria } from './auditoria-log.js?v=37'
 
 const MODULO = 'perfil'
 

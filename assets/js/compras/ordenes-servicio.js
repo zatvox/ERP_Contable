@@ -4,17 +4,17 @@
 // Estándares aplicados: buscador vivo (shared/buscador-vivo.js) en TODO selector, modales con info-card de contexto +
 // secciones en MAYÚSCULAS + tablas reales con borde + modal-footer, tabla operativa con filtros y ⋮ de columnas.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=34'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getItems, getSuppliers, getAdjuntos, subirAdjuntos } from '../supabase-data.js?v=34'
-import { showToast, formatQty, fechaDMY } from '../helpers.js?v=34'
-import { crearBuscador } from '../shared/buscador-vivo.js?v=34'
-import { badgeEmpresa, nombreEmpresa } from '../empresa.js?v=34'
-import { menuAccionesFila } from '../main.js?v=34'
-import { columnasAuto } from '../col-menu.js?v=34'
-import * as L from './os-logica.js?v=34'
-import { conCarga as _cargar } from '../animaciones/cargador.js?v=34'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=37'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getItems, getSuppliers, getAdjuntos, subirAdjuntos } from '../supabase-data.js?v=37'
+import { showToast, formatQty, fechaDMY } from '../helpers.js?v=37'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=37'
+import { badgeEmpresa, nombreEmpresa } from '../empresa.js?v=37'
+import { menuAccionesFila } from '../main.js?v=37'
+import { columnasAuto } from '../col-menu.js?v=37'
+import * as L from './os-logica.js?v=37'
+import { conCarga as _cargar } from '../animaciones/cargador.js?v=37'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const hoy = () => new Date().toISOString().slice(0, 10)

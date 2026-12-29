@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Inventario</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=34">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
+  <link rel="stylesheet" href="assets/css/styles.css?v=37">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=37">
 </head>
 <body class="mod-inventario ui-moderna">
   <div class="app-container">
@@ -27,7 +27,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
-        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#127911; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -56,8 +56,7 @@
             <div class="module-nav-dropdown">
               <button class="tab-btn" data-tab="lotes">Lotes</button>
               <button class="tab-btn" data-tab="resumen">Resumen Stock</button>
-              <button class="tab-btn" data-tab="kardex">Kardex Valorizado</button>
-              <button class="tab-btn" data-tab="historial">Historial de Movimientos</button>
+              <button class="tab-btn" data-tab="kardex">Kardex</button>
             </div>
           </div>
           <button type="button" class="tab-btn module-nav-config" data-tab="reportes-gerenciales">📊 Reportes</button>
@@ -192,6 +191,9 @@
           <div id="content-kardex" class="card">Cargando...</div>
         </div>
 
+        <!-- 2026-12-28: fusionado dentro del tab "kardex". El contenedor se
+             deja en su sitio (vacio) porque historial-movimientos.js sigue
+             cargado por sus funciones de traslado interno. -->
         <div id="tab-historial" class="tab-content">
           <div id="content-historial" class="card">Cargando...</div>
         </div>
@@ -1113,14 +1115,14 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/config.js?v=34"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
-  <script type="module" src="assets/js/auth-init.js?v=34"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
-  <script type="module" src="assets/js/helpers.js?v=34"></script>
-  <script type="module" src="assets/js/main.js?v=34"></script>
-  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
-  <script type="module" src="assets/js/inventario.js?v=34"></script>
+  <script type="module" src="assets/js/config.js?v=37"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=37"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=37"></script>
+  <script type="module" src="assets/js/auth-init.js?v=37"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=37"></script>
+  <script type="module" src="assets/js/helpers.js?v=37"></script>
+  <script type="module" src="assets/js/main.js?v=37"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=37"></script>
+  <script type="module" src="assets/js/inventario.js?v=37"></script>
 </body>
 </html>

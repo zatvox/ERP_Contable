@@ -21,16 +21,16 @@
 // los confirmes con «Registrar en Bancos» (busca antes un egreso igual).
 // ============================================================================
 
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
-import { declararEmpresaModal } from '../empresa.js?v=34'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from '../shared/adj-preview.js?v=34'
-import { getBancos, ADJ_CONCEPTOS, subirAdjuntos, getAdjuntos, eliminarAdjuntosDe, validarArchivoAdjunto, addMovimientoBanco, deleteMovimientoBanco } from '../supabase-data.js?v=34'
-import { cuentasParaCobroPago } from '../shared/cuentas-cobro-pago.js?v=34'
-import { getTipoCambioDia } from '../sunat-api.js?v=34'
-import { crearLineaCosto } from './costos-ledger.js?v=34'
-import { anticipoDeCI } from './ci-multi.js?v=34'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=37'
+import { declararEmpresaModal } from '../empresa.js?v=37'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from '../shared/adj-preview.js?v=37'
+import { getBancos, ADJ_CONCEPTOS, subirAdjuntos, getAdjuntos, eliminarAdjuntosDe, validarArchivoAdjunto, addMovimientoBanco, deleteMovimientoBanco, CTA_DIF_CAMBIO_GANANCIA, CTA_DIF_CAMBIO_PERDIDA } from '../supabase-data.js?v=37'
+import { cuentasParaCobroPago } from '../shared/cuentas-cobro-pago.js?v=37'
+import { getTipoCambioDia } from '../sunat-api.js?v=37'
+import { crearLineaCosto } from './costos-ledger.js?v=37'
+import { anticipoDeCI } from './ci-multi.js?v=37'
 
 const num = x => parseFloat(x) || 0
 const n2 = x => formatNumber(num(x), 2)
@@ -114,7 +114,7 @@ async function _cargar() {
   _ctx.ajustes = _ctx.dams.length ? (await Promise.all(_ctx.dams.map(x => query('dam_autoliquidaciones', { dam_id: x.id })))).flat().filter(a => a && a.estado !== 'desestimada') : []
   // Si la tabla no existe, query() devuelve [] sin avisar: lo detectamos con una lectura directa
   try {
-    const { supabase } = await import('../supabase-client.js?v=34')
+    const { supabase } = await import('../supabase-client.js?v=37')
     const { error } = await supabase.from('importacion_pago_aplicaciones').select('id').limit(1)
     if (error) _ctx.sinSQL = true
   } catch { /* ignorar */ }
@@ -636,7 +636,7 @@ export function leerDifCambio(referencia) {
 function _refConDifCambio(obs, esDif, vAj, mp) {
   const base = String(obs || '').trim()
   if (!esDif || !vAj) return base || null
-  const cuenta = vAj.dif > 0 ? '676' : '776'
+  const cuenta = vAj.dif > 0 ? CTA_DIF_CAMBIO_PERDIDA : CTA_DIF_CAMBIO_GANANCIA // antes: '676' : '776'
   const marca = `${MARCA_DIF_CAMBIO} ${mp} ${Math.abs(vAj.dif).toFixed(2)} ${cuenta}]`
   // Si se está editando un pago que ya tenía marca, se reemplaza.
   const limpio = base.replace(/\s*\[dif-cambio [^\]]*\]/g, '').trim()
@@ -644,7 +644,8 @@ function _refConDifCambio(obs, esDif, vAj, mp) {
 }
 function _pintarVarAj(info, mp, tc) {
   const box = $('ppVarAj'); if (!box) return
-  if (!info || info.tipo !== 'mayor') { box.style.display = 'none'; box.dataset.key = ''; return }
+  // INC-0004 (2026-12-28): también cuando se paga MENOS (ganancia por diferencia de cambio)
+  if (!info || (info.tipo !== 'mayor' && info.tipo !== 'menor')) { box.style.display = 'none'; box.dataset.key = ''; return }
   box.style.display = ''
   const aid = info.aj[0].doc_id
   const key = info.aj.map(l => l.key).join('|')
@@ -663,8 +664,13 @@ function _pintarVarAj(info, mp, tc) {
   // cuenta iría la diferencia cuando se encienda el motor contable.
   const esDif = $('ppVarAjDif')?.checked
   const grid = box.querySelector('div[style*="grid-template-columns"]')
-  if (grid) grid.style.display = esDif ? 'none' : ''
-  if (r) r.style.display = esDif ? 'none' : ''
+  const menor = info.tipo === 'menor'
+  if (grid) grid.style.display = (esDif || menor) ? 'none' : ''
+  if (r) r.style.display = (esDif || menor) ? 'none' : ''
+  const tit = box.querySelector('strong')
+  if (tit) tit.textContent = menor ? 'Lo pagado fue menor a la orden' : 'Lo pagado fue mayor a la orden: ¿cuánto fue de cada concepto?'
+  const nota = tit && box.querySelector(':scope > small')
+  if (nota) nota.style.display = (esDif || menor) ? 'none' : ''
   const rd = $('ppVarAjDifRes')
   if (rd) {
     rd.style.display = esDif ? '' : 'none'
@@ -673,7 +679,7 @@ function _pintarVarAj(info, mp, tc) {
       // PCGE: 676 es pérdida por diferencia de cambio (pagaste de más) y 776
       // la ganancia (pagaste de menos). La cuenta exacta se mapea en
       // Configuración → claves dif_cambio_perdida / dif_cambio_ganancia.
-      const cta = d > 0 ? '676 · pérdida por diferencia de cambio' : '776 · ganancia por diferencia de cambio'
+      const cta = d > 0 ? `${CTA_DIF_CAMBIO_PERDIDA} · Diferencia de cambio pérdida` : `${CTA_DIF_CAMBIO_GANANCIA} · Diferencia en cambio ganancia`
       rd.innerHTML = `Diferencia de <b>${SIM[mp] || mp} ${n2(Math.abs(d))}</b> ${d > 0 ? 'pagada de más' : 'pagada de menos'} → <b>${cta}</b>.
         <br><small style="color:var(--text-secondary);">Se guarda marcada en la referencia del pago. El asiento se generará cuando se active la contabilidad automática de cobranzas.</small>`
     }
@@ -954,13 +960,13 @@ window.ppGuardar = async function () {
     // INC-0004: si el usuario declara que la diferencia es de tipo de cambio,
     // NO se le exige el desglose — se registra lo realmente pagado y la
     // diferencia queda marcada para el asiento de diferencia de cambio.
-    const esDifCambio = !!(vAj?.tipo === 'mayor' && $('ppVarAjDif')?.checked)
+    const esDifCambio = !!((vAj?.tipo === 'mayor' || vAj?.tipo === 'menor') && $('ppVarAjDif')?.checked)
     if (vAj?.tipo === 'mayor' && !esDifCambio) {
       desg = _vals()
       const totMp = conv(desg.adv + desg.ipm + desg.igv + desg.int, 'USD', mp, tc) + conv(desg.per, 'PEN', mp, tc)
       if (!(vAj.realAj > 0) || Math.abs(totMp - vAj.realAj) / vAj.realAj > TOL_AJ) throw new Error(`El desglose (${SIM[mp] || mp} ${n2(totMp)}) no cuadra con lo pagado a los ajustes (${SIM[mp] || mp} ${n2(vAj.realAj)}). Corrige los montos de cada concepto.`)
     }
-    if (vAj?.tipo === 'menor' && !confirm(`Pagas ${SIM[mp] || mp} ${n2(-vAj.dif)} MENOS que lo que decía la orden del ajuste.\n\nSe cerrará como pagado y quedará un aviso naranja en las alertas de la carpeta.\n\n¿Continuar?`)) return
+    if (vAj?.tipo === 'menor' && !esDifCambio && !confirm(`Pagas ${SIM[mp] || mp} ${n2(-vAj.dif)} MENOS que lo que decía la orden del ajuste.\n\nSe cerrará como pagado y quedará un aviso naranja en las alertas de la carpeta.\n\n¿Continuar?`)) return
     const ajAnt = vAj ? null : _ajusteAnticipo(marcadas, monto, mp, tc)
     { const esperado = marcadas.reduce((t, l) => t + conv(num(l.aPagar), l.moneda, mp, tc), 0)
       if (ajAnt) { if (!confirm(`Anticipo de la PI: pagas ${ajAnt.linea.moneda} ${n2(ajAnt.linea.aPagar - ajAnt.defDoc)} y la PI pedía ${n2(ajAnt.linea.aPagar)}.\n\nLa diferencia (${ajAnt.linea.moneda} ${n2(ajAnt.defDoc)}) pasará al saldo del CI y el anticipo quedará como pagado.\n\n¿Continuar?`)) return }

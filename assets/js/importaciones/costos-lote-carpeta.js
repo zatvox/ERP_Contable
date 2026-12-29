@@ -10,10 +10,10 @@
 // SQL 111) → aplicar → si algo falla, se revierte con la bitácora (todo o nada).
 // Requiere: guía vinculada a la carpeta (guia-carpeta-modal.js, SQL 110) y SQL 111.
 // ============================================================================
-import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
-import { declararEmpresaModal } from '../empresa.js?v=34'
+import { query, insert, update, esperarContextoEmpresa, ultimoErrorInsert } from '../supabase-client.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=37'
+import { declararEmpresaModal } from '../empresa.js?v=37'
 
 const $ = id => document.getElementById(id)
 const num = x => { const n = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(n) ? 0 : n }

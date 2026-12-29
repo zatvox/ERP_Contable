@@ -2,18 +2,18 @@
 // ventas/importar-guias-despacho.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { serieDeNumeroGuia, registrarUsoGuia } from '../series.js?v=34'
-import { getLotes, getLoteById, updateLote, getItems, getVentas, getDetalleVentas, getAlmacenes, getUbicaciones, getStockUbicaciones, getStockUbicacionesByLote, updateStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, addGuiaDespachoVenta, getDetalleGuiasDespachoVenta, addDetalleGuiaDespachoVenta } from '../supabase-data.js?v=34'
-import { showToast, formatQty } from '../helpers.js?v=34'
-import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=34'
-import { estaAnulado } from '../anulacion.js?v=34'
-import { _invalidarCacheVentas } from './anulacion.js?v=34'
-import { _recalcularEstadoDespachoVenta, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=34'
-import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=34'
-import { _esc } from './init.js?v=34'
-import { _guiaEstaVigente } from './ventas-editar.js?v=34'
-import { renderVentas } from './ventas-lista.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { serieDeNumeroGuia, registrarUsoGuia } from '../series.js?v=37'
+import { getLotes, getLoteById, updateLote, getItems, getVentas, getDetalleVentas, getAlmacenes, getUbicaciones, getStockUbicaciones, getStockUbicacionesByLote, updateStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, addGuiaDespachoVenta, getDetalleGuiasDespachoVenta, addDetalleGuiaDespachoVenta } from '../supabase-data.js?v=37'
+import { showToast, formatQty } from '../helpers.js?v=37'
+import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=37'
+import { estaAnulado } from '../anulacion.js?v=37'
+import { _invalidarCacheVentas } from './anulacion.js?v=37'
+import { _recalcularEstadoDespachoVenta, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=37'
+import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=37'
+import { _esc } from './init.js?v=37'
+import { _guiaEstaVigente } from './ventas-editar.js?v=37'
+import { renderVentas } from './ventas-lista.js?v=37'
 
 // ============================================================================
 // IMPORTACIÓN MASIVA DE GUÍAS DE DESPACHO
@@ -39,7 +39,7 @@ window.abrirModalImportarGuiasDespacho = function () {
 }
 
 window.descargarPlantillaGuiasDespacho = async function () {
-  const { descargarCSV } = await import('../reportes.js?v=34')
+  const { descargarCSV } = await import('../reportes.js?v=37')
   descargarCSV('plantilla_guias_despacho.csv', [
     ['numero_guia', 'fecha_guia', 'venta_numero', 'sku', 'cantidad', 'numero_unidades',
      'numero_lote', 'almacen', 'zona', 'observaciones'],
@@ -111,9 +111,21 @@ window.procesarImportacionGuiasDespacho = async function () {
     for (const z of (zonas || [])) {
       const alm = almacenPorId.get(z.almacen_id)
       if (alm?.es_virtual) continue
-      zonaPorClave.set(`${String(alm?.nombre || '').trim().toUpperCase()}|${String(z.nombre || '').trim().toUpperCase()}`, z)
-      const solo = String(z.nombre || '').trim().toUpperCase()
-      zonaPorNombreSolo.set(solo, zonaPorNombreSolo.has(solo) ? null : z)
+      // Se indexa por NOMBRE y por CÓDIGO: la pantalla de almacenes muestra
+      // el código (ALM-01 / Z1) y el usuario lo copia tal cual al Excel.
+      // Aceptar sólo el nombre era una trampa silenciosa. (2026-12-28)
+      const almNom = String(alm?.nombre || '').trim().toUpperCase()
+      const almCod = String(alm?.codigo || '').trim().toUpperCase()
+      const zNom   = String(z.nombre || '').trim().toUpperCase()
+      const zCod   = String(z.codigo || '').trim().toUpperCase()
+      for (const a of new Set([almNom, almCod].filter(Boolean))) {
+        for (const zz of new Set([zNom, zCod].filter(Boolean))) {
+          zonaPorClave.set(`${a}|${zz}`, z)
+        }
+      }
+      for (const zz of new Set([zNom, zCod].filter(Boolean))) {
+        zonaPorNombreSolo.set(zz, zonaPorNombreSolo.has(zz) ? null : z)
+      }
     }
 
     const lotePorItemNumero = new Map()

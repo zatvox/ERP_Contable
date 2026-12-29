@@ -14,10 +14,10 @@
 // miran: saldo inicial, movimiento del período, saldo final — y el peso de cada
 // cuenta dentro de su grupo, que es lo que revela dónde está el dinero.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=34'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=34'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=37'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=37'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -280,6 +280,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
   host.innerHTML = `
     <div class="card-header"><h3 class="card-title">Plan de Cuentas</h3>
       <div class="pc-acciones" style="display:flex;gap:8px">
+        <button class="btn btn-small" id="pc-modo" title="Revisar y sanear un plan antes de volverlo oficial. Mientras tenga observaciones no se puede aplicar.">🔍 Modo revisión</button>
         <button class="btn btn-small" id="pc-importar" title="Cargar el plan definitivo desde un Excel, comparándolo antes contra lo que hay hoy">📥 Importar plan</button>
         <button class="btn btn-small" id="pc-expandir">Expandir todo</button>
         <button class="btn btn-small" id="pc-excel">📊 Excel</button>
@@ -316,6 +317,37 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
   const salida = host.querySelector('#pc-salida')
   const colapsados = new Set()
   let primeraVez = true
+
+  // ── Modo revisión ────────────────────────────────────────────────────────
+  // El mismo visor, dos modos. En revisión se trabaja sobre
+  // plan_cuentas_revision (SQL 236) y NO se toca el plan oficial.
+  let enRevision = false
+  const filtros = host.querySelector('.pc-filtros')
+  const hint = host.querySelector('.ap-hint')
+  const btnModo = host.querySelector('#pc-modo')
+
+  btnModo.addEventListener('click', async () => {
+    enRevision = !enRevision
+    btnModo.classList.toggle('on', enRevision)
+    btnModo.textContent = enRevision ? '📗 Ver plan oficial' : '🔍 Modo revisión'
+    // Los filtros de fecha y los botones de exportar son del reporte, no del editor
+    for (const el of [filtros, hint]) if (el) el.style.display = enRevision ? 'none' : ''
+    for (const id of ['pc-expandir', 'pc-excel', 'pc-pdf']) {
+      const b = host.querySelector('#' + id); if (b) b.style.display = enRevision ? 'none' : ''
+    }
+    if (enRevision) {
+      salida.classList.remove('fv-vista-cargando')
+      salida.innerHTML = '<p class="reporte-vacio">Abriendo revisión…</p>'
+      try {
+        const m = await import('./plan-revision.js?v=37')
+        await m.renderRevisionPlan(salida)
+      } catch (e) {
+        salida.innerHTML = `<p class="reporte-vacio">No se pudo abrir el modo revisión: ${esc(e.message)}</p>`
+      }
+    } else {
+      await ver('datos')
+    }
+  })
 
   const ver = async (motivo = 'datos') => {
     const desde = host.querySelector('#pc-desde').value
@@ -387,7 +419,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
   })
   host.querySelector('#pc-excel')?.addEventListener('click', exportarPlanExcel)
   host.querySelector('#pc-importar')?.addEventListener('click', async () => {
-    const m = await import('./importar-plan.js?v=34')
+    const m = await import('./importar-plan.js?v=37')
     m.abrirImportadorPlanCuentas()
   })
   await ver()
@@ -396,7 +428,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
 export async function exportarPlanExcel() {
   if (!_ultimo?.secciones?.length) { showToast('Primero genera la vista', 'warning'); return }
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=34')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=37')
     const columnas = [
       { h: 'Cuenta', w: 52 },
       { h: 'Inicial Debe',  w: 14, fmt: 'money', align: 'right' },

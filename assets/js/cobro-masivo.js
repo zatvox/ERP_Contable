@@ -24,16 +24,17 @@
 // que sobra se guarda en un termo (saldo a favor) para la próxima vez.
 // ============================================================================
 
-import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=34'
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=34'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=34'
-import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=34'
-import { getTipoCambioDia } from './sunat-api.js?v=34'
-import { getCurrentUser } from './auth-supabase.js?v=34'
-import { marcarTC } from './shared/tc-fecha.js?v=34'
-import { getModuloConfig } from './config-modulo.js?v=34'
+import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=37'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=37'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=37'
+import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=37'
+import { getTipoCambioDia } from './sunat-api.js?v=37'
+import { getCurrentUser } from './auth-supabase.js?v=37'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=37'
+import { marcarTC } from './shared/tc-fecha.js?v=37'
+import { getModuloConfig } from './config-modulo.js?v=37'
 // Vouchers subidos desde la app (SQL 193/210): se ven aquí y se usan como depósito
-import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=34'
+import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=37'
 
 let C = null          // contexto que entrega cobranzas.js (funciones internas)
 let _st = null        // estado del modal
@@ -51,7 +52,7 @@ function _sb(q) { return q.then(({ data, error }) => { if (error) throw new Erro
 
 const MEDIOS = [['transferencia', 'Transferencia'], ['deposito', 'Depósito'], ['efectivo', 'Efectivo'], ['cheque', 'Cheque'], ['yape_plin', 'Yape / Plin'], ['otro', 'Otro']]
 const _optsMedio = v => MEDIOS.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')
-const _optsBanco = v => '<option value="">-- Cuenta --</option>' + (C?.bancos() || []).map(b => `<option value="${b.id}" ${Number(b.id) === Number(v) ? 'selected' : ''}>${_esc(b.nombre)} (${b.moneda || ''})</option>`).join('')
+const _optsBanco = v => '<option value="">-- Cuenta --</option>' + cuentasParaCobroPago(C?.bancos() || [], v).map(b => /* INC-0010: sin caja efectivo */ `<option value="${b.id}" ${Number(b.id) === Number(v) ? 'selected' : ''}>${_esc(b.nombre)} (${b.moneda || ''})</option>`).join('')
 
 // ── Modal (se inyecta una sola vez) ──────────────────────────────────────────
 function _inyectarModal() {

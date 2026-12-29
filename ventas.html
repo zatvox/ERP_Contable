@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Ventas</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=34">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=34">
+  <link rel="stylesheet" href="assets/css/styles.css?v=37">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=37">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -27,7 +27,7 @@
         <li data-solo-admin><a href="rrhh.html" data-page="rrhh">&#128101; RRHH</a></li>
         <li><a href="costeo-importaciones.html" data-page="costeo">&#128674; Carpetas Importación</a></li>
         <li><a href="contabilidad.html" data-page="contabilidad">&#128209; Contabilidad</a></li>
-        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#128030; Soporte</a></li>
+        <li data-solo-dev><a href="soporte.html" data-page="soporte">&#127911; Soporte</a></li>
         <li><a href="perfil.html" data-page="perfil">&#9881;&#65039; Configuración</a></li>
       </ul>
       <div class="sidebar-user">
@@ -194,10 +194,10 @@
       </div>
       <div style="padding: 20px;">
         <div id="importar-packing-empresa"></div>
-        <p class="imp-resumen">Crea <strong>PK (cotización / orden de venta)</strong>. <strong>No</strong> mueve stock ni kardex; el lote queda informativo hasta facturar.</p>
+        <p class="imp-resumen">Crea <strong>PK (orden de venta)</strong> o <strong>cotización</strong>, según la columna <code>estado</code>. <strong>No</strong> mueve stock ni kardex; el lote queda informativo hasta facturar.</p>
         <details class="imp-detalle">
           <summary>Columnas y reglas</summary>
-          <div>Filas con el mismo <code>numero_documento</code> = <strong>un</strong> PK con varias líneas. La cabecera (<code>cliente_doc, fecha_emision, fecha_validez, moneda, tipo_cambio, termino_pago</code>) debe venir <strong>igual en todas</strong> esas filas.<br>Columnas: <code>numero_documento, cliente_doc, fecha_emision, fecha_validez, moneda, tipo_cambio, <strong>termino_pago</strong>, vendedor_doc, orden_compra_cliente, observaciones, estado, sku, numero_lote, descripcion, nota, cantidad, cantidad_unidades, precio_unitario, tipo_base, igv_porcentaje</code>.<br>Tres columnas que <strong>conviene dejar vacías</strong>: <code>cantidad_unidades</code> la calcula el sistema con el peso por unidad del lote; <code>descripcion</code> queda como <code>[SKU] NOMBRE</code>, igual que al crear un PK a mano; y <code>termino_pago</code> vacío toma el término habitual del cliente.<br><code>vendedor_doc</code> se busca entre los contactos con <strong>rol Vendedor</strong>.<br>Lee la hoja <code>DATOS</code>. Pensado para carga retroactiva: <code>cantidad_unidades</code> es opcional y por defecto 0.<br>Si una línea falla, <strong>no se importa ninguna línea de ese documento</strong>.</div>
+          <div>Filas con el mismo <code>numero_documento</code> = <strong>un</strong> PK con varias líneas. La cabecera (<code>cliente_doc, fecha_emision, fecha_validez, moneda, tipo_cambio, termino_pago</code>) debe venir <strong>igual en todas</strong> esas filas.<br>Columnas: <code>numero_documento, cliente_doc, fecha_emision, fecha_validez, moneda, tipo_cambio, <strong>termino_pago</strong>, vendedor_doc, orden_compra_cliente, observaciones, estado, sku, numero_lote, descripcion, nota, cantidad, cantidad_unidades, precio_unitario, tipo_base, igv_porcentaje</code>.<br>Tres columnas que <strong>conviene dejar vacías</strong>: <code>cantidad_unidades</code> la calcula el sistema con el peso por unidad del lote; <code>descripcion</code> queda como <code>[SKU] NOMBRE</code>, igual que al crear un PK a mano; y <code>termino_pago</code> vacío toma el término habitual del cliente.<br><code>vendedor_doc</code> se busca entre los contactos con <strong>rol Vendedor</strong>.<br>Lee la hoja <code>DATOS</code>. Pensado para carga retroactiva: <code>cantidad_unidades</code> es opcional y por defecto 0.<br>Si una línea falla, <strong>no se importa ninguna línea de ese documento</strong>.<br><br><strong>Cotizaciones:</strong> pon <code>estado = cotizacion</code> y numera <code>COT-0001</code>. La cotización <strong>no consume serie de PK</strong>: recibe su N° de PK recién cuando la confirmas, igual que al crearla a mano. Con <code>estado = borrador</code> o <code>enviado</code> se numera con la serie real (<code>PK-018500</code>).</div>
         </details>
         <p class="imp-plantilla"><button type="button" class="btn btn-secondary btn-small" id="btnPlantillaPacking" onclick="window.descargarPlantillaPacking()">📄 Descargar plantilla de ejemplo</button><small>La plantilla se genera con tu catálogo vigente: trae <code>CAT_PRODUCTOS</code>, <code>CAT_LOTES</code>, <code>CAT_CLIENTES</code> y <code>CAT_SERIES_PK</code> de esta empresa.</small></p>
         <div class="form-group">
@@ -995,15 +995,15 @@
       </div>
     </div>
   </div>
-  <script type="module" src="assets/js/config.js?v=34"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=34"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=34"></script>
-  <script type="module" src="assets/js/auth-init.js?v=34"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=34"></script>
-  <script type="module" src="assets/js/helpers.js?v=34"></script>
-  <script type="module" src="assets/js/main.js?v=34"></script>
-  <script type="module" src="assets/js/shared/reportar-problema.js?v=34"></script>
-  <script type="module" src="assets/js/sunat-api.js?v=34"></script>
-  <script type="module" src="assets/js/ventas.js?v=34"></script>
+  <script type="module" src="assets/js/config.js?v=37"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=37"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=37"></script>
+  <script type="module" src="assets/js/auth-init.js?v=37"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=37"></script>
+  <script type="module" src="assets/js/helpers.js?v=37"></script>
+  <script type="module" src="assets/js/main.js?v=37"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=37"></script>
+  <script type="module" src="assets/js/sunat-api.js?v=37"></script>
+  <script type="module" src="assets/js/ventas.js?v=37"></script>
 </body>
 </html>

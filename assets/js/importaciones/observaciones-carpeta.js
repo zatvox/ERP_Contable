@@ -4,9 +4,9 @@
 // cada importe/nombre es un enlace (.ob-ref) que abre el modal donde se origina.
 // carpeta_observaciones guarda solo: notas manuales y el estado «resuelta» por regla (codigo).
 // ============================================================================
-import { supabase, esperarContextoEmpresa } from '../supabase-client.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { limiteDeposito } from '../shared/detraccion.js?v=34'
+import { supabase, esperarContextoEmpresa } from '../supabase-client.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { limiteDeposito } from '../shared/detraccion.js?v=37'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const num = v => Number(v) || 0

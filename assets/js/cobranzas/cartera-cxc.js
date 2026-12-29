@@ -19,12 +19,12 @@
 //
 // Los importes NO van en rojo: en el Excel el rojo no significaba nada.
 // ============================================================================
-import { hoyLima } from '../shared/fecha-lima.js?v=34'
-import { supabase, update, empresasActivasCtx, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=34'
-import { showToast, formatNumber } from '../helpers.js?v=34'
-import { empresaById } from '../empresa.js?v=34'
-import { excelDesdeModelo, temaPDF } from '../shared/reporte-estilo.js?v=34'
-import { descargarPDFDesdeHTML, emisorPDF } from '../shared/pdf-documento.js?v=34'
+import { hoyLima } from '../shared/fecha-lima.js?v=37'
+import { supabase, update, empresasActivasCtx, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=37'
+import { showToast, formatNumber } from '../helpers.js?v=37'
+import { empresaById } from '../empresa.js?v=37'
+import { excelDesdeModelo, temaPDF } from '../shared/reporte-estilo.js?v=37'
+import { descargarPDFDesdeHTML, emisorPDF } from '../shared/pdf-documento.js?v=37'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const n = v => parseFloat(v) || 0

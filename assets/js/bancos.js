@@ -1,4 +1,6 @@
-import { fechaDMY } from './helpers.js?v=34'
+import { fechaDMY } from './helpers.js?v=37'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=37'
+import './shared/operacion-corregir.js?v=37' // INC-0007
 // ============================================================================
 // BANCOS.JS — Tesorería: cuentas bancarias, movimientos, transferencias,
 // conciliación, reportes y configuración.
@@ -8,18 +10,18 @@ import { fechaDMY } from './helpers.js?v=34'
 // Cuentas x Cobrar/Pagar (que ahora sí escriben en `movimientos_banco`).
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=34'
+import { getCurrentUser } from './auth-supabase.js?v=37'
 import {
   getBancos, addBanco, updateBanco, deleteBanco,
   getMovimientosBanco, addMovimientoBanco, updateMovimientoBanco, deleteMovimientoBanco,
   getCuentasCobrar, getCuentasPagar, getAccounts
-} from './supabase-data.js?v=34'
-import { showToast, formatNumber } from './helpers.js?v=34'
-import { initModuleNavDropdowns, initSubtabs } from './main.js?v=34'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=34'
-import { cacheado, invalidarVarios } from './data-cache.js?v=34'
-import { crearReporte, nombreMes, descargarCSV } from './reportes.js?v=34'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=34'
+} from './supabase-data.js?v=37'
+import { showToast, formatNumber } from './helpers.js?v=37'
+import { initModuleNavDropdowns, initSubtabs } from './main.js?v=37'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=37'
+import { cacheado, invalidarVarios } from './data-cache.js?v=37'
+import { crearReporte, nombreMes, descargarCSV } from './reportes.js?v=37'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=37'
 
 const MODULO = 'bancos'
 
@@ -181,9 +183,13 @@ async function cargarCuentasBancarias() {
 
     _html('movBancoSelect',  '<option value="">-- Todas las cuentas --</option>' + opts)
     _html('concBancoSelect', '<option value="">-- Seleccione cuenta --</option>' + opts)
-    _html('movBancoId',      '<option value="">-- Seleccione --</option>' + opts)
-    _html('trfOrigen',       '<option value="">-- Seleccione --</option>' + opts)
-    _html('trfDestino',      '<option value="">-- Seleccione --</option>' + opts)
+    // INC-0010: la caja efectivo no admite ingresos ni salidas (los filtros siguen mostrando todas)
+    const optsMov = cuentasParaCobroPago(_bancos).map(b =>
+      `<option value="${b.id}">${_esc(b.nombre)} — ${_esc(b.numero_cuenta)} (${b.moneda})</option>`
+    ).join('')
+    _html('movBancoId',      '<option value="">-- Seleccione --</option>' + optsMov)
+    _html('trfOrigen',       '<option value="">-- Seleccione --</option>' + optsMov)
+    _html('trfDestino',      '<option value="">-- Seleccione --</option>' + optsMov)
     ;['movBancoSelect','concBancoSelect','movBancoId','trfOrigen','trfDestino'].forEach(refrescarBuscador)
 
     const container = document.getElementById('content-cuentas-banco')
@@ -495,6 +501,7 @@ window.cargarMovimientos = function() {
                   <td style="text-align:center;">${m.reconciliado ? '✅' : '—'}</td>
                   <td style="white-space:nowrap;">
                     ${!m.reconciliado ? `<button class="btn btn-small btn-secondary" onclick="window.reconciliarMovimiento(${m.id})">Conciliar</button>` : ''}
+                    <button class="btn btn-small btn-secondary" title="Ver voucher y corregir N° de operación" onclick="window.corregirOperacion(${m.id})">🧾 Op.</button>
                     <button class="btn btn-small btn-danger" onclick="window.eliminarMovimiento(${m.id})">✕</button>
                   </td>
                 </tr>`
@@ -757,14 +764,16 @@ window.cargarConciliacion = function() {
         <h4 style="margin-bottom:8px;">Movimientos sin conciliar (${sinConciliar.length})</h4>
         <div class="table-container">
           <table>
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th style="text-align:right;">Monto</th><th>Acción</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Op. banco</th><th>Correlativo interno</th><th style="text-align:right;">Monto</th><th>Acción</th></tr></thead>
             <tbody>
               ${sinConciliar.map(m => `<tr>
                 <td>${fechaDMY(m.fecha)}</td>
                 <td><span class="badge ${m.tipo === 'ingreso' ? 'badge-success' : 'badge-danger'}">${m.tipo}</span></td>
                 <td>${_esc(m.concepto || '')}</td>
+                <td>${_esc(m.numero_operacion || '—')}${/^\d{6}$/.test(m.numero_operacion || '') ? ' <span class="badge badge-warning" title="Tiene 6 dígitos: revisar el voucher">revisar</span>' : ''}</td>
+                <td>${_esc(m.correlativo_interno || '—')}</td>
                 <td style="text-align:right;">${formatNumber(m.monto)}</td>
-                <td><button class="btn btn-small btn-secondary" onclick="window.reconciliarMovimiento(${m.id})">Conciliar</button></td>
+                <td style="white-space:nowrap;"><button class="btn btn-small btn-secondary" onclick="window.corregirOperacion(${m.id})">🧾 Op.</button> <button class="btn btn-small btn-secondary" onclick="window.reconciliarMovimiento(${m.id})">Conciliar</button></td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -953,3 +962,6 @@ async function construirPosicionTesoreria() {
 function _esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 }
+
+// INC-0007: refrescar listados tras corregir un N° de operación
+window.addEventListener('mx:operacion-corregida', async () => { await _recargarDatos(); window.cargarConciliacion?.() })

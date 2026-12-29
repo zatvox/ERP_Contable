@@ -15,11 +15,11 @@
 //   observaciones:  () => [{ nivel, titulo, detalle, accion }]
 // }
 // ============================================================================
-import { emisorPDF, textoSobre, tinte, _esc, descargarPDFDesdeHTML, cssCabeceraPDF, htmlCabeceraPDF } from './pdf-documento.js?v=34'
-import { empresaTrabajo } from '../empresa.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { NIVELES } from './observaciones-reporte.js?v=34'
+import { emisorPDF, textoSobre, tinte, _esc, descargarPDFDesdeHTML, cssCabeceraPDF, htmlCabeceraPDF } from './pdf-documento.js?v=37'
+import { empresaTrabajo } from '../empresa.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { NIVELES } from './observaciones-reporte.js?v=37'
 
 const SECCIONES = [
   { g: 'Presentación', items: [

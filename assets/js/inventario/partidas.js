@@ -1,10 +1,10 @@
-import { fechaDMY } from '../helpers.js?v=34'
+import { fechaDMY } from '../helpers.js?v=37'
 // ============================================================================
 // inventario/partidas.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getPartidas, addPartida, deletePartida } from '../supabase-data.js?v=34'
-import { showToast } from '../helpers.js?v=34'
+import { getItems, getPartidas, addPartida, deletePartida } from '../supabase-data.js?v=37'
+import { showToast } from '../helpers.js?v=37'
 
 // ============================================================================
 // PARTIDAS ARANCELARIAS

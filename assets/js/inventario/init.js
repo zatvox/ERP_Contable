@@ -2,23 +2,24 @@
 // inventario/init.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { registrarColumnas } from '../col-menu.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=34'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=34'
-import { convertirVarios } from '../buscador-select.js?v=34'
-import { renderAlmacenes } from './almacenes-zonas.js?v=34'
-import { renderCategorias, renderMarcas } from './catalogos.js?v=34'
-import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=34'
-import { renderHistorialMovimientos } from './historial-movimientos.js?v=34'
-import { renderKardex } from './kardex.js?v=34'
-import { renderLotes } from './lotes.js?v=34'
-import './partidas.js?v=34'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
-import { renderFamilias } from './familias.js?v=34'
-import { renderProductos } from './productos.js?v=34'
-import '../shared/importar-maestros.js?v=34'   // expone window.abrirModalImportarMaestros
-import { construirReporteInv, renderReportePartidas } from './reportes.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { registrarColumnas } from '../col-menu.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=37'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=37'
+import { convertirVarios } from '../buscador-select.js?v=37'
+import { renderAlmacenes } from './almacenes-zonas.js?v=37'
+import { renderCategorias, renderMarcas } from './catalogos.js?v=37'
+import { categoriaPorNombre, marcaPorNombre } from '../shared/producto-rapido.js?v=37'
+import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=37'
+import { renderHistorialMovimientos } from './historial-movimientos.js?v=37'
+import { renderKardex } from './kardex.js?v=37'
+import { renderLotes } from './lotes.js?v=37'
+import './partidas.js?v=37'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
+import { renderFamilias } from './familias.js?v=37'
+import { renderProductos } from './productos.js?v=37'
+import '../shared/importar-maestros.js?v=37'   // expone window.abrirModalImportarMaestros
+import { construirReporteInv, renderReportePartidas } from './reportes.js?v=37'
 
 registrarColumnas('lotes', [
   { key: 'empresa',        label: 'Empresa' },
@@ -117,6 +118,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Selects con muchos productos/lotes: buscador con filtrado en vivo.
     convertirVarios([
       { id: 'loteProducto',    placeholder: 'Escribe el producto o SKU...', sinResultados: 'Sin productos' },
+      // 2026-12-28 · Categoría y Marca se crean al escribir (sin salir del modal de producto)
+      { id: 'prodCategoria',   placeholder: 'Escribe o elige la categoría...', sinResultados: 'Sin categorías',
+        crearDesdeTexto: { label: t => `Crear categoría "${t}" y usar`, onCrear: categoriaPorNombre } },
+      { id: 'prodMarca',       placeholder: 'Escribe o elige la marca...',     sinResultados: 'Sin marcas',
+        crearDesdeTexto: { label: t => `Crear marca "${t}" y usar`, onCrear: marcaPorNombre } },
       { id: 'partProducto',    placeholder: 'Escribe el producto o SKU...', sinResultados: 'Sin productos' },
       { id: 'tdProducto',      placeholder: 'Escribe el producto...',       sinResultados: 'Sin productos en esa zona' },
       { id: 'tdLote',          placeholder: 'Escribe el N° de lote...',     sinResultados: 'Sin lotes disponibles' },
@@ -160,7 +166,11 @@ function initTabsInventario() {
       if (tab === 'resumen') await window.renderResumenStockUnificado()
       if (tab === 'atributos')  await _renderSubtabAtributos()
       if (tab === 'kardex')     await renderKardex()
-      if (tab === 'historial')  await renderHistorialMovimientos()
+      // 2026-12-28: Historial de Movimientos y Kardex Valorizado se fusionaron
+      // en un solo tab «Kardex» (misma tabla `kardex`, una sola vista). El
+      // botón del tab viejo ya no existe; este alias queda por si algún enlace
+      // guardado apunta todavía a #historial.
+      if (tab === 'historial')  await renderKardex()
       if (tab === 'reportes-gerenciales') {
         const activo = document.querySelector('#inv-subtabs-reportes .subtab.active')?.getAttribute('data-sub') || 'repi-valorizacion'
         await construirReporteInv(activo)

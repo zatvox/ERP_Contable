@@ -28,6 +28,11 @@ const _instancias = new WeakMap()
  *   placeholder      texto del input vacío
  *   sinResultados    texto cuando el filtro no encuentra nada
  *   alCrearNuevo     { label, onClick } botón extra al final de la lista
+ *   crearDesdeTexto  { label?(texto), onCrear(texto) → {value,label} } (2026-12-28)
+ *                    Si lo escrito no coincide EXACTO con ninguna opción aparece
+ *                    «＋ Crear "texto" y usar»: crea el registro sin salir del modal,
+ *                    lo agrega al select y lo deja elegido. También con Enter
+ *                    cuando no hay ninguna coincidencia.
  */
 export function convertirEnBuscador(selector, opciones = {}) {
   const select = typeof selector === 'string' ? document.getElementById(selector) : selector
@@ -66,6 +71,34 @@ export function convertirEnBuscador(selector, opciones = {}) {
 
   let indiceActivo = -1
   let visibles = []
+  let creando = false
+
+  // Crea el registro con lo escrito, lo agrega al <select> y lo elige.
+  async function crearYUsar() {
+    const cfg = opciones.crearDesdeTexto
+    const texto = input.value.trim()
+    if (!cfg || !texto || creando) return
+    creando = true
+    caja.classList.add('creando')
+    try {
+      const r = await cfg.onCrear(texto)
+      if (r && r.value !== undefined && r.value !== null) {
+        const v = String(r.value)
+        if (![...select.options].some(o => o.value === v)) {
+          const o = document.createElement('option')
+          o.value = v; o.textContent = r.label || texto
+          select.appendChild(o)
+        }
+        elegir(v)
+      }
+    } catch (err) {
+      console.error('crearDesdeTexto:', err)
+      window.showToast?.('No se pudo crear: ' + (err?.message || err), 'danger')
+    } finally {
+      creando = false
+      caja.classList.remove('creando')
+    }
+  }
 
   // ── Sincronización select → input
   function sincronizarDesdeSelect() {
@@ -102,6 +135,16 @@ export function convertirEnBuscador(selector, opciones = {}) {
         item.addEventListener('mouseenter', () => { indiceActivo = i; marcarActivo() })
         lista.appendChild(item)
       })
+    }
+
+    const textoCrear = filtro.trim()
+    if (opciones.crearDesdeTexto && textoCrear && !_hayCoincidenciaExacta(todas, textoCrear)) {
+      const c = document.createElement('div')
+      c.className = 'bsq-item bsq-crear' + (creando ? ' ocupado' : '')
+      const lbl = opciones.crearDesdeTexto.label ? opciones.crearDesdeTexto.label(textoCrear) : `Crear "${textoCrear}" y usar`
+      c.innerHTML = `<span class="bsq-nuevo-icono">＋</span> ${_esc(lbl)}`
+      c.addEventListener('mousedown', (e) => { e.preventDefault(); crearYUsar() })
+      lista.appendChild(c)
     }
 
     if (opciones.alCrearNuevo) {
@@ -174,10 +217,11 @@ export function convertirEnBuscador(selector, opciones = {}) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); indiceActivo = Math.max(indiceActivo - 1, 0); marcarActivo() }
     else if (e.key === 'Enter') {
       if (caja.classList.contains('abierta') && visibles[indiceActivo]) { e.preventDefault(); elegir(visibles[indiceActivo].value) }
+      else if (opciones.crearDesdeTexto && input.value.trim() && input.value !== input.dataset.textoElegido) { e.preventDefault(); crearYUsar() }
     }
     else if (e.key === 'Escape') { cerrar(); input.blur() }
   })
-  input.addEventListener('blur', () => setTimeout(cerrar, 120))
+  input.addEventListener('blur', () => setTimeout(() => { if (!creando) cerrar() }, 120))
 
   limpiar.addEventListener('click', () => {
     select.value = ''
@@ -195,7 +239,7 @@ export function convertirEnBuscador(selector, opciones = {}) {
 
   sincronizarDesdeSelect()
 
-  const api = { refrescar: sincronizarDesdeSelect, input, select }
+  const api = { refrescar: sincronizarDesdeSelect, input, select, crearYUsar }
   _instancias.set(select, api)
   return api
 }
@@ -223,6 +267,16 @@ function _resaltar(texto, q) {
   const i = texto.toLowerCase().indexOf(q)
   if (i < 0) return seguro
   return _esc(texto.slice(0, i)) + '<mark>' + _esc(texto.slice(i, i + q.length)) + '</mark>' + _esc(texto.slice(i + q.length))
+}
+
+// «(SKU) Nombre» y «Nombre» cuentan como la misma opción: no se ofrece crear un duplicado.
+function _normTxt(t) { return String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim() }
+function _hayCoincidenciaExacta(opts, texto) {
+  const q = _normTxt(texto)
+  return opts.some(o => {
+    const t = o.textContent.trim()
+    return _normTxt(t) === q || _normTxt(t.replace(/^\([^)]*\)\s*/, '')) === q
+  })
 }
 
 function _esc(s) {

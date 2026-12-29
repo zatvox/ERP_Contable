@@ -2,23 +2,23 @@
 // ventas/init.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { hoyLima } from '../shared/fecha-lima.js?v=34'
-import { S } from './state.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getCustomers, getContactsByType, getLotes, getItems, getTipoDocumentosMap, getAlmacenes, getUbicaciones, getStockUbicaciones } from '../supabase-data.js?v=34'
-import { attachRucAutocomplete, attachConsultaDocumento, getTCVenta, textoAvisoTC } from '../sunat-api.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=34'
-import { convertirEnBuscador } from '../buscador-select.js?v=34'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=34'
-import { renderClientes } from './clientes.js?v=34'
-import { renderCotizaciones } from './cotizaciones.js?v=34'
-import { renderPacking } from './packing.js?v=34'
-import { renderSeriesConfig } from './series-config.js?v=34'
-import { renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=34'
-import { _poblarSelectClientes, _poblarSelectItems, _poblarSelectLotes, _poblarSelectVendedores } from './helpers.js?v=34'
-import { construirReporteVentas } from './reportes.js?v=34'
-import { renderVentas } from './ventas-lista.js?v=34'
+import { hoyLima } from '../shared/fecha-lima.js?v=37'
+import { S } from './state.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getCustomers, getContactsByType, getLotes, getItems, getTipoDocumentosMap, getAlmacenes, getUbicaciones, getStockUbicaciones } from '../supabase-data.js?v=37'
+import { attachRucAutocomplete, attachConsultaDocumento, getTCVenta, textoAvisoTC } from '../sunat-api.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=37'
+import { convertirEnBuscador } from '../buscador-select.js?v=37'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=37'
+import { renderClientes } from './clientes.js?v=37'
+import { renderCotizaciones } from './cotizaciones.js?v=37'
+import { renderPacking } from './packing.js?v=37'
+import { renderSeriesConfig } from './series-config.js?v=37'
+import { renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=37'
+import { _poblarSelectClientes, _poblarSelectItems, _poblarSelectLotes, _poblarSelectVendedores } from './helpers.js?v=37'
+import { construirReporteVentas } from './reportes.js?v=37'
+import { renderVentas } from './ventas-lista.js?v=37'
 
 // Escapa HTML al inyectar texto libre en innerHTML (nombres de cliente,
 // motivos de anulación, mensajes de error, etc.) — mismo helper que ya
@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ¿Venimos de Cobranzas con documentos elegidos para refacturar? Entonces
     // se abre Nueva Venta precargada con esas NV01/letras (2026-12-12).
     try {
-      const { iniciarRefacturacionPendiente } = await import('./refacturacion.js?v=34')
+      const { iniciarRefacturacionPendiente } = await import('./refacturacion.js?v=37')
       await iniciarRefacturacionPendiente()
     } catch (eRf) { console.warn('refacturación pendiente:', eRf.message) }
   } catch (error) {
@@ -216,7 +216,7 @@ function initTabsVentas() {
 // Solo lee el formulario y muestra el asiento que se generaría. No escribe nada,
 // así que es seguro tenerlo activo mientras el módulo sigue en producción.
 document.addEventListener('DOMContentLoaded', () => {
-  import('../shared/apuntes-previo.js?v=34')
+  import('../shared/apuntes-previo.js?v=37')
     .then(m => m.montarApuntesPreviosDeLaPagina())
     .catch(e => console.warn('apuntes previos (ventas):', e))
 })

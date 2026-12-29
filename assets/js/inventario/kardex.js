@@ -2,13 +2,13 @@
 // inventario/kardex.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getVentas, getCompras, getContacts } from '../supabase-data.js?v=34'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { supabase } from '../supabase-client.js?v=34'
-import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=34'
-import { convertirEnBuscador } from '../buscador-select.js?v=34'
-import { _escInv } from './ajuste-inventario.js?v=34'
+import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getKardex, getTiposCambio, getVentas, getCompras, getContacts } from '../supabase-data.js?v=37'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { supabase } from '../supabase-client.js?v=37'
+import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=37'
+import { convertirEnBuscador } from '../buscador-select.js?v=37'
+import { _escInv } from './ajuste-inventario.js?v=37'
 
 // ============================================================================
 // KARDEX VALORIZADO (Método Promedio Ponderado)
@@ -52,36 +52,44 @@ export async function renderKardex() {
       </div>
       <div class="card-header" style="flex-direction:column; align-items:stretch; gap:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-right:34px;">
-          <h3 class="card-title">Kardex Valorizado — Promedio Ponderado</h3>
+          <h3 class="card-title">Kardex</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-primary btn-small" onclick="window.cargarKardex()">Ver Kardex</button>
             <button class="btn btn-secondary btn-small" onclick="window.abrirModalAjusteKardex()">+ Ajuste Inventario</button>
             <div class="col-menu menu-tuerca">
               <button type="button" class="card-menu-btn" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open')" title="Más acciones">⚙️</button>
               <div class="col-menu-dropdown">
-                <label onclick="this.closest('.col-menu').classList.remove('open'); window.exportarKardexExcel()">📊 Exportar Excel <small style="color:var(--text-secondary);">(seleccionadas o todas)</small></label>
+                <label style="font-weight:600; color:var(--text-secondary); cursor:default; font-size:0.78rem; text-transform:uppercase; letter-spacing:.04em;">Vista de cantidades</label>
+                <label onclick="window._kardexSetModo('separada')"><input type="radio" name="kardexModoCant" ${_kardexModoCant() === 'separada' ? 'checked' : ''}> Entrada / Salida por separado <small style="color:var(--text-secondary);">(sin signo)</small></label>
+                <label onclick="window._kardexSetModo('combinada')"><input type="radio" name="kardexModoCant" ${_kardexModoCant() === 'combinada' ? 'checked' : ''}> Una columna combinada <small style="color:var(--text-secondary);">(con + y −)</small></label>
+                <label style="border-top:1px solid var(--border-color); margin-top:4px; padding-top:6px;" onclick="this.closest('.col-menu').classList.remove('open'); window.exportarKardexExcel()">📊 Exportar Excel <small style="color:var(--text-secondary);">(seleccionadas o todas)</small></label>
               </div>
             </div>
           </div>
         </div>
-        <!-- El PRODUCTO no es un filtro: es el sujeto del kardex (el promedio
-             ponderado es por producto), así que su selector se queda aparte.
-             Lote, tipo, zonas y mes sí pasaron al buscador (2026-12-24). -->
+        <!-- 2026-12-28: el tab unificado arranca mostrando el kardex COMPLETO
+             (antes obligaba a elegir un producto primero). El selector sigue
+             aparte del buscador porque no es un filtro cualquiera: al elegir
+             un producto, Saldo Cant./Saldo Valor pasa a leerse como un saldo
+             corrido de verdad. Sin producto, cada saldo sigue siendo correcto
+             en su fila pero no acumula hacia abajo — de ahí el aviso que
+             pinta _kardexAvisoSaldos(). -->
         <div class="kardex-filtros-grid">
           <div class="kardex-filtros-fila">
             <select id="kardexItemSelect" onchange="window.cargarKardex()">
-              <option value="">-- Selecciona un producto --</option>${opcionesHtml}
+              <option value="">-- Todos los productos --</option>${opcionesHtml}
             </select>
           </div>
         </div>
         <div id="kardexBuscadorHost" style="margin:0 -16px -10px; border-top:1px solid var(--border-color);"></div>
       </div>
       <div id="kardex-body" style="padding:10px;">
-        <p style="text-align:center; color:var(--text-secondary);">Escribe o selecciona un producto para ver su kardex.</p>
+        <p style="text-align:center; color:var(--text-secondary);">Cargando kardex...</p>
       </div>
     `
     convertirEnBuscador('kardexItemSelect', { placeholder: 'Escribe para buscar producto...', sinResultados: 'Sin productos' })
     // Los multiselect de Lote y Tipo se reemplazaron por el buscador (2026-12-24).
+    // El tab ya no espera a que elijas producto: pinta el kardex completo.
+    window.cargarKardex()
   } catch (e) {
     console.error('renderKardex:', e)
     showToast('Error al cargar kardex', 'danger')
@@ -151,28 +159,55 @@ function _kardexColDefs() {
     { key: 'concepto',   label: 'Concepto' },
     { key: 'contacto',   label: 'Contacto' },
     { key: 'packing',    label: 'Packing' },
+    { key: 'producto',   label: 'Producto' },
+    { key: 'numdoc',     label: 'N° Documento' },
     { key: 'docref',     label: 'Doc. Referencia' },
     { key: 'lote',       label: 'Lote' },
     { key: 'desde',      label: 'Desde' },
     { key: 'a',          label: 'A' },
-    { key: 'entrada',    label: 'Entrada' },
-    { key: 'salida',     label: 'Salida' },
-    { key: 'unidentrada', label: 'Unid. Entrada' },
-    { key: 'unidsalida',  label: 'Unid. Salida' },
-    { key: 'costounit',  label: 'Costo Unit.' },
-    { key: 'costototal', label: 'Costo Total' },
+    // Vista SEPARADA (entrada/salida sin signo) — ver _kardexModoCant()
+    { key: 'entrada',    label: 'Entrada',     modo: 'separada' },
+    { key: 'salida',     label: 'Salida',      modo: 'separada' },
+    { key: 'unidentrada', label: 'Unid. Entrada', modo: 'separada' },
+    { key: 'unidsalida',  label: 'Unid. Salida',  modo: 'separada' },
+    // Vista COMBINADA (una columna con + y −)
+    { key: 'cantidad',   label: 'Cantidad',    modo: 'combinada' },
+    { key: 'unidades',   label: 'Unidades',    modo: 'combinada' },
+    { key: 'costounit',  label: 'Costo Unit. S/' },
+    { key: 'costototal', label: 'Valorizado S/' },
     { key: 'saldocant',  label: 'Saldo Cant.' },
     { key: 'saldovalor', label: 'Saldo Valor' },
     { key: 'tc',         label: 'T.C.' },
+    { key: 'costoorig',  label: 'Costo origen' },
     { key: 'acciones',   label: 'Acciones' }
   ]
+}
+
+// Modo de las columnas de cantidad, elegido por el usuario en la tuerca:
+//   'separada'  — Entrada / Salida y Unid. Entrada / Unid. Salida, SIN signo
+//                 (cada columna ya dice la dirección). Es el kardex clásico.
+//   'combinada' — una sola columna Cantidad y otra Unidades, CON + y −.
+// No es una preferencia de columnas sueltas: elegir un modo apaga las
+// columnas del otro, por eso vive en su propia clave y manda sobre lo
+// guardado en el menú ⋮.
+const KARDEX_MODO_KEY = 'zv_kardex_modo_cantidades'
+export function _kardexModoCant() {
+  const v = localStorage.getItem(KARDEX_MODO_KEY)
+  return v === 'combinada' ? 'combinada' : 'separada'
 }
 
 function _kardexColsVisibles() {
   let guardado = {}
   try { guardado = JSON.parse(localStorage.getItem(KARDEX_COLS_KEY) || '{}') } catch { guardado = {} }
   const cols = {}
+  const modo = _kardexModoCant()
   for (const c of _kardexColDefs()) cols[c.key] = guardado[c.key] !== false // todas visibles por defecto
+  // El modo manda: las columnas del modo contrario se apagan aunque el menú
+  // ⋮ las tenga marcadas, y las del modo activo se respetan tal cual.
+  for (const c of _kardexColDefs()) if (c.modo && c.modo !== modo) cols[c.key] = false
+  // T.C. y Costo origen son referencia de auditoría: ocultas por defecto para
+  // no ensanchar la tabla del día a día (se activan en el menú ⋮).
+  for (const k of ['tc', 'costoorig']) if (!(k in guardado)) cols[k] = false
   // Empresa (2026-10-31): visible sola con 2+ empresas; la elección manual se guarda por modo
   const kEmp = `empresa@${esMultiEmpresaActiva() ? 'multi' : 'uno'}`
   cols.empresa = (kEmp in guardado) ? guardado[kEmp] !== false : esMultiEmpresaActiva()
@@ -192,6 +227,60 @@ function _pintarMenuColumnasKardex() {
   dd.innerHTML = _kardexColDefs().map(c => `
     <label><input type="checkbox" data-colkey="${c.key}" ${cols[c.key] ? 'checked' : ''} onchange="window._toggleColumnaKardex('${c.key}', this.checked)"> ${c.label}</label>
   `).join('')
+}
+
+// Texto y color de una celda en vista combinada.
+function _kardexComb(m, ent, sal) {
+  const fmt = n => Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (m.tipo_movimiento === 'traslado_interno') {
+    const v = ent || sal || 0
+    return { txt: v ? fmt(v) : '', color: 'var(--text-secondary)' }
+  }
+  if (ent > 0) return { txt: '+' + fmt(ent), color: 'var(--color-success)' }
+  if (sal > 0) return { txt: '−' + fmt(sal), color: 'var(--color-danger)' }
+  return { txt: '', color: 'inherit' }
+}
+
+// T.C. del movimiento, marcado cuando no es el T.C. VENTA que SUNAT publicó
+// para la fecha de la factura de compra. Para adquisiciones la norma manda el
+// T.C. venta; usar el de compra subvalúa el costo de inventario.
+// Solo marca: no corrige nada. La corrección vive en el comando
+// «Corregir T.C. compra → venta» de Configuración.
+function _kardexTcHtml(m, tc, comprasMap, tcPorFecha) {
+  const txt = tc.toFixed(3)
+  if ((m.moneda || 'PEN') !== 'USD') return txt
+  // Solo se juzga lo que se puede juzgar: una ENTRADA con su compra detrás.
+  // En una salida el T.C. viene heredado del lote y no hay forma de saber
+  // desde el movimiento qué factura de compra lo originó — compararlo contra
+  // la fecha de la VENTA marcaría el 74% de las filas con una alarma falsa.
+  const compra = m.compra_id ? comprasMap[m.compra_id] : null
+  if (!compra?.fecha_emision) return txt
+  const ref = tcPorFecha[compra.fecha_emision]
+  if (!ref) return txt                                   // sin T.C. en caché: no se puede juzgar
+  if (Math.abs(tc - parseFloat(ref.venta)) < 0.0005) return txt
+  const esCompra = Math.abs(tc - parseFloat(ref.compra)) < 0.0005
+  const motivo = esCompra
+    ? `Usa el T.C. COMPRA (${(+ref.compra).toFixed(3)}). Para adquisiciones la norma manda el T.C. VENTA de la fecha de la factura: ${(+ref.venta).toFixed(3)}.`
+    : `No coincide con el T.C. SUNAT del ${compra.fecha_emision} (compra ${(+ref.compra).toFixed(3)} / venta ${(+ref.venta).toFixed(3)}).`
+  return `<span title="${_escInv(motivo)}" style="color:var(--color-warning); border-bottom:1px dotted var(--color-warning); cursor:help;">${txt} ⚠</span>`
+}
+
+window._kardexSetModo = function (modo) {
+  localStorage.setItem(KARDEX_MODO_KEY, modo === 'combinada' ? 'combinada' : 'separada')
+  // Repinta la tabla entera: cambiar de modo no es ocultar una columna, es
+  // cambiar qué columnas existen y cómo se calcula cada celda.
+  window.cargarKardex()
+}
+
+// Aviso bajo la tabla cuando se ven varios productos/lotes a la vez: el saldo
+// de cada fila es correcto (es el del lote tras ESE movimiento), pero la
+// columna no acumula hacia abajo porque está mezclando lotes distintos.
+function _kardexAvisoSaldos(hayItem, cols) {
+  if (hayItem || (!cols.saldocant && !cols.saldovalor)) return ''
+  return `<p style="margin:8px 4px 0; font-size:0.8rem; color:var(--text-secondary);">
+    ℹ️ Saldo Cant. y Saldo Valor son el saldo <strong>de cada lote</strong> después de ese movimiento.
+    Mientras veas varios lotes mezclados no suman hacia abajo — elige un producto arriba para leerlos como saldo corrido.
+  </p>`
 }
 
 window.toggleMenuColumnasKardex = function (ev) {
@@ -282,7 +371,7 @@ window.exportarKardexExcel = async function () {
 
     const nombreProducto = document.getElementById('kardexItemSelect')?.selectedOptions?.[0]?.textContent?.trim() || 'Producto'
     const fechaHoy = new Date().toISOString().slice(0, 10)
-    await (await import('../shared/reporte-estilo.js?v=34')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=37')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
 
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {
@@ -309,6 +398,9 @@ const KARDEX_FILTROS_FIJOS = [
 ]
 
 const KARDEX_GRUPOS = [
+  // Producto va primero: en la vista completa (sin producto elegido) es el
+  // agrupador más útil, y en la vista por ítem simplemente da un solo grupo.
+  { key: 'producto', label: 'Producto',        valor: m => m._producto || '(sin producto)' },
   { key: 'lote',     label: 'Lote',            valor: m => m._loteNum || '(sin lote)' },
   { key: 'tipo',     label: 'Tipo de movimiento', valor: m => (KARDEX_TIPOS_MOV.find(t => t.value === m.tipo_movimiento)?.label) || m.tipo_movimiento || '-' },
   { key: 'mes',      label: 'Mes',             valor: m => String(m.fecha || '').slice(0, 7) || '-' },
@@ -327,7 +419,10 @@ const KARDEX_CAMPOS = [
   { key: 'entrada',   label: 'Cantidad de entrada', valor: m => String(m.cantidad_entrada ?? '') },
   { key: 'salida',    label: 'Cantidad de salida',  valor: m => String(m.cantidad_salida ?? '') },
   { key: 'costounit', label: 'Costo unitario',      valor: m => String(m.costo_unitario ?? '') },
-  { key: 'tc',        label: 'Tipo de cambio',      valor: m => String(m.tipo_cambio ?? '') }
+  { key: 'tc',        label: 'Tipo de cambio',      valor: m => String(m.tipo_cambio ?? '') },
+  { key: 'numdoc',    label: 'N° de documento',      valor: m => m.numero_documento || '' },
+  { key: 'moneda',    label: 'Moneda de origen',    valor: m => m.moneda || '' },
+  { key: 'costoorig', label: 'Costo de origen',     valor: m => String(m.costo_unit_original ?? '') }
 ]
 
 function _testFiltroKardex(m, key) {
@@ -414,7 +509,9 @@ function _kardexHtmlAgrupado(filas, claves, cols) {
         <td data-col="tipo"${st('tipo')}>${cols.fecha ? '' : etq}</td>
         <td data-col="concepto" style="color:var(--text-secondary); font-weight:400;${cols.concepto ? '' : ' display:none;'}">${hijas.length} movimiento${hijas.length === 1 ? '' : 's'}</td>
         <td data-col="contacto"${st('contacto')}></td>
+        <td data-col="producto"${st('producto')}></td>
         <td data-col="packing"${st('packing')}></td>
+        <td data-col="numdoc"${st('numdoc')}></td>
         <td data-col="docref"${st('docref')}></td>
         <td data-col="lote"${st('lote')}></td>
         <td data-col="desde"${st('desde')}></td>
@@ -423,6 +520,14 @@ function _kardexHtmlAgrupado(filas, claves, cols) {
         <td data-col="salida" style="text-align:right; color:var(--color-danger);${cols.salida ? '' : ' display:none;'}">${sSal ? n2(sSal) : ''}</td>
         <td data-col="unidentrada" style="text-align:right; color:var(--color-success);${cols.unidentrada ? '' : ' display:none;'}">${sUEnt ? sUEnt.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
         <td data-col="unidsalida" style="text-align:right; color:var(--color-danger);${cols.unidsalida ? '' : ' display:none;'}">${sUSal ? sUSal.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
+        <td data-col="cantidad" style="text-align:right; font-size:0.82rem;${cols.cantidad ? '' : ' display:none;'}">
+          ${sEnt > 0 ? `<div style="color:var(--color-success);">+${n2(sEnt)}</div>` : ''}
+          ${sSal > 0 ? `<div style="color:var(--color-danger);">−${n2(sSal)}</div>` : ''}
+        </td>
+        <td data-col="unidades" style="text-align:right; font-size:0.82rem;${cols.unidades ? '' : ' display:none;'}">
+          ${sUEnt > 0 ? `<div style="color:var(--color-success);">+${sUEnt.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>` : ''}
+          ${sUSal > 0 ? `<div style="color:var(--color-danger);">−${sUSal.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>` : ''}
+        </td>
         <td data-col="costounit"${st('costounit')}></td>
         <td data-col="costototal" style="text-align:right; font-size:0.82rem;${cols.costototal ? '' : ' display:none;'}">
           ${vEnt > 0 ? `<div style="color:var(--color-success);">+${n2(vEnt)}</div>` : ''}
@@ -431,6 +536,7 @@ function _kardexHtmlAgrupado(filas, claves, cols) {
         <td data-col="saldocant"${st('saldocant')}></td>
         <td data-col="saldovalor"${st('saldovalor')}></td>
         <td data-col="tc"${st('tc')}></td>
+        <td data-col="costoorig"${st('costoorig')}></td>
         <td data-col="acciones"${st('acciones')}></td>
       </tr>`
       if (abierto) out += nodo(hijas, nivel + 1, clave)
@@ -450,7 +556,6 @@ window.cargarKardex = async function() {
   const itemId  = parseInt(document.getElementById('kardexItemSelect')?.value || 0)
   const body    = document.getElementById('kardex-body')
 
-  if (!itemId) { showToast('Escribe y selecciona un producto de la lista', 'warning'); return }
   if (body) body.innerHTML = '<p style="padding:20px;">Cargando...</p>'
 
   try {
@@ -458,7 +563,26 @@ window.cargarKardex = async function() {
       getItems(), getUbicaciones(), getAlmacenes(), getLotes(), getVentas(), getCompras(), getContacts()
     ])
     const item  = items.find(i => i.id === itemId)
-    let movs    = await getKardexByItem(itemId)
+    // Sin producto elegido = kardex completo (el tab unificado de 2026-12-28).
+    // Con producto = el kardex clásico de ese ítem, donde el saldo corrido sí
+    // se lee de corrido.
+    let movs    = itemId ? await getKardexByItem(itemId) : await getKardex()
+    const itemMap = {}
+    for (const i of (items || [])) itemMap[i.id] = i
+    const itemEtiqueta = (id) => {
+      const it = itemMap[id]
+      if (!it) return '-'
+      const cod = it.codigo || it.sku
+      return `${cod ? '(' + cod + ') ' : ''}${it.nombre || it.name || ''}`
+    }
+    // T.C. venta SUNAT por fecha, para marcar los movimientos cuyo T.C. no es
+    // el que manda la norma para adquisiciones (ver _kardexTcHtml).
+    const comprasMapK = {}
+    for (const c of (compras || [])) comprasMapK[c.id] = c
+    const tcPorFecha = {}
+    try {
+      for (const t of (await getTiposCambio() || [])) tcPorFecha[t.fecha] = t
+    } catch { /* el caché de T.C. es opcional: sin él no se marca nada */ }
 
     movs = movs.sort((a, b) => (new Date(a.fecha) - new Date(b.fecha) || a.id - b.id) * (_kardexOrdenFecha === 'desc' ? -1 : 1))
 
@@ -535,6 +659,7 @@ window.cargarKardex = async function() {
     // agrupar por ellos (las funciones de arriba devuelven HTML con spans).
     const _plano = h => String(h ?? '').replace(/<[^>]*>/g, '').trim()
     for (const m of movs) {
+      m._producto  = _plano(itemEtiqueta(m.item_id))
       m._loteNum   = loteMap[m.lote_id]?.numero_lote || (m.lote_id ? `#${m.lote_id}` : '')
       m._zonaDesde = zonaNombre(m.ubicacion_origen_id)
       m._zonaA     = zonaNombre(m.ubicacion_destino_id)
@@ -543,7 +668,10 @@ window.cargarKardex = async function() {
       m._docRef    = m.venta_id ? `Venta #${m.venta_id}` : m.compra_id ? `Compra #${m.compra_id}` : ''
     }
     _kardexMovsCtx = movs
-    _montarBuscadorKardex((lotes || []).filter(l => l.item_id === itemId))
+    // Chips de lote: solo cuando hay un producto elegido. En la vista completa
+    // serían cientos de chips inservibles — ahí el lote se busca por texto o se
+    // usa como «Agrupar por».
+    _montarBuscadorKardex(itemId ? (lotes || []).filter(l => l.item_id === itemId) : [])
     const estK = estadoBuscador('kardex')
     const qK = String(estK.texto || '').trim().toLowerCase()
     // Los lotes son filtros dinámicos (l_<id>): dependen del producto elegido.
@@ -599,16 +727,20 @@ window.cargarKardex = async function() {
               <th data-col="id"${_kardexColStyle(cols, 'id')}>ID</th>
               <th data-col="fecha" style="cursor:pointer; user-select:none; white-space:nowrap; min-width:110px;${cols.fecha ? '' : ' display:none;'}" onclick="window.ordenarKardexPorFecha()" title="Ordenar por fecha">Fecha ${_kardexOrdenFecha === 'asc' ? '▲' : '▼'}</th><th data-col="tipo"${_kardexColStyle(cols, 'tipo')}>Tipo Movimiento</th><th data-col="concepto"${_kardexColStyle(cols, 'concepto')}>Concepto</th>
               <th data-col="contacto"${_kardexColStyle(cols, 'contacto')}>Contacto</th>
-              <th data-col="packing"${_kardexColStyle(cols, 'packing')}>Packing</th><th data-col="docref"${_kardexColStyle(cols, 'docref')}>Doc. Ref.</th><th data-col="lote"${_kardexColStyle(cols, 'lote')}>Lote</th><th data-col="desde"${_kardexColStyle(cols, 'desde')}>Desde</th><th data-col="a"${_kardexColStyle(cols, 'a')}>A</th>
+              <th data-col="producto"${_kardexColStyle(cols, 'producto')}>Producto</th>
+              <th data-col="packing"${_kardexColStyle(cols, 'packing')}>Packing</th><th data-col="numdoc"${_kardexColStyle(cols, 'numdoc')}>N° Documento</th><th data-col="docref"${_kardexColStyle(cols, 'docref')}>Doc. Ref.</th><th data-col="lote"${_kardexColStyle(cols, 'lote')}>Lote</th><th data-col="desde"${_kardexColStyle(cols, 'desde')}>Desde</th><th data-col="a"${_kardexColStyle(cols, 'a')}>A</th>
               <th data-col="entrada" style="text-align:right;${cols.entrada ? '' : ' display:none;'}">Entrada</th>
               <th data-col="salida" style="text-align:right;${cols.salida ? '' : ' display:none;'}">Salida</th>
               <th data-col="unidentrada" style="text-align:right;${cols.unidentrada ? '' : ' display:none;'}">Unid. Entrada</th>
               <th data-col="unidsalida" style="text-align:right;${cols.unidsalida ? '' : ' display:none;'}">Unid. Salida</th>
-              <th data-col="costounit" style="text-align:right;${cols.costounit ? '' : ' display:none;'}">Costo Unit.</th>
-              <th data-col="costototal" style="text-align:right;${cols.costototal ? '' : ' display:none;'}">Costo Total</th>
+              <th data-col="cantidad" style="text-align:right;${cols.cantidad ? '' : ' display:none;'}">Cantidad</th>
+              <th data-col="unidades" style="text-align:right;${cols.unidades ? '' : ' display:none;'}">Unidades</th>
+              <th data-col="costounit" style="text-align:right;${cols.costounit ? '' : ' display:none;'}">Costo Unit. S/</th>
+              <th data-col="costototal" style="text-align:right;${cols.costototal ? '' : ' display:none;'}">Valorizado S/</th>
               <th data-col="saldocant" style="text-align:right;${cols.saldocant ? '' : ' display:none;'}">Saldo Cant.</th>
               <th data-col="saldovalor" style="text-align:right;${cols.saldovalor ? '' : ' display:none;'}">Saldo Valor</th>
               <th data-col="tc" style="text-align:right;${cols.tc ? '' : ' display:none;'}">T.C.</th>
+              <th data-col="costoorig" style="text-align:right;${cols.costoorig ? '' : ' display:none;'}">Costo origen</th>
               <th data-col="acciones"${_kardexColStyle(cols, 'acciones')}>Acciones</th>
             </tr>
           </thead>
@@ -645,6 +777,12 @@ window.cargarKardex = async function() {
         const tipoColor    = m.tipo_movimiento?.includes('entrada') || m.tipo_movimiento === 'entrada'
           ? 'color:var(--color-success)' : 'color:var(--color-danger)'
         const tipoCambioMov = parseFloat(m.tipo_cambio || 1)
+        // Vista combinada: mismo criterio que tenía el Historial de
+        // Movimientos. Un traslado interno NO lleva signo y va en gris — la
+        // mercadería cambia de zona pero no entra ni sale del stock, así que
+        // pintarlo como +/− haría creer que el total se movió.
+        const combCant = _kardexComb(m, entrada, salida)
+        const combUnid = _kardexComb(m, unidEntrada, unidSalida)
 
         totEntrada += entrada
         totSalida += salida
@@ -661,7 +799,9 @@ window.cargarKardex = async function() {
           <td data-col="tipo"${_kardexColStyle(cols, 'tipo')}><span style="${tipoColor}; font-weight:bold;">${m.tipo_movimiento || '-'}</span></td>
           <td data-col="concepto"${_kardexColStyle(cols, 'concepto')}>${m.concepto || '-'}</td>
           <td data-col="contacto" title="${_tituloCelda(contactoEtiqueta(m))}" style="font-size:0.82rem;${cols.contacto ? '' : ' display:none;'}">${contactoEtiqueta(m)}</td>
+          <td data-col="producto" title="${_escInv(itemEtiqueta(m.item_id))}" style="font-size:0.82rem;${cols.producto ? '' : ' display:none;'}">${itemEtiqueta(m.item_id)}</td>
           <td data-col="packing" style="font-size:0.82rem; white-space:nowrap;${cols.packing ? '' : ' display:none;'}">${packingDeMov(m)}</td>
+          <td data-col="numdoc" style="font-size:0.82rem; white-space:nowrap;${cols.numdoc ? '' : ' display:none;'}">${m.numero_documento || '—'}</td>
           <td data-col="docref" title="${_escInv(m.documento_referencia || '')}" style="font-size:0.82rem;${cols.docref ? '' : ' display:none;'}">${m.documento_referencia || '-'}</td>
           <td data-col="lote" style="font-size:0.82rem; font-weight:600;${cols.lote ? '' : ' display:none;'}">${loteEtiqueta(m.lote_id)}</td>
           <td data-col="desde" title="${_escInv(zonaNombre(m.ubicacion_origen_id))}" style="font-size:0.82rem;${cols.desde ? '' : ' display:none;'}">${zonaNombre(m.ubicacion_origen_id)}</td>
@@ -670,11 +810,14 @@ window.cargarKardex = async function() {
           <td data-col="salida" style="text-align:right; color:var(--color-danger);${cols.salida ? '' : ' display:none;'}">${salida > 0 ? salida.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}</td>
           <td data-col="unidentrada" style="text-align:right; color:var(--color-success);${cols.unidentrada ? '' : ' display:none;'}">${unidEntrada > 0 ? unidEntrada.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
           <td data-col="unidsalida" style="text-align:right; color:var(--color-danger);${cols.unidsalida ? '' : ' display:none;'}">${unidSalida > 0 ? unidSalida.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</td>
+          <td data-col="cantidad" style="text-align:right; font-weight:600; color:${combCant.color};${cols.cantidad ? '' : ' display:none;'}">${combCant.txt}</td>
+          <td data-col="unidades" style="text-align:right; font-weight:600; color:${combUnid.color};${cols.unidades ? '' : ' display:none;'}">${combUnid.txt}</td>
           <td data-col="costounit" style="text-align:right;${cols.costounit ? '' : ' display:none;'}">${costoUnit.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}</td>
           <td data-col="costototal" style="text-align:right;${cols.costototal ? '' : ' display:none;'}">${costoTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td data-col="saldocant" style="text-align:right; font-weight:bold;${cols.saldocant ? '' : ' display:none;'}">${saldoCant.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td data-col="saldovalor" style="text-align:right; font-weight:bold;${cols.saldovalor ? '' : ' display:none;'}">${saldoValor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-          <td data-col="tc" style="text-align:right;${cols.tc ? '' : ' display:none;'}">${tipoCambioMov.toFixed(3)}</td>
+          <td data-col="tc" style="text-align:right; white-space:nowrap;${cols.tc ? '' : ' display:none;'}">${_kardexTcHtml(m, tipoCambioMov, comprasMapK, tcPorFecha)}</td>
+          <td data-col="costoorig" style="text-align:right; white-space:nowrap;${cols.costoorig ? '' : ' display:none;'}">${m.costo_unit_original != null ? `<span style="color:var(--text-secondary); font-size:0.78rem;">${m.moneda || ''}</span> ${parseFloat(m.costo_unit_original).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}` : '—'}</td>
           <td data-col="acciones"${_kardexColStyle(cols, 'acciones')}>${m.tipo_movimiento === 'traslado_interno' ? `
             <button class="btn btn-small btn-secondary" onclick="window.editarTrasladoInterno(${m.id})">Editar</button>
             <button class="btn btn-small btn-danger" onclick="window.eliminarTrasladoInterno(${m.id})">Eliminar</button>
@@ -702,7 +845,9 @@ window.cargarKardex = async function() {
         <td data-col="tipo"${_kardexColStyle(cols, 'tipo')}></td>
         <td data-col="concepto"${_kardexColStyle(cols, 'concepto')}></td>
         <td data-col="contacto"${_kardexColStyle(cols, 'contacto')}></td>
+        <td data-col="producto"${_kardexColStyle(cols, 'producto')}></td>
         <td data-col="packing"${_kardexColStyle(cols, 'packing')}></td>
+        <td data-col="numdoc"${_kardexColStyle(cols, 'numdoc')}></td>
         <td data-col="docref"${_kardexColStyle(cols, 'docref')}></td>
         <td data-col="lote"${_kardexColStyle(cols, 'lote')}></td>
         <td data-col="desde"${_kardexColStyle(cols, 'desde')}></td>
@@ -711,6 +856,14 @@ window.cargarKardex = async function() {
         <td data-col="salida" style="text-align:right; color:var(--color-danger);${cols.salida ? '' : ' display:none;'}">${totSalida.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         <td data-col="unidentrada" style="text-align:right; color:var(--color-success);${cols.unidentrada ? '' : ' display:none;'}">${totUnidEntrada.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td>
         <td data-col="unidsalida" style="text-align:right; color:var(--color-danger);${cols.unidsalida ? '' : ' display:none;'}">${totUnidSalida.toLocaleString('en-US', { maximumFractionDigits: 2 })}</td>
+        <td data-col="cantidad" style="text-align:right; font-size:0.82rem;${cols.cantidad ? '' : ' display:none;'}">
+          ${totEntrada > 0 ? `<div style="color:var(--color-success);">+${totEntrada.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>` : ''}
+          ${totSalida > 0 ? `<div style="color:var(--color-danger);">−${totSalida.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>` : ''}
+        </td>
+        <td data-col="unidades" style="text-align:right; font-size:0.82rem;${cols.unidades ? '' : ' display:none;'}">
+          ${totUnidEntrada > 0 ? `<div style="color:var(--color-success);">+${totUnidEntrada.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>` : ''}
+          ${totUnidSalida > 0 ? `<div style="color:var(--color-danger);">−${totUnidSalida.toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>` : ''}
+        </td>
         <td data-col="costounit"${_kardexColStyle(cols, 'costounit')}></td>
         <td data-col="costototal" style="text-align:right; font-size:0.82rem;${cols.costototal ? '' : ' display:none;'}">
           ${totValorEntrada > 0 ? `<div style="color:var(--color-success);">+${totValorEntrada.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>` : ''}
@@ -719,11 +872,13 @@ window.cargarKardex = async function() {
         <td data-col="saldocant"${_kardexColStyle(cols, 'saldocant')}></td>
         <td data-col="saldovalor"${_kardexColStyle(cols, 'saldovalor')}></td>
         <td data-col="tc"${_kardexColStyle(cols, 'tc')}></td>
+        <td data-col="costoorig"${_kardexColStyle(cols, 'costoorig')}></td>
         <td data-col="acciones"${_kardexColStyle(cols, 'acciones')}></td>
       </tr>`
     }
 
     html += '</tbody></table></div>'
+    html += _kardexAvisoSaldos(!!itemId, cols)
     body.innerHTML = html
   } catch (e) {
     console.error('cargarKardex:', e)

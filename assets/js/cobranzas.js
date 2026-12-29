@@ -7,15 +7,15 @@
 // saldo de la cuenta).
 // ============================================================================
 
-import { hoyLima } from './shared/fecha-lima.js?v=34'
-import { getCurrentUser } from './auth-supabase.js?v=34'
-import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=34'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=34'
-import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=34'
-import { montarConexiones } from './shared/detalle-conectado.js?v=34'
-import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=34'
-import { getTipoCambioDia } from './sunat-api.js?v=34'
-import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=34'
+import { hoyLima } from './shared/fecha-lima.js?v=37'
+import { getCurrentUser } from './auth-supabase.js?v=37'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=37'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=37'
+import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=37'
+import { montarConexiones } from './shared/detalle-conectado.js?v=37'
+import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=37'
+import { getTipoCambioDia } from './sunat-api.js?v=37'
+import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=37'
 import {
   getCuentasCobrar, updateCuentaCobrar,
   getCuotasCobrar, updateCuotaCobrar, getAntiguedadCxC,
@@ -34,25 +34,25 @@ import {
   getSuppliers, getCuentasGasto, addCompra, addCompraDetalle, addCuentaPagar,
   generarAsientoCobroCliente, generarAsientoPagoProveedor, crearAsientoCancelacionME, crearAsientoMultiME, ctaCob,
   subirAdjuntos, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjunto, eliminarAdjuntosDe, ADJ_CONCEPTOS
-} from './supabase-data.js?v=34'
-import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=34'
-import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=34'
-import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=34'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=34'
-import { cacheado, invalidarVarios } from './data-cache.js?v=34'
-import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=34'
-import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=34'
-import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=34'
-import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=34'
+} from './supabase-data.js?v=37'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=37'
+import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=37'
+import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=37'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=37'
+import { cacheado, invalidarVarios } from './data-cache.js?v=37'
+import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=37'
+import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=37'
+import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=37'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=37'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
-import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=34'
-import { initRetencionCRE } from './retencion-cre.js?v=34'
-import { columnasAuto } from './col-menu.js?v=34'
-import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=34'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=34'
-import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=34'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=34'
-import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=34'
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=37'
+import { initRetencionCRE } from './retencion-cre.js?v=37'
+import { columnasAuto } from './col-menu.js?v=37'
+import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=37'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=37'
+import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=37'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=37'
+import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=37'
 
 const MODULO = 'cobranzas'
 
@@ -1016,10 +1016,20 @@ window.registrarCobro = async function() {
       observaciones: document.getElementById('cobroObservaciones')?.value.trim() || null
     })
 
+    // INC-0007: correlativo interno aparte del N° de operación (columna del SQL 233)
+    const corr = document.getElementById('cobroCorrelativo')?.value.trim()
+    if (cobro?.id && corr) cobro.correlativo_interno = corr
+
     if (cobro?.id) {
       // Asiento + movimiento bancario + CxC + cuotas (misma rutina que usa Editar)
       var _imputacion = await _aplicarEfectosCobro(cobro, cxc)
       await _subirAdjuntosPendientes('cobro', 'cobro', cobro.id)
+      if (corr) {
+        const r1 = await supabase.from('cobros').update({ correlativo_interno: corr }).eq('id', cobro.id)
+        await supabase.from('movimientos_banco').update({ correlativo_interno: corr }).eq('cobro_id', cobro.id)
+        if (r1.error) showToast('El correlativo interno no se guardó: falta correr el SQL 233', 'warning', 6000)
+        const i = document.getElementById('cobroCorrelativo'); if (i) i.value = ''
+      }
     }
 
     const detalleCuotas = _describirImputacion(typeof _imputacion !== 'undefined' ? _imputacion.aplicaciones : [])
@@ -1328,10 +1338,10 @@ window.filtrarCobrosRecientes = function() {
   window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
 }
 
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=34'
-import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=34'
-import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=34'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=34'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=37'
+import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=37'
+import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=37'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=37'
 
 // ── Selección y borrado masivo de cobros (2026-12-11) ───────────────────────
 // "Eliminar" y "Deshacer" son lo MISMO: un cobro suelto se revierte y se
@@ -4229,7 +4239,7 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Para reactivar: poner true.
 // ============================================================================
 // El interruptor vive en config-asientos-auto.js junto con los demás.
-import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=34'
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=37'
 const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
@@ -4260,7 +4270,7 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=34')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=37')
     const r = await contabilizarDocumento({
       origenTipo: 'cobro', origenId: cobro.id,
       doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
@@ -4303,7 +4313,7 @@ async function _aplicarEfectosPago(pago, cxp) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoPagoProveedor).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=34')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=37')
     const r = await contabilizarDocumento({
       origenTipo: 'pago_proveedor', origenId: pago.id,
       doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
@@ -6470,7 +6480,7 @@ async function _movDeLetra(l) {
 
 async function _numeroAsiento(asId) {
   if (!asId) return '—'
-  const { supabase } = await import('./supabase-client.js?v=34')
+  const { supabase } = await import('./supabase-client.js?v=37')
   const { data } = await supabase.from('journal_entries').select('numero_asiento').eq('id', asId).maybeSingle()
   return data?.numero_asiento || `#${asId}`
 }

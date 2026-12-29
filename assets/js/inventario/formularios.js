@@ -2,7 +2,8 @@
 // inventario/formularios.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getCategorias, getPartidas, getMarcas } from '../supabase-data.js?v=34'
+import { getItems, getCategorias, getPartidas, getMarcas } from '../supabase-data.js?v=37'
+import { refrescarBuscador } from '../buscador-select.js?v=37'
 
 // ============================================================================
 // CARGAR SELECTS
@@ -40,6 +41,7 @@ export async function cargarCategoriasSelect() {
     categorias.forEach(c => {
       select.innerHTML += `<option value="${c.id}">${c.nombre}</option>`
     })
+    refrescarBuscador(select)
   } catch (error) {
     console.error('Error en cargarCategoriasSelect:', error)
   }
@@ -56,6 +58,7 @@ export async function cargarMarcasSelect() {
     marcas.forEach(m => {
       select.innerHTML += `<option value="${m.id}">${m.nombre}</option>`
     })
+    refrescarBuscador(select)
   } catch (error) {
     console.error('Error en cargarMarcasSelect:', error)
   }

@@ -26,10 +26,10 @@
 //  5. NO TOCA SALDOS. El archivo trae estructura, no importes. Los saldos y
 //     los asientos quedan intactos.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=34'
-import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=34'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=37'
+import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=37'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -905,7 +905,7 @@ async function _aplicar(riesgo) {
          <strong>Listo.</strong><br>${informe.map(esc).join('<br>')}
          <br><br>Revisa el árbol del Plan de Cuentas y, si cambiaron códigos, reapunta las Cuentas por defecto.</div>`
     showToast('Plan de cuentas importado', 'success')
-    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=34').catch(() => ({}))
+    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=37').catch(() => ({}))
     invalidarCacheLibros?.()
   } catch (e) {
     console.error('aplicar plan:', e)

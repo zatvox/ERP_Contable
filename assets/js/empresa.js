@@ -22,9 +22,9 @@
 // anterior pintado en pantalla.
 // ============================================================================
 
-import { supabase, registrarContextoEmpresa, fromSinFiltro } from './supabase-client.js?v=34'
-import { setSufijoEmpresaCache } from './data-cache.js?v=34'
-import { getCurrentUser } from './auth-supabase.js?v=34'
+import { supabase, registrarContextoEmpresa, fromSinFiltro } from './supabase-client.js?v=37'
+import { setSufijoEmpresaCache } from './data-cache.js?v=37'
+import { getCurrentUser } from './auth-supabase.js?v=37'
 
 const LS_ACTIVAS  = 'jhiro_empresas_activas'
 const LS_TRABAJO  = 'jhiro_empresa_trabajo'

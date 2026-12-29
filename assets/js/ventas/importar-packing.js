@@ -20,18 +20,18 @@
 // y ese sello es el que está puesto en la cabecera, a la vista. Los lotes y
 // clientes se validan contra esa misma empresa.
 // ============================================================================
-import { hoyLima } from '../shared/fecha-lima.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=34'
-import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=34'
-import { getTerminosConCuotas } from '../cronograma.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=34'
-import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=34'
-import { empresaById, nombreEmpresa } from '../empresa.js?v=34'
-import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=34'
-import { _esc } from './init.js?v=34'
-import { renderPacking } from './packing.js?v=34'
+import { hoyLima } from '../shared/fecha-lima.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=37'
+import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=37'
+import { getTerminosConCuotas } from '../cronograma.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=37'
+import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=37'
+import { empresaById, nombreEmpresa } from '../empresa.js?v=37'
+import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=37'
+import { _esc } from './init.js?v=37'
+import { renderPacking } from './packing.js?v=37'
 
 const COLUMNAS = [
   'numero_documento', 'cliente_doc', 'fecha_emision', 'fecha_validez', 'moneda', 'tipo_cambio',
@@ -41,7 +41,12 @@ const COLUMNAS = [
 ]
 
 const TIPOS_BASE = ['gravada', 'exonerada', 'inafecta', 'exportacion']
-const ESTADOS_OK = ['borrador', 'enviado']
+// 'cotizacion' (SQL 115): la cotización es un packing SIN N° de PK — su
+// número es COT-0001 y vive en cot_numero / cot_correlativo, con
+// correlativo en NULL (lo exige un CHECK de la tabla). El N° de PK se le
+// asigna recién al confirmarla, igual que cuando se crea a mano.
+const ESTADOS_OK = ['cotizacion', 'borrador', 'enviado']
+const _numeroCot = n => `COT-${String(n).padStart(4, '0')}`
 
 function _htmlPK(id, contenido) { const el = document.getElementById(id); if (el) el.innerHTML = contenido }
 
@@ -390,20 +395,37 @@ window.procesarImportacionPacking = async function () {
         continue
       }
 
+      const primera = filasGrupo[0].fila
+
+      // El estado decide cómo se numera: una cotización NO consume serie de PK.
+      const estado = (_val(primera, 'estado') || 'enviado').toLowerCase()
+      if (!ESTADOS_OK.includes(estado)) {
+        falla(`PK "${numeroDoc}": estado "${estado}" no se importa (sólo ${ESTADOS_OK.join(', ')}; "facturado" lo marca la factura real).`); continue
+      }
+      const esCot = estado === 'cotizacion'
+
       // Serie y correlativo salen del propio número: PK-018500 → serie PK, 18500
       const corte = numeroDoc.lastIndexOf('-')
       const serieTxt = corte > 0 ? numeroDoc.slice(0, corte) : ''
       const corr = corte > 0 ? parseInt(numeroDoc.slice(corte + 1), 10) : NaN
       if (!serieTxt || !Number.isFinite(corr) || corr <= 0) {
-        falla(`PK "${numeroDoc}": formato inválido. Se espera SERIE-NÚMERO, ej. PK-018500.`); continue
-      }
-      if (!seriesCache.has(serieTxt)) seriesCache.set(serieTxt, await getSerie('PK', serieTxt))
-      const serieRow = seriesCache.get(serieTxt)
-      if (!serieRow) {
-        falla(`PK "${numeroDoc}": la serie "${serieTxt}" no existe para ${nombreEmpresa(empresaId)} (Configuración → Series y correlativos).`); continue
+        falla(`PK "${numeroDoc}": formato inválido. Se espera SERIE-NÚMERO, ej. ${esCot ? 'COT-0001' : 'PK-018500'}.`); continue
       }
 
-      const primera = filasGrupo[0].fila
+      let serieRow = null
+      if (esCot) {
+        // La cotización no usa el catálogo de series: su número es libre y su
+        // correlativo es global, no por serie.
+        if (serieTxt.toUpperCase() !== 'COT') {
+          falla(`PK "${numeroDoc}": una cotización se numera COT-0001. Si querías un packing, pon estado borrador o enviado.`); continue
+        }
+      } else {
+        if (!seriesCache.has(serieTxt)) seriesCache.set(serieTxt, await getSerie('PK', serieTxt))
+        serieRow = seriesCache.get(serieTxt)
+        if (!serieRow) {
+          falla(`PK "${numeroDoc}": la serie "${serieTxt}" no existe para ${nombreEmpresa(empresaId)} (Configuración → Series y correlativos).`); continue
+        }
+      }
       const docCli  = _val(primera, 'cliente_doc', 'cliente_ruc', 'clienteRuc')
       const cliente = cliPorDoc.get(docCli)
       if (!docCli || !cliente) { falla(`PK "${numeroDoc}": cliente "${docCli || '(vacío)'}" no existe o no tiene rol Cliente.`); continue }
@@ -416,13 +438,8 @@ window.procesarImportacionPacking = async function () {
       const tc = moneda === 'USD' ? _num(primera, 'tipo_cambio', 'tipoCambio') : 1
       if (moneda === 'USD' && (!tc || tc <= 0)) { falla(`PK "${numeroDoc}": en USD el tipo_cambio es obligatorio y mayor a 0.`); continue }
 
-      const estado = (_val(primera, 'estado') || 'enviado').toLowerCase()
-      if (!ESTADOS_OK.includes(estado)) {
-        falla(`PK "${numeroDoc}": estado "${estado}" no se importa (sólo ${ESTADOS_OK.join(' o ')}; "facturado" lo marca la factura real).`); continue
-      }
-
       let validez = _parseFechaImportVentas(_crudo(primera, 'fecha_validez', 'fechaValidez'))
-      if (!validez && serieRow.dias_validez) {
+      if (!validez && serieRow?.dias_validez) {
         const d = new Date(fecha + 'T00:00:00')
         d.setDate(d.getDate() + parseInt(serieRow.dias_validez))
         validez = d.toISOString().slice(0, 10)
@@ -567,8 +584,11 @@ window.procesarImportacionPacking = async function () {
       //    depender del sello automático. ──────────────────────────────────
       const pk = await insert('packing', {
         empresa_id: empresaId,
-        tipo: 'venta', serie: serieRow.serie, correlativo: corr,
-        numero: formatearNumero(serieRow, corr),
+        tipo: 'venta',
+        // Cotización: sin N° de PK (el CHECK del SQL 115 exige correlativo NULL).
+        ...(esCot
+          ? { serie: 'PK', correlativo: null, numero: _numeroCot(corr), cot_correlativo: corr, cot_numero: _numeroCot(corr) }
+          : { serie: serieRow.serie, correlativo: corr, numero: formatearNumero(serieRow, corr) }),
         contact_id: cliente.id,
         fecha_emision: fecha, fecha_validez: validez,
         moneda, tipo_cambio: tc || 1,
@@ -599,7 +619,7 @@ window.procesarImportacionPacking = async function () {
 
       numerosUsados.add(numeroDoc)
       docsOk++; lineasOk += lineas.length
-      if (corr > (maxPorSerie.get(serieRow.serie) || 0)) maxPorSerie.set(serieRow.serie, corr)
+      if (!esCot && corr > (maxPorSerie.get(serieRow.serie) || 0)) maxPorSerie.set(serieRow.serie, corr)
     }
 
     // El correlativo de la serie se adelanta al mayor importado para que el

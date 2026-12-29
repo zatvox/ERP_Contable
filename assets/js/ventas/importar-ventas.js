@@ -2,14 +2,14 @@
 // ventas/importar-ventas.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getCustomers, getLotes, getItems, addVenta, addDetalleVenta, addCuentaCobrar, getAlmacenes, getUbicaciones, getStockUbicaciones, getVentas } from '../supabase-data.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=34'
-import { getTerminosConCuotas, generarCronograma, cronogramaDesdeTexto } from '../cronograma.js?v=34'
-import { _guardarCuotasDeCxC } from './venta-nueva.js?v=34'
-import { renderVentas } from './ventas-lista.js?v=34'
+import { S } from './state.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getCustomers, getLotes, getItems, addVenta, addDetalleVenta, addCuentaCobrar, getAlmacenes, getUbicaciones, getStockUbicaciones, getVentas } from '../supabase-data.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=37'
+import { getTerminosConCuotas, generarCronograma, cronogramaDesdeTexto } from '../cronograma.js?v=37'
+import { _guardarCuotasDeCxC } from './venta-nueva.js?v=37'
+import { renderVentas } from './ventas-lista.js?v=37'
 
 // ============================================================================
 // IMPORTAR VENTAS MASIVAS (desde Excel/CSV)
@@ -253,27 +253,39 @@ window.procesarImportacionVentas = async function () {
         const zona = zonasRealesByCodigo.get(zonaCod)
 
         if (!sku || !item) { logLineas.push(`Fila ${numFila}: SKU "${sku}" no existe.`); grupoValido = false; continue }
-        if (!numeroLote || !lote) { logLineas.push(`Fila ${numFila}: lote "${numeroLote}" no existe.`); grupoValido = false; continue }
-        if (lote.item_id !== item.id) { logLineas.push(`Fila ${numFila}: lote "${numeroLote}" no pertenece al SKU "${sku}".`); grupoValido = false; continue }
-        if (!zonaCod || !zona) { logLineas.push(`Fila ${numFila}: zona origen "${zonaCod}" no existe o no es una zona real.`); grupoValido = false; continue }
+
+        // Un servicio no tiene lote, ni zona, ni stock que validar: pedirle un
+        // lote dejaba fuera a toda empresa de servicios. Se exige lote sólo a
+        // la mercadería, que es la que sí mueve kardex. (2026-12-28)
+        const esServicio = item.tipo_item === 'servicio' || item.tipo_item === 'otro'
+
+        if (!esServicio) {
+          if (!numeroLote || !lote) { logLineas.push(`Fila ${numFila}: lote "${numeroLote}" no existe.`); grupoValido = false; continue }
+          if (lote.item_id !== item.id) { logLineas.push(`Fila ${numFila}: lote "${numeroLote}" no pertenece al SKU "${sku}".`); grupoValido = false; continue }
+          if (!zonaCod || !zona) { logLineas.push(`Fila ${numFila}: zona origen "${zonaCod}" no existe o no es una zona real.`); grupoValido = false; continue }
+        } else if (numeroLote || zonaCod) {
+          // Si alguien llena lote o zona en una línea de servicio, es casi
+          // seguro que se equivocó de SKU: mejor decirlo que ignorarlo.
+          logLineas.push(`Fila ${numFila}: "${sku}" es un servicio y no lleva lote ni zona. Deja esas columnas vacías.`); grupoValido = false; continue
+        }
         if (!cantidad || cantidad <= 0) { logLineas.push(`Fila ${numFila}: cantidad inválida.`); grupoValido = false; continue }
         if (isNaN(precioUnitario) || precioUnitario < 0) { logLineas.push(`Fila ${numFila}: precio unitario inválido.`); grupoValido = false; continue }
 
         if (isNaN(cantidadUnidades)) {
-          cantidadUnidades = (lote.peso_por_unidad && lote.peso_por_unidad > 0)
+          cantidadUnidades = (!esServicio && lote.peso_por_unidad && lote.peso_por_unidad > 0)
             ? parseFloat((cantidad / lote.peso_por_unidad).toFixed(2))
             : 0
         }
 
-        const filaStock = stockLocal.find(s => s.lote_id === lote.id && s.ubicacion_id === zona.id)
+        const filaStock = esServicio ? null : stockLocal.find(s => s.lote_id === lote.id && s.ubicacion_id === zona.id)
         const disponible = parseFloat(filaStock?.cantidad || 0)
         const disponibleUnid = parseFloat(filaStock?.cantidad_unidades || 0)
-        if (!filaStock || cantidad > disponible) {
+        if (!esServicio && (!filaStock || cantidad > disponible)) {
           logLineas.push(`Fila ${numFila}: stock insuficiente en "${zonaCod}" para lote "${numeroLote}" (disponible ${disponible.toLocaleString('en-US', { maximumFractionDigits: 2 })}).`)
           grupoValido = false
           continue
         }
-        if (cantidadUnidades > 0 && cantidadUnidades > disponibleUnid) {
+        if (!esServicio && cantidadUnidades > 0 && cantidadUnidades > disponibleUnid) {
           logLineas.push(`Fila ${numFila}: unidades insuficientes en "${zonaCod}" para lote "${numeroLote}" (disponible ${disponibleUnid.toLocaleString('en-US', { maximumFractionDigits: 2 })} und).`)
           grupoValido = false
           continue
@@ -287,13 +299,15 @@ window.procesarImportacionVentas = async function () {
         // siguiente fila del archivo que use el mismo lote+zona (no se
         // escribe en la BD, es solo para no sobrevender dentro del mismo
         // archivo importado).
-        filaStock.cantidad = parseFloat((disponible - cantidad).toFixed(4))
-        filaStock.cantidad_unidades = parseFloat((disponibleUnid - cantidadUnidades).toFixed(4))
+        if (filaStock) {
+          filaStock.cantidad = parseFloat((disponible - cantidad).toFixed(4))
+          filaStock.cantidad_unidades = parseFloat((disponibleUnid - cantidadUnidades).toFixed(4))
+        }
 
         lineas.push({
           item_id: item.id,
-          lote_id: lote.id,
-          ubicacion_id: zona.id,
+          lote_id: esServicio ? null : lote.id,
+          ubicacion_id: esServicio ? null : zona.id,
           descripcion: item.nombre,
           unidad_medida: item.unidad_medida || 'UND',
           cantidad,
@@ -304,7 +318,7 @@ window.procesarImportacionVentas = async function () {
           igv_porcentaje: igvPorcentaje,
           igv_monto: igvMonto,
           total_linea: totalLinea,
-          costo_unitario: parseFloat(lote.costo_unitario || 0)
+          costo_unitario: esServicio ? 0 : parseFloat(lote.costo_unitario || 0)
         })
       }
 

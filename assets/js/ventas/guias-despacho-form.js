@@ -1,25 +1,25 @@
-import { hoyLima } from '../shared/fecha-lima.js?v=34'
-import { fechaDMY } from '../helpers.js?v=34'
+import { hoyLima } from '../shared/fecha-lima.js?v=37'
+import { fechaDMY } from '../helpers.js?v=37'
 // ============================================================================
 // ventas/guias-despacho-form.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=34'
-import { supabase } from '../supabase-client.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { getCustomers, getLotes, getLoteById, updateLote, getVentas, getVentaById, getDetalleVentas, updateDetalleVenta, getAlmacenes, getStockUbicaciones, updateStockUbicacion, deleteStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, addGuiaDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, addDetalleGuiaDespachoVenta, deleteDetalleGuiaDespachoVenta, getLoteBultosDisponiblesZona, updateLoteBulto, recalcularLoteDesdeBultos, getKardexDeGuia } from '../supabase-data.js?v=34'
-import { showToast, formatQty } from '../helpers.js?v=34'
-import { getUbicaciones, getKardexByVenta, deleteGuiaDespachoVenta } from '../supabase-data.js?v=34'
-import { estaAnulado } from '../anulacion.js?v=34'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=34'
-import { _invalidarCacheVentas } from './anulacion.js?v=34'
-import { _recalcularEstadoDespachoVenta, _revertirStockGuiaDespacho, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=34'
-import { _refrescarStockLoteEnVivo } from './helpers.js?v=34'
-import { _almacenes, _zonas } from './init.js?v=34'
-import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=34'
-import { renderVentas } from './ventas-lista.js?v=34'
-import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=34'   // dirección de entrega (SQL 136)
-import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=34'
+import { S } from './state.js?v=37'
+import { supabase } from '../supabase-client.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { getCustomers, getLotes, getLoteById, updateLote, getVentas, getVentaById, getDetalleVentas, updateDetalleVenta, getAlmacenes, getStockUbicaciones, updateStockUbicacion, deleteStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, addGuiaDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, addDetalleGuiaDespachoVenta, deleteDetalleGuiaDespachoVenta, getLoteBultosDisponiblesZona, updateLoteBulto, recalcularLoteDesdeBultos, getKardexDeGuia } from '../supabase-data.js?v=37'
+import { showToast, formatQty } from '../helpers.js?v=37'
+import { getUbicaciones, getKardexByVenta, deleteGuiaDespachoVenta, numeroDocKardex } from '../supabase-data.js?v=37'
+import { estaAnulado } from '../anulacion.js?v=37'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=37'
+import { _invalidarCacheVentas } from './anulacion.js?v=37'
+import { _recalcularEstadoDespachoVenta, _revertirStockGuiaDespacho, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=37'
+import { _refrescarStockLoteEnVivo } from './helpers.js?v=37'
+import { _almacenes, _zonas } from './init.js?v=37'
+import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=37'
+import { renderVentas } from './ventas-lista.js?v=37'
+import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=37'   // dirección de entrega (SQL 136)
+import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=37'
 export { _numGuiaDespacho }
 
 
@@ -357,7 +357,7 @@ window.onSeleccionarVentaGuiaDespacho = async function () {
 
     // NC de la venta (2026-11-28): lo devuelto/anulado ya no se despacha
     let _redNC = { porDetalle: {} }
-    try { _redNC = await (await import('./despacho-nc.js?v=34')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
+    try { _redNC = await (await import('./despacho-nc.js?v=37')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
 
     S._guiaDespachoLineas = (detalles || [])
       .map(d => {
@@ -895,6 +895,19 @@ window.guardarGuiaDespachoVenta = async function () {
     const stockLocalPorFila = new Map()
     for (const su of (S._stockUbic || [])) stockLocalPorFila.set(su.id, { ...su })
 
+    // Un solo correlativo para toda la guía: las N líneas de kardex que salen
+    // de este bucle comparten ALM-01/OUT/00042, igual que en Odoo. Se pide
+    // ANTES del bucle — pedirlo por línea daría un documento por producto.
+    // Al EDITAR una guía se saca un correlativo nuevo: las filas de kardex se
+    // borran y se vuelven a crear, así que el documento se reescribe entero.
+    let numDocGuiaDespacho = null
+    try {
+      numDocGuiaDespacho = await numeroDocKardex({
+        tipo_movimiento: 'salida',
+        ubicacion_origen_id: (despachosValidados)[0]?.ubicacion_id || null
+      })
+    } catch (e) { console.warn('correlativo de guía no generado:', e?.message || e) }
+
     for (const d of despachosValidados) {
       const lote = await getLoteById(d.lote_id)
       const esPesoVariable = d.bultosSeleccionados && d.bultosSeleccionados.length > 0
@@ -971,6 +984,7 @@ window.guardarGuiaDespachoVenta = async function () {
         ubicacion_destino_id:  destinoKardexId,
         fecha:                 fechaGuia,
         tipo_movimiento:       'salida',
+        numero_documento:      numDocGuiaDespacho,
         concepto:              'Venta - salida de almacén (guía de despacho)' + (destinoReal ? ' → zona real' : ''),
         documento_referencia:  numeroGuia,
         // Destino = zona REAL (no virtual): la mercadería entra a esa zona en
@@ -1338,6 +1352,19 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
       if (faltan.length) throw new Error(`tras revertir la guía no se encontró el stock de ${[...new Set(faltan)].join(', ')} en la zona elegida. No se reaplicó nada: revisa Inventario.`)
     }
 
+    // Un solo correlativo para toda la guía: las N líneas de kardex que salen
+    // de este bucle comparten ALM-01/OUT/00042, igual que en Odoo. Se pide
+    // ANTES del bucle — pedirlo por línea daría un documento por producto.
+    // Al EDITAR una guía se saca un correlativo nuevo: las filas de kardex se
+    // borran y se vuelven a crear, así que el documento se reescribe entero.
+    let numDocGuiaDespacho = null
+    try {
+      numDocGuiaDespacho = await numeroDocKardex({
+        tipo_movimiento: 'salida',
+        ubicacion_origen_id: (despachosValidados)[0]?.ubicacion_id || null
+      })
+    } catch (e) { console.warn('correlativo de guía no generado:', e?.message || e) }
+
     for (const d of despachosValidados) {
       const lote = await getLoteById(d.lote_id)
       const nuevaCantidadLote = parseFloat(((parseFloat(lote?.cantidad) || 0) - d.cantidad).toFixed(4))
@@ -1376,6 +1403,7 @@ window.guardarEdicionGuiaDespachoVenta = async function () {
         ubicacion_destino_id:  destinoKardexId,
         fecha:                 fechaGuia,
         tipo_movimiento:       'salida',
+        numero_documento:      numDocGuiaDespacho,
         concepto:              'Venta - salida de almacén (guía de despacho, editada)' + (destinoReal ? ' → zona real' : ''),
         documento_referencia:  numeroGuia,
         // Destino = zona REAL (no virtual): la mercadería entra a esa zona en

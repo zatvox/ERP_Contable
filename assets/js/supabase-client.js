@@ -7,8 +7,8 @@
 // ============================================================================
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/+esm'
-import { SUPABASE_CONFIG } from './config.js?v=34'
-import { invalidarPorEscritura } from './data-cache.js?v=34'
+import { SUPABASE_CONFIG } from './config.js?v=37'
+import { invalidarPorEscritura } from './data-cache.js?v=37'
 
 // Clientes premium: login.html guarda su proyecto propio en localStorage['erp_proyecto'] ({url,key,nombre}). Sin eso, proyecto base.
 const _proy = (() => { try { return JSON.parse(localStorage.getItem('erp_proyecto') || 'null') } catch { return null } })()

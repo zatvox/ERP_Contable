@@ -8,13 +8,13 @@
 // Datos: los mismos del reporte de Compras «Historial por carpeta» (kardex + detalle de ventas del lote, US$).
 // Vínculo lote → CI/contenedor: el lote no lo guarda, se deduce por producto (detalle del CI) → líneas del contenedor.
 // ============================================================================
-import { cargarDatosCarpeta, calcularCarpeta, limpiarCacheHistorial, detalleDeLinea } from '../compras/historial-carpeta.js?v=34'
-import { query, supabase, esperarContextoEmpresa } from '../supabase-client.js?v=34'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=34'
-import { colMenuHtml, columnasAuto } from '../col-menu.js?v=34'
-import { emisorPDF, _esc as esc, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=34'
-import { temaPDF, excelDesdeModelo } from '../shared/reporte-estilo.js?v=34'
-import { empresaTrabajo } from '../empresa.js?v=34'
+import { cargarDatosCarpeta, calcularCarpeta, limpiarCacheHistorial, detalleDeLinea } from '../compras/historial-carpeta.js?v=37'
+import { query, supabase, esperarContextoEmpresa } from '../supabase-client.js?v=37'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=37'
+import { colMenuHtml, columnasAuto } from '../col-menu.js?v=37'
+import { emisorPDF, _esc as esc, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=37'
+import { temaPDF, excelDesdeModelo } from '../shared/reporte-estilo.js?v=37'
+import { empresaTrabajo } from '../empresa.js?v=37'
 
 const num = v => parseFloat(v) || 0
 const n0 = v => formatNumber(num(v), 0)

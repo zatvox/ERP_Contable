@@ -86,24 +86,37 @@ SELECT * FROM (
     FROM public.items i
    WHERE i.unidad_medida = 'MTS'
 
-  -- D) EL IMPORTANTE: de los lotes que se van a tocar, ¿cuáles tienen la
-  -- cantidad descuadrada contra el kardex? Esos son los que el trigger
-  -- movería solo. Si esto devuelve filas, PARAR y decidir qué hacer.
-  UNION ALL
-  SELECT 4, 'D. ⚠️ descuadre lote vs kardex (el trigger los movería)',
-         COALESCE(e.tenant_id, 1)::text,
-         COALESCE(l.unidad_medida,'(vacio)'), i.unidad_medida,
-         l.numero_lote,
-         ('lote ' || ROUND(l.cantidad,2)::text || ' → kardex ' || ROUND(s.kg,2)::text),
-         LEFT(i.nombre, 40)
-    FROM public.lotes l
-    JOIN public.items i               ON i.id = l.item_id
-    LEFT JOIN public.empresa_config e ON e.id = l.empresa_id
-    CROSS JOIN LATERAL public.fn_lote_stock_kardex(l.id) s
-   WHERE COALESCE(l.unidad_medida,'') <> COALESCE(i.unidad_medida,'')
-     AND ABS(COALESCE(l.cantidad,0) - COALESCE(s.kg,0)) > 0.0001
 ) t
 ORDER BY orden, tenant, unidad_lote, lotes;
+
+
+-- ----------------------------------------------------------------------------
+-- BLOQUE 0-D — ⚠️ EL IMPORTANTE, se corre SOLO (no modifica nada)
+-- De los lotes que el bloque 2 va a tocar, ¿cuáles tienen la cantidad
+-- descuadrada contra el kardex? `lotes` tiene el trigger BEFORE UPDATE
+-- `lotes_cantidad_desde_kardex` (SQL 57) que en CUALQUIER update reescribe
+-- `cantidad` desde el kardex, así que esos son los que se moverían solos
+-- al cambiar la unidad.
+--   0 filas  = no hay descuadre, el bloque 2 es seguro.
+--   >0 filas = PARAR y decidir primero qué hacer con el descuadre.
+-- Corrido el 28/12 dentro del bloque 0: devolvió 0 filas.
+-- ----------------------------------------------------------------------------
+SELECT COALESCE(e.tenant_id, 1)       AS tenant,
+       l.empresa_id,
+       l.numero_lote,
+       COALESCE(l.unidad_medida,'(vacio)') AS unidad_lote,
+       i.unidad_medida                 AS unidad_item,
+       ROUND(l.cantidad, 2)            AS cantidad_en_lote,
+       ROUND(s.kg, 2)                  AS cantidad_en_kardex,
+       ROUND(l.cantidad - s.kg, 2)     AS diferencia,
+       LEFT(i.nombre, 40)              AS producto
+  FROM public.lotes l
+  JOIN public.items i               ON i.id = l.item_id
+  LEFT JOIN public.empresa_config e ON e.id = l.empresa_id
+  CROSS JOIN LATERAL public.fn_lote_stock_kardex(l.id) s
+ WHERE COALESCE(l.unidad_medida,'') <> COALESCE(i.unidad_medida,'')
+   AND ABS(COALESCE(l.cantidad,0) - COALESCE(s.kg,0)) > 0.0001
+ ORDER BY ABS(l.cantidad - s.kg) DESC;
 
 
 -- ============================================================================

@@ -17,16 +17,16 @@
 //          documentos_importacion.compra_id → compras (Registro de Compras)
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=34'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=34'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=34'
+import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=37'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=37'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=37'
 import { getSuppliers, addCuentaPagar, subirAdjuntos, getAdjuntos, getUrlAdjunto,
-         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=34'
-import { getTipoCambioDia } from '../sunat-api.js?v=34'
-import { columnasAuto } from '../col-menu.js?v=34'
-import { menuAccionesFila } from '../main.js?v=34'
+         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=37'
+import { getTipoCambioDia } from '../sunat-api.js?v=37'
+import { columnasAuto } from '../col-menu.js?v=37'
+import { menuAccionesFila } from '../main.js?v=37'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CATÁLOGO DE CONCEPTOS
@@ -1093,10 +1093,14 @@ window.guardarLineaCosto = async function () {
       }
     }
 
+    // INC-0009: flete/seguro internacional nuevo con proveedor → pasa de inmediato a Compras + CxP
+    const abrirFactura = !_editandoId && linea.grupo === 'cif' && proveedorId && tipoDoc !== 'sin_comprobante' && documentoId
+    const nuevaLinea = abrirFactura ? (await query('importacion_costos', { documento_id: documentoId }))?.find(x => x.carpeta_importacion_id === carpeta && x.concepto_codigo === concepto) : null
     showToast(_editandoId ? 'Costo actualizado' : 'Costo registrado', 'success')
     window.cerrarModalLineaCosto()
     await renderCostosLedger()
     try { await window._alGuardarCosto?.() } catch (e2) { console.warn('alGuardarCosto', e2) }
+    if (nuevaLinea) window.abrirGastoFactura?.(nuevaLinea.id)
   } catch (e) {
     console.error('guardarLineaCosto:', e)
     showToast(e.message || 'No se pudo guardar el costo', 'danger')

@@ -1954,6 +1954,16 @@ body.dark-mode .bsq-lista { box-shadow: 0 8px 26px rgba(0, 0, 0, .55); }
   font-weight: 500;
 }
 .bsq-nuevo-icono { font-weight: bold; margin-right: 4px; }
+/* «＋ Crear "texto" y usar» (2026-12-28): acción principal cuando no hay coincidencia */
+.bsq-item.bsq-crear {
+  border-top: 1px solid var(--border-color);
+  margin-top: 4px;
+  padding-top: 9px;
+  color: var(--color-success, #22c55e);
+  font-weight: 600;
+}
+.bsq-item.bsq-crear.ocupado { opacity: .55; pointer-events: none; }
+.bsq-caja.creando .bsq-input { opacity: .7; }
 .bsq-vacio {
   padding: 14px 10px;
   text-align: center;
@@ -3137,24 +3147,38 @@ table.tabla-compacta td[data-col="tc"] {
 ============================================================ */
 
 /* 1 · Ninguna tabla empuja la página: cada una scrollea sola.
-      El envoltorio lo pone main.js automáticamente. */
-.tabla-scroll{
-  overflow-x:auto;
-  -webkit-overflow-scrolling:touch;
-  overscroll-behavior-x:contain;
-  max-width:100%;
-}
-.tabla-scroll > table{ min-width:max-content; }
-/* aviso visual de que hay más a la derecha */
-.tabla-scroll{
-  background:
-    linear-gradient(to right, var(--color-surface, #fff) 30%, transparent),
-    linear-gradient(to left,  var(--color-surface, #fff) 30%, transparent) 100% 0,
-    radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.18), transparent),
-    radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.18), transparent) 100% 0;
-  background-repeat:no-repeat;
-  background-size:34px 100%, 34px 100%, 14px 100%, 14px 100%;
-  background-attachment:local, local, scroll, scroll;
+      El envoltorio lo pone main.js automáticamente.
+
+      OJO (corregido 2026-12-28): esto vivía FUERA del media query, así que
+      `min-width:max-content` se aplicaba también en escritorio y obligaba a
+      cada tabla a ser tan ancha como su contenido. Resultado: barra
+      horizontal y caja estirada en tablas que antes se acomodaban solas
+      (Clientes/tenants, Costeo §6, y cualquier otra con muchas columnas).
+
+      En escritorio el envoltorio ahora NO existe para el layout:
+      `display:contents` lo saca de la caja y la tabla se comporta
+      exactamente como antes de que lo agregáramos. El scroll por tabla
+      aparece recién en pantallas angostas, que es donde hacía falta. */
+.tabla-scroll{ display:contents; }
+
+@media (max-width: 960px){
+  .tabla-scroll{
+    display:block;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+    max-width:100%;
+    /* aviso visual de que hay más a la derecha */
+    background:
+      linear-gradient(to right, var(--color-surface, #fff) 30%, transparent),
+      linear-gradient(to left,  var(--color-surface, #fff) 30%, transparent) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.18), transparent),
+      radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.18), transparent) 100% 0;
+    background-repeat:no-repeat;
+    background-size:34px 100%, 34px 100%, 14px 100%, 14px 100%;
+    background-attachment:local, local, scroll, scroll;
+  }
+  .tabla-scroll > table{ min-width:max-content; }
 }
 
 @media (max-width: 640px){

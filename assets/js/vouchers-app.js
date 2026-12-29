@@ -8,9 +8,9 @@
 // Al registrar el cobro masivo se llama a web_voucher_confirmar (queda CONFIRMADO y enlazado al lote).
 // Deshacer el lote lo devuelve a "por confirmar" (trigger del SQL 210).
 // ============================================================================
-import { supabase } from './supabase-client.js?v=34'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=34'
-import { getUrlsAdjuntos } from './supabase-data.js?v=34'
+import { supabase } from './supabase-client.js?v=37'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=37'
+import { getUrlsAdjuntos } from './supabase-data.js?v=37'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const $ = id => document.getElementById(id)

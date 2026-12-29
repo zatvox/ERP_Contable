@@ -1,5 +1,5 @@
 // ============================================================================
-// Reportar un problema — botón flotante presente en todo el ERP
+// Reportar un problema — formulario de ticket (lo abre el botón «Ayuda» de Genko)
 // ============================================================================
 // Por qué existe: hasta ahora los bugs llegaban por WhatsApp sin contexto y se
 // perdían. Lo que diferencia esto de un Excel es que captura SOLO lo que hace
@@ -8,9 +8,10 @@
 //
 // Lo ve cualquier usuario. El panel de triaje (soporte.html) sólo el
 // desarrollador (users.es_desarrollador, SQL 221).
-import { supabase } from '../supabase-client.js?v=34'
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { subirAdjuntos } from '../supabase-data.js?v=34'
+import { supabase } from '../supabase-client.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { subirAdjuntos } from '../supabase-data.js?v=37'
+import { iniciarGenko } from '../genko/conexion.js?v=37'
 
 const MODULOS = {
   dashboard: 'Dashboard', inventario: 'Inventario', compras: 'Compras', ventas: 'Ventas',
@@ -55,25 +56,10 @@ const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 let _archivos = []
 
 function _inyectarUI() {
-  if (document.getElementById('rpBtn')) return
+  if (document.getElementById('rpOverlay')) return
 
   const css = document.createElement('style')
   css.textContent = `
-    /* La mariquita del emoji es roja: sobre un círculo rojo desaparecía. El
-       círculo pasa a oscuro con aro rojo — el aro mantiene la señal de
-       «reportar algo» y el bicho queda legible. El halo blanco le da contorno
-       contra cualquier tema. */
-    #rpBtn { position:fixed; right:18px; bottom:18px; z-index:9000; width:46px; height:46px; border-radius:50%;
-      cursor:pointer; background:#1e293b; border:2px solid var(--color-danger,#dc2626);
-      color:#fff; font-size:21px; line-height:1; padding:0;
-      display:flex; align-items:center; justify-content:center;
-      text-shadow:0 0 3px rgba(255,255,255,.95), 0 0 6px rgba(255,255,255,.6);
-      box-shadow:0 4px 14px rgba(0,0,0,.45); transition:transform .15s, box-shadow .15s, background .15s; }
-    #rpBtn:hover { transform:translateY(-2px); background:var(--color-danger,#dc2626);
-      box-shadow:0 6px 18px rgba(220,38,38,.45); }
-    #rpBtn:focus-visible { outline:3px solid #fff; outline-offset:2px; }
-    /* En tema claro el círculo oscuro sigue contrastando, pero se suaviza. */
-    body:not(.dark) #rpBtn, body.light #rpBtn { background:#334155; }
     #rpOverlay { position:fixed; inset:0; z-index:9001; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:16px; }
     #rpOverlay.abierto { display:flex; }
     #rpCaja { background:var(--bg-card,#1e293b); color:var(--text-primary,#e2e8f0); border-radius:12px; width:100%; max-width:560px;
@@ -94,20 +80,12 @@ function _inyectarUI() {
   `
   document.head.appendChild(css)
 
-  const btn = document.createElement('button')
-  btn.id = 'rpBtn'
-  btn.type = 'button'
-  btn.title = 'Reportar un problema'
-  btn.innerHTML = '🐞'
-  btn.onclick = () => window.abrirReportarProblema()
-  document.body.appendChild(btn)
-
   const ov = document.createElement('div')
   ov.id = 'rpOverlay'
   ov.innerHTML = `
     <div id="rpCaja" role="dialog" aria-modal="true" aria-labelledby="rpTitulo">
       <header>
-        <h3 id="rpTitulo">🐞 Reportar un problema</h3>
+        <h3 id="rpTitulo">🎧 Reportar un problema</h3>
         <button type="button" class="btn btn-small" onclick="window.cerrarReportarProblema()">✕</button>
       </header>
       <div class="cuerpo">
@@ -171,6 +149,7 @@ window.abrirReportarProblema = function (prellenado = {}) {
   document.getElementById('rpTitulo2').value = prellenado.titulo || ''
   document.getElementById('rpDesc').value = prellenado.descripcion || ''
   document.getElementById('rpRef').value = prellenado.referencia || ''
+  document.getElementById('rpTipo').value = prellenado.tipo || 'bug'
   document.getElementById('rpAdj').value = ''
   document.getElementById('rpFiles').innerHTML = ''
   _archivos = []
@@ -244,3 +223,4 @@ window.enviarReporteProblema = async function () {
 _engancharConsola()
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _inyectarUI)
 else _inyectarUI()
+iniciarGenko()

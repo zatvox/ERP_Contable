@@ -1,15 +1,15 @@
-import { fechaDMY } from '../helpers.js?v=34'
+import { fechaDMY } from '../helpers.js?v=37'
 // ============================================================================
 // compras/anulacion.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCompraById, updateCompra, getLoteById, updateLote, getItemById, getGuiasIngresoCompra, getGuiaIngresoCompraById, updateGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getKardexByCompra, deleteKardexMovimiento, getCuentasPagarByCompra, updateCuentaPagar, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, reversarAsiento, getNotaCreditoCompraDetalleByNota, getTodosDetalleGuiasDevolucionCompra } from '../supabase-data.js?v=34'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=34'
-import { abrirModalAnulacion, camposAnulacion, estaAnulado } from '../anulacion.js?v=34'
-import { TIPO_NC } from '../notas.js?v=34'
-import { renderCompras } from './compras-lista.js?v=34'
-import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=34'
-import { _repComprasListos } from './reportes.js?v=34'
+import { getCompraById, updateCompra, getLoteById, updateLote, getItemById, getGuiasIngresoCompra, getGuiaIngresoCompraById, updateGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getKardexByCompra, deleteKardexMovimiento, getCuentasPagarByCompra, updateCuentaPagar, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, reversarAsiento, getNotaCreditoCompraDetalleByNota, getTodosDetalleGuiasDevolucionCompra } from '../supabase-data.js?v=37'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=37'
+import { abrirModalAnulacion, camposAnulacion, estaAnulado } from '../anulacion.js?v=37'
+import { TIPO_NC } from '../notas.js?v=37'
+import { renderCompras } from './compras-lista.js?v=37'
+import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=37'
+import { _repComprasListos } from './reportes.js?v=37'
 
 // ============================================================================
 // ANULACIÓN DE FACTURAS DE COMPRA
@@ -99,7 +99,7 @@ window.anularCompra = async function (id) {
 
         _invalidarCacheCompras()
         showToast(`${comprobante} anulada ✅`, 'success')
-        if (compra.orden_compra_id) { try { await (await import('./oc-facturacion.js?v=34')).recalcularEstadoOC(compra.orden_compra_id) } catch (e) { console.warn('OC no recalculada:', e) } }
+        if (compra.orden_compra_id) { try { await (await import('./oc-facturacion.js?v=37')).recalcularEstadoOC(compra.orden_compra_id) } catch (e) { console.warn('OC no recalculada:', e) } }
         await renderCompras(true)
       }
     })
@@ -264,7 +264,7 @@ window.verMotivoAnulacionCompra = async function (tipo, id) {
 }
 
 export function _invalidarCacheCompras() {
-  import('../data-cache.js?v=34').then(({ invalidarVarios }) => {
+  import('../data-cache.js?v=37').then(({ invalidarVarios }) => {
     invalidarVarios(['compras', 'compra_detalles', 'cuentas_pagar', 'lotes', 'stock_ubicaciones', 'kardex'])
   }).catch(() => {})
   Object.keys(_repComprasListos).forEach(k => { _repComprasListos[k] = false })

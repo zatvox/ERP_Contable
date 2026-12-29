@@ -6,9 +6,9 @@
 // de Cuentas de gasto: no entra en el "Guardar" general del módulo porque no
 // vive en la config de localStorage sino en la base.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { cargarTiposComprobante, invalidarTiposComprobante } from './tipos-comprobante.js?v=34'
+import { supabase } from '../supabase-client.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { cargarTiposComprobante, invalidarTiposComprobante } from './tipos-comprobante.js?v=37'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 

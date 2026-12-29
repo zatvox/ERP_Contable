@@ -1,17 +1,17 @@
-import { fechaDMY } from '../helpers.js?v=34'
+import { fechaDMY } from '../helpers.js?v=37'
 // ============================================================================
 // compras/notas.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCompras, getCompraById, addCompra, updateCompra, getLoteById, getLotesByCompraId, getItemById, getCuentasPagarByCompra, updateCuentaPagar, getNotaCreditoCompraDetalleByNota, addNotaCreditoCompraDetalle, deleteNotaCreditoCompraDetalle, getDetalleGuiasDevolucionCompraByNotaDetalle, deleteCompra, ultimoErrorDelete } from '../supabase-data.js?v=34'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=34'
-import { camposAnulacion, estaAnulado } from '../anulacion.js?v=34'
-import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=34'
-import { getModuloConfig } from '../config-modulo.js?v=34'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=34'
-import { _invalidarCacheCompras } from './anulacion.js?v=34'
-import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=34'
-import { renderCompras } from './compras-lista.js?v=34'
+import { getCompras, getCompraById, addCompra, updateCompra, getLoteById, getLotesByCompraId, getItemById, getCuentasPagarByCompra, updateCuentaPagar, getNotaCreditoCompraDetalleByNota, addNotaCreditoCompraDetalle, deleteNotaCreditoCompraDetalle, getDetalleGuiasDevolucionCompraByNotaDetalle, deleteCompra, ultimoErrorDelete } from '../supabase-data.js?v=37'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=37'
+import { camposAnulacion, estaAnulado } from '../anulacion.js?v=37'
+import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=37'
+import { getModuloConfig } from '../config-modulo.js?v=37'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=37'
+import { _invalidarCacheCompras } from './anulacion.js?v=37'
+import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=37'
+import { renderCompras } from './compras-lista.js?v=37'
 
 // ============================================================================
 // NOTAS DE CRÉDITO Y DÉBITO — RECIBIDAS DEL PROVEEDOR
@@ -621,7 +621,7 @@ window.eliminarNotaCompra = async function (id) {
     }
 
     showToast(`${etq} eliminada. ${p.avisoCxp ? 'Deuda devuelta a la Cuenta por Pagar.' : ''}${p.anuloOriginal ? ' La compra original se reactivó.' : ''}`, 'success', 7000)
-    const { renderCompras } = await import('./compras-lista.js?v=34')
+    const { renderCompras } = await import('./compras-lista.js?v=37')
     await renderCompras(true)
   } catch (e) {
     console.error('eliminarNotaCompra:', e)

@@ -2,14 +2,15 @@
 // inventario/productos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=34'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=34'
-import { nombreEmpresa } from '../empresa.js?v=34'
-import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=34'
-import { showToast } from '../helpers.js?v=34'
-import { cargarProductosSelect } from './formularios.js?v=34'
-import { renderLotes } from './lotes.js?v=34'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=34'
+import { getCurrentUser } from '../auth-supabase.js?v=37'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=37'
+import { nombreEmpresa } from '../empresa.js?v=37'
+import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=37'
+import { showToast } from '../helpers.js?v=37'
+import { refrescarBuscador } from '../buscador-select.js?v=37'
+import { cargarProductosSelect } from './formularios.js?v=37'
+import { renderLotes } from './lotes.js?v=37'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=37'
 
 // ============================================================================
 // PRODUCTOS
@@ -281,6 +282,7 @@ function _resetModalProducto() {
   if (titulo) titulo.textContent = 'Nuevo Producto'
   const form = document.getElementById('formNewProducto')
   if (form) form.reset()
+  refrescarBuscador('prodCategoria'); refrescarBuscador('prodMarca')   // form.reset() no avisa al buscador
 }
 
 window.abrirModalNuevoProducto = function () {
@@ -333,6 +335,7 @@ window.editarProducto = async function (prodId) {
     document.getElementById('prodDescripcion').value = prod.descripcion || ''
     document.getElementById('prodCategoria').value = prod.categoria_id || ''
     document.getElementById('prodMarca').value = prod.marca_id || ''
+    refrescarBuscador('prodCategoria'); refrescarBuscador('prodMarca')
     document.getElementById('prodActivo').value = prod.activo ? 'true' : 'false'
 
     _prodEditandoId = prodId
