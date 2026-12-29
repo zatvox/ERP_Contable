@@ -2,12 +2,12 @@
 // inventario/lotes.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=37'
-import { colStyle } from '../col-menu.js?v=37'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=37'
-import { getItems, getLotes, getLoteById, addLote, updateLote, deleteLote, getCategorias, getMarcas } from '../supabase-data.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=39'
+import { colStyle } from '../col-menu.js?v=39'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=39'
+import { getItems, getLotes, getLoteById, addLote, updateLote, deleteLote, getCategorias, getMarcas } from '../supabase-data.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=39'
 
 // ============================================================================
 // LOTES

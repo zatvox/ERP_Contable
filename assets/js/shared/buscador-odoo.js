@@ -19,7 +19,7 @@ import {
   cargarFavoritos, favoritosEnCache, favoritosEnBD, guardarFavorito,
   actualizarFavorito, borrarFavorito, marcarPorDefecto, favoritoPorDefecto,
   favoritoParecido
-} from './buscador-favoritos.js?v=37'
+} from './buscador-favoritos.js?v=39'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -115,7 +115,24 @@ export function montarBuscadorOdoo(hostId, cfg) {
   const id = cfg.id || hostId
   const prev = _reg.get(id)
   const estado = prev?.estado || { texto: '', filtros: [], grupos: [], custF: [], rango: {} }
-  _reg.set(id, { cfg, estado, host })
+  _reg.set(id, { cfg, estado, host, docClick: prev?.docClick, timer: prev?.timer })
+
+  // ── REMONTAJE (2026-12-29) ───────────────────────────────────────────────
+  // Las tablas vuelven a llamar aquí cada vez que se repintan, y este
+  // `host.innerHTML` destruía el <input> a media escritura: el foco se
+  // perdía y había que volver a hacer clic en la barra tras cada letra.
+  // Si el buscador ya está montado en este mismo host, NO se reconstruye:
+  // solo se refresca lo que depende del estado. El <input> sobrevive, y con
+  // él el foco y el cursor.
+  if (prev && prev.host === host && host.querySelector(`#bo-input-${id}`)) {
+    const inp = document.getElementById(`bo-input-${id}`)
+    if (inp && document.activeElement !== inp && inp.value !== estado.texto) inp.value = estado.texto
+    _pintarChips(id)
+    _sincronizarRango(id)
+    const p = document.getElementById(`bo-panel-${id}`)
+    if (p && p.style.display === 'block') _pintarPanel(id)
+    return
+  }
 
   host.innerHTML = `
     <div class="bo-wrap" id="bo-${id}" style="position:relative;">
@@ -143,6 +160,19 @@ export function montarBuscadorOdoo(hostId, cfg) {
                background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:var(--radius-md);
                box-shadow:0 8px 28px rgba(0,0,0,.35); max-height:70vh; overflow:auto;"></div>
         </div>
+        ${cfg.rango ? `
+        <!-- El rango vive FUERA del panel (2026-12-29): es el filtro que más
+             se usa y abrir el desplegable para cada fecha era lento. -->
+        <div style="display:flex; gap:5px; align-items:center;" id="bo-rangobar-${id}">
+          <span style="font-size:0.78rem; color:var(--text-secondary); white-space:nowrap;">${_esc(cfg.rango.label || 'Entre')}</span>
+          <input type="date" id="bo-rgd-${id}" title="Desde"
+                 style="padding:6px 8px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-primary); color:var(--text-primary); font-size:0.82rem;">
+          <span style="font-size:0.78rem; color:var(--text-secondary);">a</span>
+          <input type="date" id="bo-rgh-${id}" title="Hasta"
+                 style="padding:6px 8px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-primary); color:var(--text-primary); font-size:0.82rem;">
+          <button type="button" data-bo-crg title="Quitar el rango de fechas"
+                  style="border:0; background:transparent; color:var(--text-secondary); cursor:pointer; padding:4px 6px; font-size:0.9rem;">✕</button>
+        </div>` : ''}
         <div style="display:flex; gap:8px; align-items:center;" id="bo-acciones-${id}">
           ${(cfg.acciones || []).map((a, i) => `<button type="button" class="btn btn-secondary btn-small" data-bo-acc="${i}">${_esc(a.icono || '')} ${_esc(a.label)}</button>`).join('')}
         </div>
@@ -166,17 +196,56 @@ export function montarBuscadorOdoo(hostId, cfg) {
     btn.textContent = abierta ? '▼' : '▲'
   }
   // Enfocar la barra es solo para escribir: no abre el panel.
-  input.oninput = () => { estado.texto = input.value; cfg.onCambiar?.(estadoBuscador(id)) }
+  // Se filtra EN VIVO pero con un respiro de 280 ms desde la última tecla:
+  // antes cada letra repintaba la tabla entera, y ese repintado remontaba el
+  // buscador y te sacaba del campo. Con el montaje idempotente de arriba el
+  // foco ya no se pierde; el retardo evita además recalcular miles de filas
+  // en cada pulsación.
+  input.oninput = () => {
+    estado.texto = input.value
+    _pintarChips(id)
+    const r = _reg.get(id)
+    clearTimeout(r?.timer)
+    const t = setTimeout(() => {
+      const rr = _reg.get(id)
+      rr?.cfg.onCambiar?.(estadoBuscador(id))
+    }, 280)
+    if (r) r.timer = t
+  }
   input.onkeydown = (e) => { if (e.key === 'Escape') { cerrar(); input.blur() } }
   // Un clic fuera cierra el panel (pero no si fue dentro del propio panel).
-  document.addEventListener('click', (e) => {
-    if (!$(`bo-${id}`)?.contains(e.target)) cerrar()
-  })
+  // Se guarda la referencia y se quita la anterior: cada montaje añadía un
+  // listener nuevo sin soltar el viejo, y con decenas de repintados eso se
+  // acumulaba en cientos de listeners sobre `document`.
+  const regPrev = _reg.get(id)
+  if (regPrev?.docClick) document.removeEventListener('click', regPrev.docClick)
+  const docClick = (e) => { if (!$(`bo-${id}`)?.contains(e.target)) cerrar() }
+  document.addEventListener('click', docClick)
+  const regAhora = _reg.get(id); if (regAhora) regAhora.docClick = docClick
   ;(cfg.acciones || []).forEach((a, i) => {
     host.querySelector(`[data-bo-acc="${i}"]`)?.addEventListener('click', () => a.onclick?.(estadoBuscador(id)))
   })
 
+  // Rango de la barra: `onchange` (no `oninput`) para que no dispare a media
+  // fecha, y sin repintar el panel — repintarlo robaría el foco del campo.
+  ;['rgd', 'rgh'].forEach(cual => {
+    const el = $(`bo-${cual}-${id}`)
+    if (!el) return
+    el.onchange = () => {
+      estado.rango = estado.rango || {}
+      estado.rango[cual === 'rgd' ? 'desde' : 'hasta'] = el.value || ''
+      _pintarChips(id)
+      _reg.get(id)?.cfg.onCambiar?.(estadoBuscador(id))
+    }
+  })
+  host.querySelector('[data-bo-crg]')?.addEventListener('click', () => {
+    estado.rango = {}
+    _sincronizarRango(id)
+    _cambio(id)
+  })
+
   input.value = estado.texto
+  _sincronizarRango(id)
   _pintarChips(id)
 
   // Favoritos: se traen una sola vez por buscador, en segundo plano. El
@@ -195,6 +264,18 @@ export function montarBuscadorOdoo(hostId, cfg) {
       }
     })
   }
+}
+
+// Deja los dos <input type=date> de la barra mostrando lo que dice el estado
+// (al aplicar un favorito, al limpiar, o tras un remontaje). Nunca toca el
+// campo que el usuario tiene enfocado en ese momento.
+function _sincronizarRango(id) {
+  const r = _reg.get(id); if (!r?.cfg?.rango) return
+  const rg = r.estado.rango || {}
+  const d = document.getElementById(`bo-rgd-${id}`)
+  const h = document.getElementById(`bo-rgh-${id}`)
+  if (d && document.activeElement !== d) d.value = rg.desde || ''
+  if (h && document.activeElement !== h) h.value = rg.hasta || ''
 }
 
 // Una vista por defecto se aplica una vez por sesión y buscador: si se
@@ -254,17 +335,10 @@ function _pintarPanel(id) {
 
   // Rango de fechas: dos <input type=date> dentro del panel, no sueltos arriba.
   const rgEst = estado.rango || {}
-  const rangoHtml = cfg.rango ? `
-    <div style="padding:6px 8px 2px;">
-      <div style="font-size:0.72rem; color:var(--text-secondary); margin-bottom:4px;">${_esc(cfg.rango.label || 'Rango de fechas')}</div>
-      <div style="display:flex; gap:4px; align-items:center;">
-        <input type="date" id="bo-rgd-${id}" value="${_esc(rgEst.desde || '')}" title="Desde"
-               style="flex:1; min-width:0; padding:4px 6px; font-size:0.78rem;">
-        <span style="font-size:0.75rem; color:var(--text-secondary);">a</span>
-        <input type="date" id="bo-rgh-${id}" value="${_esc(rgEst.hasta || '')}" title="Hasta"
-               style="flex:1; min-width:0; padding:4px 6px; font-size:0.78rem;">
-      </div>
-    </div>` : ''
+  // El rango de fechas se mudo a la BARRA (2026-12-29): aqui ya no se pinta,
+  // para no duplicar los ids bo-rgd-/bo-rgh- ni obligar a abrir el panel para
+  // cambiar una fecha.
+  const rangoHtml = ''
 
   const enlacePie = (attr, txt) =>
     `<span ${attr} style="cursor:pointer; font-size:0.8rem; color:var(--color-info); display:inline-flex; align-items:center; gap:4px;">＋ ${txt}</span>`
@@ -307,18 +381,6 @@ function _pintarPanel(id) {
   })
   panel.querySelector('[data-bo-limpiar]')?.addEventListener('click', () => {
     estado.filtros = []; estado.grupos = []; estado.custF = []; estado.rango = {}; _cambio(id)
-  })
-  // El rango no re-pinta el panel en cada tecla: _cambio() lo redibujaría y
-  // el <input type=date> perdería el foco a media fecha.
-  ;['rgd', 'rgh'].forEach(cual => {
-    const el = document.getElementById(`bo-${cual}-${id}`)
-    if (!el) return
-    el.onchange = () => {
-      estado.rango = estado.rango || {}
-      estado.rango[cual === 'rgd' ? 'desde' : 'hasta'] = el.value || ''
-      _pintarChips(id)
-      r.cfg.onCambiar?.(estadoBuscador(id))
-    }
   })
   panel.querySelector('[data-bo-addg]')?.addEventListener('click', () => _abrirSelectorCampo(id, 'grupo'))
   panel.querySelector('[data-bo-addf]')?.addEventListener('click', () => _abrirSelectorCampo(id, 'filtro'))
@@ -388,6 +450,7 @@ function _aplicarFav(id, estado, f) {
   estado.grupos = [...(f.grupos || [])]
   estado.custF = [...(f.custF || [])]
   estado.rango = { ...(f.rango || {}) }
+  _sincronizarRango(id)
   const inp = document.getElementById(`bo-input-${id}`); if (inp) inp.value = estado.texto
   _cambio(id)
 }
@@ -468,6 +531,7 @@ function _elegirCampo(id, modo, key) {
 function _cambio(id) {
   const r = _reg.get(id); if (!r) return
   _pintarChips(id)
+  _sincronizarRango(id)
   _pintarPanel(id)
   r.cfg.onCambiar?.(estadoBuscador(id))
 }

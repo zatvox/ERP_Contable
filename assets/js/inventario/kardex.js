@@ -2,13 +2,13 @@
 // inventario/kardex.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getKardex, getTiposCambio, getVentas, getCompras, getContacts } from '../supabase-data.js?v=37'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { supabase } from '../supabase-client.js?v=37'
-import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=37'
-import { convertirEnBuscador } from '../buscador-select.js?v=37'
-import { _escInv } from './ajuste-inventario.js?v=37'
+import { getItems, getLotes, getLotesByItemId, getAlmacenes, getUbicaciones, getKardexByItem, getKardex, getTiposCambio, getVentas, getCompras, getContacts } from '../supabase-data.js?v=39'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { supabase } from '../supabase-client.js?v=39'
+import { badgeEmpresa, textoEmpresa, esMultiEmpresaActiva } from '../empresa.js?v=39'
+import { convertirEnBuscador } from '../buscador-select.js?v=39'
+import { _escInv } from './ajuste-inventario.js?v=39'
 
 // ============================================================================
 // KARDEX VALORIZADO (Método Promedio Ponderado)
@@ -66,27 +66,16 @@ export async function renderKardex() {
             </div>
           </div>
         </div>
-        <!-- 2026-12-28: el tab unificado arranca mostrando el kardex COMPLETO
-             (antes obligaba a elegir un producto primero). El selector sigue
-             aparte del buscador porque no es un filtro cualquiera: al elegir
-             un producto, Saldo Cant./Saldo Valor pasa a leerse como un saldo
-             corrido de verdad. Sin producto, cada saldo sigue siendo correcto
-             en su fila pero no acumula hacia abajo — de ahí el aviso que
-             pinta _kardexAvisoSaldos(). -->
-        <div class="kardex-filtros-grid">
-          <div class="kardex-filtros-fila">
-            <select id="kardexItemSelect" onchange="window.cargarKardex()">
-              <option value="">-- Todos los productos --</option>${opcionesHtml}
-            </select>
-          </div>
-        </div>
+        <!-- 2026-12-29: el selector de producto se eliminó. Eran DOS
+             buscadores en la misma pantalla: para filtrar por producto se usa
+             el buscador Odoo (campo «Producto» o «Agrupar por»), igual que
+             para todo lo demás. El tab muestra el kardex completo por defecto. -->
         <div id="kardexBuscadorHost" style="margin:0 -16px -10px; border-top:1px solid var(--border-color);"></div>
       </div>
       <div id="kardex-body" style="padding:10px;">
         <p style="text-align:center; color:var(--text-secondary);">Cargando kardex...</p>
       </div>
     `
-    convertirEnBuscador('kardexItemSelect', { placeholder: 'Escribe para buscar producto...', sinResultados: 'Sin productos' })
     // Los multiselect de Lote y Tipo se reemplazaron por el buscador (2026-12-24).
     // El tab ya no espera a que elijas producto: pinta el kardex completo.
     window.cargarKardex()
@@ -369,9 +358,12 @@ window.exportarKardexExcel = async function () {
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Kardex')
 
-    const nombreProducto = document.getElementById('kardexItemSelect')?.selectedOptions?.[0]?.textContent?.trim() || 'Producto'
+    // El nombre del archivo sale del producto si la vista quedó filtrada a uno
+    // solo; si no, es el kardex completo.
+    const prodsVisibles = new Set((_kardexMovsCtx || []).map(m => m._producto).filter(Boolean))
+    const nombreProducto = prodsVisibles.size === 1 ? [...prodsVisibles][0] : 'Completo'
     const fechaHoy = new Date().toISOString().slice(0, 10)
-    await (await import('../shared/reporte-estilo.js?v=37')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=39')).escribirLibroXLSX(XLSX, wb, `Kardex_${nombreProducto.replace(/[^\w\-]+/g, '_')}_${fechaHoy}.xlsx`)
 
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {
@@ -447,7 +439,7 @@ function _montarBuscadorKardex(lotesDelItem) {
   }))
   montarBuscadorOdoo('kardexBuscadorHost', {
     id: 'kardex',
-    placeholder: 'Buscar en concepto, lote, documento o contacto...',
+    placeholder: 'Buscar producto, lote, documento, concepto o contacto...',
     filtros: [...KARDEX_FILTROS_FIJOS, ...filtrosLote],
     grupos: KARDEX_GRUPOS,
     campos: KARDEX_CAMPOS,
@@ -553,7 +545,6 @@ window._kardexToggleGrupo = function (claveEnc) {
 }
 
 window.cargarKardex = async function() {
-  const itemId  = parseInt(document.getElementById('kardexItemSelect')?.value || 0)
   const body    = document.getElementById('kardex-body')
 
   if (body) body.innerHTML = '<p style="padding:20px;">Cargando...</p>'
@@ -562,11 +553,9 @@ window.cargarKardex = async function() {
     const [items, zonas, almacenes, lotes, ventas, compras, contacts] = await Promise.all([
       getItems(), getUbicaciones(), getAlmacenes(), getLotes(), getVentas(), getCompras(), getContacts()
     ])
-    const item  = items.find(i => i.id === itemId)
-    // Sin producto elegido = kardex completo (el tab unificado de 2026-12-28).
-    // Con producto = el kardex clásico de ese ítem, donde el saldo corrido sí
-    // se lee de corrido.
-    let movs    = itemId ? await getKardexByItem(itemId) : await getKardex()
+    // Siempre el kardex completo: filtrar a un producto es trabajo del
+    // buscador, no de un selector aparte.
+    let movs    = await getKardex()
     const itemMap = {}
     for (const i of (items || [])) itemMap[i.id] = i
     const itemEtiqueta = (id) => {
@@ -668,17 +657,19 @@ window.cargarKardex = async function() {
       m._docRef    = m.venta_id ? `Venta #${m.venta_id}` : m.compra_id ? `Compra #${m.compra_id}` : ''
     }
     _kardexMovsCtx = movs
-    // Chips de lote: solo cuando hay un producto elegido. En la vista completa
-    // serían cientos de chips inservibles — ahí el lote se busca por texto o se
-    // usa como «Agrupar por».
-    _montarBuscadorKardex(itemId ? (lotes || []).filter(l => l.item_id === itemId) : [])
+    // Sin chips de lote: con 542 lotes serían cientos de chips inservibles.
+    // El lote se busca por texto o se usa como «Agrupar por».
+    _montarBuscadorKardex([])
     const estK = estadoBuscador('kardex')
     const qK = String(estK.texto || '').trim().toLowerCase()
     // Los lotes son filtros dinámicos (l_<id>): dependen del producto elegido.
     const lotesMarcados = estK.filtros.filter(k => k.startsWith('l_')).map(k => parseInt(k.slice(2)))
     if (lotesMarcados.length) movs = movs.filter(m => lotesMarcados.includes(m.lote_id))
     movs = aplicarFiltros('kardex', movs, (m, k) => k.startsWith('l_') ? true : _testFiltroKardex(m, k))
-    if (qK) movs = movs.filter(m => `${m.concepto || ''} ${m._loteNum} ${m._docRef} ${m._contacto} ${m._packing}`.toLowerCase().includes(qK))
+    // El PRODUCTO entra en la búsqueda por texto (2026-12-29): al eliminarse el
+    // selector, escribir «denim» en la barra es ahora la forma de filtrar a un
+    // producto. También el n° de documento, que ya existe en todas las filas.
+    if (qK) movs = movs.filter(m => `${m.concepto || ''} ${m._producto || ''} ${m._loteNum} ${m._docRef} ${m._contacto} ${m._packing} ${m.documento_referencia || ''} ${m.numero_documento || ''}`.toLowerCase().includes(qK))
 
     const cols = _kardexColsVisibles()
 
@@ -689,7 +680,11 @@ window.cargarKardex = async function() {
     // tarjetas siempre daban 0) — se calculan igual que en "Resumen de
     // Stock": stock físico real = suma de lotes.cantidad de este producto,
     // costo promedio = valor total / stock total.
-    const lotesItem  = (lotes || []).filter(l => l.item_id === itemId)
+    // Las tarjetas siguen al FILTRO, no a un selector: si el buscador dejó un
+    // solo producto a la vista, muestran el stock de ese producto; si no, el
+    // del conjunto filtrado. Antes dependían del selector que se eliminó.
+    const itemsVisibles = new Set(movs.map(m => m.item_id).filter(Boolean))
+    const lotesItem  = (lotes || []).filter(l => itemsVisibles.has(l.item_id))
     const stockActual = lotesItem.reduce((s, l) => s + (parseFloat(l.cantidad) || 0), 0)
     const valorTotal   = lotesItem.reduce((s, l) => s + (parseFloat(l.cantidad) || 0) * (parseFloat(l.costo_unitario) || 0), 0)
     const costoPromedio = stockActual > 0 ? valorTotal / stockActual : 0
@@ -878,7 +873,11 @@ window.cargarKardex = async function() {
     }
 
     html += '</tbody></table></div>'
-    html += _kardexAvisoSaldos(!!itemId, cols)
+    // El aviso de saldos solo sobra cuando la vista quedó en UN solo lote: ahí
+    // sí se leen de corrido. Con varios lotes mezclados, el saldo de cada fila
+    // es correcto pero la columna no acumula hacia abajo.
+    const lotesVisibles = new Set(movs.map(m => m.lote_id).filter(Boolean))
+    html += _kardexAvisoSaldos(lotesVisibles.size <= 1, cols)
     body.innerHTML = html
   } catch (e) {
     console.error('cargarKardex:', e)

@@ -13,11 +13,11 @@
 // Todo lo de la cabecera de la vista previa es editable antes de descargar.
 // ============================================================================
 
-import { hoyLima } from './shared/fecha-lima.js?v=37'
-import { supabase } from './supabase-client.js?v=37'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=37'
-import { emisorPDF, numeroALetras, descargarPDFDesdeHTML } from './shared/pdf-documento.js?v=37'
-import './shared/contacto-modal.js?v=37'   // registra window.abrirModalContacto (ficha del cliente → Aval)
+import { hoyLima } from './shared/fecha-lima.js?v=39'
+import { supabase } from './supabase-client.js?v=39'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=39'
+import { emisorPDF, numeroALetras, descargarPDFDesdeHTML } from './shared/pdf-documento.js?v=39'
+import './shared/contacto-modal.js?v=39'   // registra window.abrirModalContacto (ficha del cliente → Aval)
 
 const $ = id => document.getElementById(id)
 const _e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

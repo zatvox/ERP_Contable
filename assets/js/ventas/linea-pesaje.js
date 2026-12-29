@@ -8,9 +8,9 @@
 // Además pinta el panel de stock por lote (Lote · Zona · Peso/caja · Disp. kg
 // · Usaría) — clic en una fila copia su peso/caja al formulario.
 // ============================================================================
-import { _stockTotalPorItem } from './helpers.js?v=37'
-import { S } from './state.js?v=37'
-import { formatQty } from '../helpers.js?v=37'
+import { _stockTotalPorItem } from './helpers.js?v=39'
+import { S } from './state.js?v=39'
+import { formatQty } from '../helpers.js?v=39'
 
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const $ = id => document.getElementById(id)

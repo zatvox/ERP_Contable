@@ -2,13 +2,13 @@
 // inventario/stock-zona.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { colStyle } from '../col-menu.js?v=37'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=37'
-import { getItems, getLotes, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getCategorias, getFamilias, getFamiliaLotes, getCompras, getTiposCambio } from '../supabase-data.js?v=37'
-import { empresasActivasCtx } from '../supabase-client.js?v=37'
-import { showToast, pdfTablaUnaLinea } from '../helpers.js?v=37'
-import { _fechaDDMMAAAA } from './kardex.js?v=37'
-import { _aplicarOrdenFilas, _flechaOrden, _thOrden } from './resumen-stock.js?v=37'
+import { colStyle } from '../col-menu.js?v=39'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=39'
+import { getItems, getLotes, getMarcas, getAlmacenes, getUbicaciones, getStockUbicaciones, getCategorias, getFamilias, getFamiliaLotes, getCompras, getTiposCambio } from '../supabase-data.js?v=39'
+import { empresasActivasCtx } from '../supabase-client.js?v=39'
+import { showToast, pdfTablaUnaLinea } from '../helpers.js?v=39'
+import { _fechaDDMMAAAA } from './kardex.js?v=39'
+import { _aplicarOrdenFilas, _flechaOrden, _thOrden } from './resumen-stock.js?v=39'
 
 // ============================================================================
 // STOCK POR ZONA Y TRASLADOS INTERNOS (Etapa 2)
@@ -629,7 +629,7 @@ window.exportarStockZonasExcel = async function () {
     })
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Stock por Ubicación')
-    await (await import('../shared/reporte-estilo.js?v=37')).escribirLibroXLSX(XLSX, wb, `Resumen_Stock_Por_Ubicacion_${fechaHoy}.xlsx`)
+    await (await import('../shared/reporte-estilo.js?v=39')).escribirLibroXLSX(XLSX, wb, `Resumen_Stock_Por_Ubicacion_${fechaHoy}.xlsx`)
     showToast(`Excel exportado: ${filasAExportar.length} fila(s), ${ths.length} columna(s) ✅`, 'success')
   } catch (e) {
     console.error('exportarStockZonasExcel:', e)
@@ -696,11 +696,11 @@ async function _modeloStockReporte() {
   if (!U?.filas?.length) { showToast('No hay stock para exportar', 'warning'); return null }
   const marcadas = [...document.querySelectorAll('.stock-zona-sel:checked')].map(c => parseInt(c.dataset.gidx)).filter(n => !isNaN(n))
   const grupos = marcadas.length ? marcadas.map(i => U.filas[i]).filter(Boolean) : U.filas
-  const { empresaById, nombreEmpresa } = await import('../empresa.js?v=37')
+  const { empresaById, nombreEmpresa } = await import('../empresa.js?v=39')
   const hoy = new Date(), dmy = `${String(hoy.getDate()).padStart(2, '0')}/${String(hoy.getMonth() + 1).padStart(2, '0')}/${hoy.getFullYear()}`
   const empIds = [...new Set(grupos.flatMap(g => Object.keys(g.porEmp).map(Number)))].sort((a, b) => a - b)
   let tcHoy = 0
-  try { tcHoy = parseFloat(await (await import('../shared/tc-fecha.js?v=37')).tcDelDia(hoy.toISOString().slice(0, 10), 'venta')) || 0 } catch (_) {}
+  try { tcHoy = parseFloat(await (await import('../shared/tc-fecha.js?v=39')).tcDelDia(hoy.toISOString().slice(0, 10), 'venta')) || 0 } catch (_) {}
   const zonaTxt = U.fZona ? U.nombreZona(grupos[0]) : (new Set(grupos.map(U.nombreZona)).size === 1 ? U.nombreZona(grupos[0]) : 'TODAS LAS ZONAS')
   const hojas = empIds.map(emp => {
     const corto = (empresaById?.(emp)?.nombre_comercial || empresaById?.(emp)?.codigo || nombreEmpresa?.(emp) || 'EMPRESA').toString().toUpperCase()
@@ -750,7 +750,7 @@ async function _modeloStockReporte() {
 window.exportarStockReporteExcel = async function () {
   try {
     const m = await _modeloStockReporte(); if (!m) return
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=37')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=39')
     await excelDesdeModelo({ archivo: m.archivo + '.xlsx', hojas: m.hojas, empresaId: m.hojas[0]?.empresaId })
     showToast(`Excel de stock exportado (${m.hojas.length} empresa${m.hojas.length > 1 ? 's' : ''}) ✅`, 'success')
   } catch (e) { console.error('exportarStockReporteExcel:', e); showToast('Error al generar el Excel: ' + e.message, 'danger') }
@@ -759,7 +759,7 @@ window.exportarStockReporteExcel = async function () {
 window.exportarStockReportePDF = async function () {
   try {
     const m = await _modeloStockReporte(); if (!m) return
-    const [{ temaPDF }, PD] = await Promise.all([import('../shared/reporte-estilo.js?v=37'), import('../shared/pdf-documento.js?v=37')])
+    const [{ temaPDF }, PD] = await Promise.all([import('../shared/reporte-estilo.js?v=39'), import('../shared/pdf-documento.js?v=39')])
     const n = (v, d = 2) => v == null || v === '' ? '' : (typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : String(v))
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
     for (const h of m.hojas) {

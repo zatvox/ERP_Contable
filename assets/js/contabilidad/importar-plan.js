@@ -26,10 +26,10 @@
 //  5. NO TOCA SALDOS. El archivo trae estructura, no importes. Los saldos y
 //     los asientos quedan intactos.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=37'
-import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=37'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=39'
+import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=39'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -580,32 +580,49 @@ export async function descargarPlantillaPlan() {
   // solo (validar el tercero del PLE, abrir el conciliador, bloquear el
   // asiento contra una agrupación y no invertir el signo de las contra-cuentas).
   const COLS = [
-    'Código', 'Nombre de la cuenta', 'Moneda', 'Tipo', 'Categoría de elemento',
+    'Código', 'Nivel', 'Padre', 'Nombre de la cuenta', 'Moneda', 'Tipo', 'Categoría de elemento',
     'Diario para destinos', 'Código al Debe', 'Denominación al Debe',
     'Código al Haber', 'Denominación al Haber',
     'Naturaleza', 'Imputable', 'Requiere tercero', 'Permitir conciliación'
   ]
   const F = (...v) => Object.fromEntries(COLS.map((c, i) => [c, v[i] ?? '']))
 
+  // Los 9 elementos del PCGE van SIEMPRE: son el nivel 1 del árbol y de ellos
+  // cuelgan las cuentas de 2 dígitos. Sin ellos el plan no tiene raíz.
+  const ELEMENTOS = [
+    ['1', 'ACTIVO DISPONIBLE Y EXIGIBLE'],
+    ['2', 'ACTIVO REALIZABLE'],
+    ['3', 'ACTIVO INMOVILIZADO'],
+    ['4', 'PASIVO'],
+    ['5', 'PATRIMONIO'],
+    ['6', 'GASTOS POR NATURALEZA'],
+    ['7', 'INGRESOS POR NATURALEZA'],
+    ['8', 'SALDOS INTERMEDIARIOS DE GESTIÓN Y DETERMINACIÓN DEL RESULTADO DEL EJERCICIO'],
+    ['9', 'GASTOS POR CATEGORÍA']
+  ]
   const ejemplo = [
-    F('10',     'EFECTIVO Y EQUIVALENTES DE EFECTIVO', '',    'Banco y efectivo', 'Balance',
+    ...ELEMENTOS.map(([c, n]) => F(c, 1, '', n, '', '', 'Balance',
+      '', '', '', '', '', '', 'No', 'No', 'No')),
+    F('10',     2, '1',     'EFECTIVO Y EQUIVALENTES DE EFECTIVO', '',    'Banco y efectivo', 'Balance',
       '', '', '', '', '', 'Deudora',   'No', 'No', 'No'),
-    F('101',    'CAJA',                                 '',    'Banco y efectivo', 'Balance',
+    F('101',    3, '10',    'CAJA',                                 '',    'Banco y efectivo', 'Balance',
       '', '', '', '', '', 'Deudora',   'No', 'No', 'No'),
-    F('101111', 'CAJA M.N.',                            'PEN', 'Banco y efectivo', 'Balance',
+    F('1011',   4, '101',   'CAJA',                                 '',    'Banco y efectivo', 'Balance',
+      '', '', '', '', '', 'Deudora',   'No', 'No', 'No'),
+    F('10111',  5, '1011',  'CAJA',                                 '',    'Banco y efectivo', 'Balance',
+      '', '', '', '', '', 'Deudora',   'No', 'No', 'No'),
+    F('101111', 6, '10111', 'CAJA M.N.',                            'PEN', 'Banco y efectivo', 'Balance',
       '', '', '', '', '', 'Deudora',   'Sí', 'No', 'Sí'),
-    F('101112', 'CAJA M.E.',                            'USD', 'Banco y efectivo', 'Balance',
+    F('101112', 6, '10111', 'CAJA M.E.',                            'USD', 'Banco y efectivo', 'Balance',
       '', '', '', '', '', 'Deudora',   'Sí', 'No', 'Sí'),
-    F('121211', 'FACTURAS, BOLETAS Y OTROS COMPROBANTES POR COBRAR M.N.', 'PEN', 'Por cobrar', 'Balance',
-      '', '', '', '', '', 'Deudora',   'Sí', 'Sí', 'Sí'),
-    F('391311', 'DEPRECIACIÓN ACUMULADA - EDIFICACIONES', '',   'Depreciación', 'Balance',
+    F('391311', 6, '39131', 'DEPRECIACIÓN ACUMULADA - EDIFICACIONES', '',  'Depreciación', 'Balance',
       '', '', '', '', '', 'Acreedora', 'Sí', 'No', 'No'),
-    F('621111', 'SUELDOS Y SALARIOS',                   '',    'Gastos', 'Naturaleza y Función',
+    F('621111', 6, '62111', 'SUELDOS Y SALARIOS',                   '',    'Gastos', 'Naturaleza y Función',
       'Destinos de cuentas de gasto', '911101', 'SUELDOS', '791111', 'CARGAS IMPUTABLES A CUENTAS DE COSTOS Y GASTOS',
       'Deudora', 'Sí', 'No', 'No')
   ]
   const ws = XLSX.utils.json_to_sheet(ejemplo, { header: COLS })
-  ws['!cols'] = [{ wch: 11 }, { wch: 50 }, { wch: 8 }, { wch: 19 }, { wch: 21 },
+  ws['!cols'] = [{ wch: 11 }, { wch: 7 }, { wch: 10 }, { wch: 50 }, { wch: 8 }, { wch: 19 }, { wch: 21 },
                  { wch: 28 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 },
                  { wch: 12 }, { wch: 11 }, { wch: 16 }, { wch: 20 }]
   XLSX.utils.book_append_sheet(wb, ws, 'PLAN')
@@ -616,10 +633,25 @@ export async function descargarPlantillaPlan() {
     ['Llena la hoja PLAN con todas las cuentas, una fila por cuenta, incluidas las de agrupación.'],
     ['La primera fila son los encabezados: no la borres ni cambies su orden.'],
     [''],
+    ['LA JERARQUÍA: LOS 9 ELEMENTOS Y LA COLUMNA PADRE'],
+    ['El plan arranca en los 9 elementos del PCGE, que van como cuentas de UN dígito:'],
+    ['1 ACTIVO DISPONIBLE Y EXIGIBLE · 2 ACTIVO REALIZABLE · 3 ACTIVO INMOVILIZADO · 4 PASIVO · 5 PATRIMONIO'],
+    ['6 GASTOS POR NATURALEZA · 7 INGRESOS POR NATURALEZA · 8 SALDOS INTERMEDIARIOS DE GESTIÓN Y DETERMINACIÓN DEL RESULTADO DEL EJERCICIO · 9 GASTOS POR CATEGORÍA'],
+    [''],
+    ['De ahí baja un nivel por vez y CADA cuenta dice de quién cuelga en la columna Padre:'],
+    ['1 → 10 → 101 → 1011 → 10111 → 101111'],
+    [''],
+    ['No puede faltar un nivel en el medio. Si existen 68 y 6891 pero no existe 689, ese tramo'],
+    ['queda sin agrupación y nadie suma su subtotal: hay que crear 689.'],
+    [''],
     ['COLUMNA', 'OBLIGATORIA', 'QUÉ VA', 'PARA QUÉ LA USA EL SISTEMA'],
 
-    ['Código', 'Sí', 'Solo dígitos, de 2 a 9. La jerarquía sale del propio código: 10 → 101 → 1011 → 10111 → 101111.',
+    ['Código', 'Sí', 'Solo dígitos, de 1 a 9. Los 9 elementos son de 1 dígito; de ahí para abajo, un dígito por nivel.',
      'Arma el árbol del plan y el orden de todos los reportes.'],
+    ['Nivel', 'No', 'Cuántos dígitos tiene el código. Si se deja vacío se deduce solo.',
+     'Permite plegar y desplegar el árbol por nivel.'],
+    ['Padre', 'Sí, salvo los elementos', 'El código de la cuenta de la que cuelga, un nivel más arriba. Solo las de 1 dígito van sin padre.',
+     'Es la jerarquía REAL. No se deduce del código: la clase 9 usa correlativo de 2 dígitos (9111 + 01 = 911101) y ahí el prefijo no sirve como padre.'],
     ['Nombre de la cuenta', 'Sí', 'Cómo se llama. Si la misma cuenta se lleva en dos monedas, termina el nombre en M.N. o M.E.',
      'Es lo que se ve en los selectores y en el Libro Diario.'],
     ['Moneda', 'No', 'PEN o USD. Llénala SOLO en las cuentas que de verdad se llevan en dos monedas (normalmente elementos 1 y 4). El resto se asume PEN.',
@@ -652,8 +684,7 @@ export async function descargarPlantillaPlan() {
      'El PLE de los libros 5.1, 8.1 y 14.1 exige RUC y razón social en las líneas de esas cuentas. Con esta columna el sistema bloquea el asiento incompleto al grabarlo, en vez de que SUNAT rechace el archivo al declarar.'],
     ['Permitir conciliación', 'No', 'Sí en bancos, caja y cuentas por cobrar y pagar.',
      'Define qué cuentas entran al conciliador bancario de Tesorería.'],
-    ['Código padre', 'No', 'Solo si tu plan ya lo trae. Si no, se deduce del propio código.',
-     'Fuerza el árbol cuando la jerarquía no sigue el código.'],
+
 
     [''],
     ['SI TU ARCHIVO USA OTROS NOMBRES DE COLUMNA'],
@@ -661,9 +692,11 @@ export async function descargarPlantillaPlan() {
     ['y puedes corregir el emparejado a mano antes de continuar.'],
     [''],
     ['LO QUE EL IMPORTADOR REVISA ANTES DE ESCRIBIR NADA'],
+    ['· Que estén los 9 elementos de 1 dígito y que cada cuenta de 2 dígitos cuelgue del suyo'],
+    ['· Que entre una cuenta y su padre no falte ningún nivel'],
     ['· Códigos repetidos'],
     ['· Códigos con caracteres que no son dígitos'],
-    ['· Cuentas sin su cuenta de agrupación inmediata'],
+    ['· Códigos que invaden el espacio de otro grupo (el correlativo se desbordó)'],
     ['· Cuentas de destino que no existen en el propio archivo'],
     ['· Códigos de destino cuya denominación no corresponde a esa cuenta'],
     ['· Cuentas que marcan destino sin decir a qué cuenta va el Debe y el Haber'],
@@ -905,7 +938,7 @@ async function _aplicar(riesgo) {
          <strong>Listo.</strong><br>${informe.map(esc).join('<br>')}
          <br><br>Revisa el árbol del Plan de Cuentas y, si cambiaron códigos, reapunta las Cuentas por defecto.</div>`
     showToast('Plan de cuentas importado', 'success')
-    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=37').catch(() => ({}))
+    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=39').catch(() => ({}))
     invalidarCacheLibros?.()
   } catch (e) {
     console.error('aplicar plan:', e)

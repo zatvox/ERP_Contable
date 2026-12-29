@@ -7,7 +7,7 @@
 // el rol 'authenticated' en las políticas RLS.
 // ============================================================================
 
-import { supabase } from './supabase-client.js?v=37'
+import { supabase } from './supabase-client.js?v=39'
 
 let _userCache = null  // { id, email, nombre, foto_url, estado }
 

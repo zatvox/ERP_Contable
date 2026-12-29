@@ -1,25 +1,25 @@
-import { hoyLima } from '../shared/fecha-lima.js?v=37'
-import { fechaDMY } from '../helpers.js?v=37'
+import { hoyLima } from '../shared/fecha-lima.js?v=39'
+import { fechaDMY } from '../helpers.js?v=39'
 // ============================================================================
 // ventas/guias-despacho-form.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=37'
-import { supabase } from '../supabase-client.js?v=37'
-import { getCurrentUser } from '../auth-supabase.js?v=37'
-import { getCustomers, getLotes, getLoteById, updateLote, getVentas, getVentaById, getDetalleVentas, updateDetalleVenta, getAlmacenes, getStockUbicaciones, updateStockUbicacion, deleteStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, addGuiaDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, addDetalleGuiaDespachoVenta, deleteDetalleGuiaDespachoVenta, getLoteBultosDisponiblesZona, updateLoteBulto, recalcularLoteDesdeBultos, getKardexDeGuia } from '../supabase-data.js?v=37'
-import { showToast, formatQty } from '../helpers.js?v=37'
-import { getUbicaciones, getKardexByVenta, deleteGuiaDespachoVenta, numeroDocKardex } from '../supabase-data.js?v=37'
-import { estaAnulado } from '../anulacion.js?v=37'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=37'
-import { _invalidarCacheVentas } from './anulacion.js?v=37'
-import { _recalcularEstadoDespachoVenta, _revertirStockGuiaDespacho, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=37'
-import { _refrescarStockLoteEnVivo } from './helpers.js?v=37'
-import { _almacenes, _zonas } from './init.js?v=37'
-import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=37'
-import { renderVentas } from './ventas-lista.js?v=37'
-import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=37'   // dirección de entrega (SQL 136)
-import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=37'
+import { S } from './state.js?v=39'
+import { supabase } from '../supabase-client.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=39'
+import { getCustomers, getLotes, getLoteById, updateLote, getVentas, getVentaById, getDetalleVentas, updateDetalleVenta, getAlmacenes, getStockUbicaciones, updateStockUbicacion, deleteStockUbicacion, getUbicacionCustomers, addKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, addGuiaDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, addDetalleGuiaDespachoVenta, deleteDetalleGuiaDespachoVenta, getLoteBultosDisponiblesZona, updateLoteBulto, recalcularLoteDesdeBultos, getKardexDeGuia } from '../supabase-data.js?v=39'
+import { showToast, formatQty } from '../helpers.js?v=39'
+import { getUbicaciones, getKardexByVenta, deleteGuiaDespachoVenta, numeroDocKardex } from '../supabase-data.js?v=39'
+import { estaAnulado } from '../anulacion.js?v=39'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=39'
+import { _invalidarCacheVentas } from './anulacion.js?v=39'
+import { _recalcularEstadoDespachoVenta, _revertirStockGuiaDespacho, renderGuiasDespachoVenta } from './guias-despacho-lista.js?v=39'
+import { _refrescarStockLoteEnVivo } from './helpers.js?v=39'
+import { _almacenes, _zonas } from './init.js?v=39'
+import { _guiaEstaVigente, _setEv } from './ventas-editar.js?v=39'
+import { renderVentas } from './ventas-lista.js?v=39'
+import { prefillLlegada, leerLlegada, validarLlegada, abrirLlegada, pintarResumenLlegada } from './guia-llegada.js?v=39'   // dirección de entrega (SQL 136)
+import { serieGuiaDeComprobante, serieDeNumeroGuia, registrarUsoGuia, montarNumeroConSerie } from '../series.js?v=39'
 export { _numGuiaDespacho }
 
 
@@ -357,7 +357,7 @@ window.onSeleccionarVentaGuiaDespacho = async function () {
 
     // NC de la venta (2026-11-28): lo devuelto/anulado ya no se despacha
     let _redNC = { porDetalle: {} }
-    try { _redNC = await (await import('./despacho-nc.js?v=37')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
+    try { _redNC = await (await import('./despacho-nc.js?v=39')).reduccionDespachoPorNC(ventaId, detalles) } catch (e) { console.warn('NC vs guía:', e.message) }
 
     S._guiaDespachoLineas = (detalles || [])
       .map(d => {

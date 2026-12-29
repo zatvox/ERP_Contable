@@ -31,11 +31,11 @@
 // (DECOLECTA_TOKEN ya NO va aquí — es un secreto de Supabase, ver arriba)
 // ============================================================================
 
-import { SUNAT_CONFIG } from './config.js?v=37'
-import { supabase } from './supabase-client.js?v=37'
-import { addDecolectaConsultaLog } from './supabase-data.js?v=37'
-import { getCurrentUser } from './auth-supabase.js?v=37'
-import { showToast } from './helpers.js?v=37'
+import { SUNAT_CONFIG } from './config.js?v=39'
+import { supabase } from './supabase-client.js?v=39'
+import { addDecolectaConsultaLog } from './supabase-data.js?v=39'
+import { getCurrentUser } from './auth-supabase.js?v=39'
+import { showToast } from './helpers.js?v=39'
 
 async function _logDecolecta(tipo, numero, exitosa, mensajeError) {
   try {

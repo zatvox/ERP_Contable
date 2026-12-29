@@ -16,13 +16,13 @@
 // como modelos de asientos MANUALES recurrentes (depreciación, provisiones).
 // Ningún documento automático pasa por ellas.
 // ============================================================================
-import { previsualizarAsiento, clavesDeModelo, TIPOS_SOPORTADOS, ETIQUETA_TIPO } from './motor-asientos.js?v=37'
-import { cargarConfigCuentas, guardarCuentaConfig, invalidarCacheCuentas } from './cuentas-config.js?v=37'
-import { getAccountsDeEmpresa } from '../supabase-data.js?v=37'
-import { crearBuscador } from '../shared/buscador-vivo.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=37'
-import { empresaById } from '../empresa.js?v=37'
+import { previsualizarAsiento, clavesDeModelo, TIPOS_SOPORTADOS, ETIQUETA_TIPO } from './motor-asientos.js?v=39'
+import { cargarConfigCuentas, guardarCuentaConfig, invalidarCacheCuentas } from './cuentas-config.js?v=39'
+import { getAccountsDeEmpresa } from '../supabase-data.js?v=39'
+import { crearBuscador } from '../shared/buscador-vivo.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=39'
+import { empresaById } from '../empresa.js?v=39'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -230,7 +230,7 @@ export async function renderModelosContables(hostId = 'content-diarios') {
       if (!det.open) return
       det.removeEventListener('toggle', una)
       try {
-        const m = await import('../contabilidad.js?v=37')   // renderDiarios vive ahí
+        const m = await import('../contabilidad.js?v=39')   // renderDiarios vive ahí
         if (typeof window.renderDiariosLegacy === 'function') await window.renderDiariosLegacy()
       } catch { /* la tabla antigua es opcional */ }
     })

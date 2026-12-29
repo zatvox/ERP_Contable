@@ -18,11 +18,11 @@
 //   · Solo se refactura el SALDO: lo ya cobrado se queda en la NV01.
 //   · La guía GN01 no se toca: sigue colgada de su NV01.
 // ============================================================================
-import { S } from './state.js?v=37'
-import { supabase, insert, update, ultimoErrorInsert } from '../supabase-client.js?v=37'
-import { getCurrentUser } from '../auth-supabase.js?v=37'
-import { getCuentaCobrarById, updateCuentaCobrar } from '../supabase-data.js?v=37'
-import { showToast, formatNumber } from '../helpers.js?v=37'
+import { S } from './state.js?v=39'
+import { supabase, insert, update, ultimoErrorInsert } from '../supabase-client.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=39'
+import { getCuentaCobrarById, updateCuentaCobrar } from '../supabase-data.js?v=39'
+import { showToast, formatNumber } from '../helpers.js?v=39'
 
 const LS = 'zv_refacturar_pendiente'
 const n = v => parseFloat(v) || 0

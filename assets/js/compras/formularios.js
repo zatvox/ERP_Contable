@@ -2,13 +2,13 @@
 // compras/formularios.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=37'
-import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { refrescarBuscador } from '../buscador-select.js?v=37'
-import { _resolverCategoriaId } from '../shared/catalogo.js?v=37'
-import { _escCompras } from './buscadores.js?v=37'
-import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=37'
+import { getCurrentUser } from '../auth-supabase.js?v=39'
+import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { refrescarBuscador } from '../buscador-select.js?v=39'
+import { _resolverCategoriaId } from '../shared/catalogo.js?v=39'
+import { _escCompras } from './buscadores.js?v=39'
+import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=39'
 
 // ============================================================================
 // SELECT LOADERS
@@ -148,7 +148,7 @@ window.abrirFormularioProveedor = function() {
 window.abrirFormularioProducto = async function(selectId) {
   const id = typeof selectId === 'string' ? selectId : 'newDetalleCompraProducto'
   const idUni = id === 'newDetalleOCProducto' ? 'newDetalleOCUnidad' : 'newDetalleCompraUnidad'
-  const { abrirProductoRapido } = await import('../shared/producto-rapido.js?v=37')
+  const { abrirProductoRapido } = await import('../shared/producto-rapido.js?v=39')
   abrirProductoRapido({
     unidad: document.getElementById(idUni)?.value || 'UNIDAD',
     onCreado: async (it) => {

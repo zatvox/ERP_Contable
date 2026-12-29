@@ -35,9 +35,9 @@
 //     montarApuntes(host, { origenTipo:'venta', origenId: v.id, leerDoc: () => v })
 // ============================================================================
 import { previsualizarAsiento, asientoDeDocumento, historialAsientos, leerDocumento,
-         aplicarAsiento, glosaDe, guardarGlosa, ETIQUETA_TIPO } from '../contabilidad/motor-asientos.js?v=37'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=37'
-import { showToast } from '../helpers.js?v=37'
+         aplicarAsiento, glosaDe, guardarGlosa, ETIQUETA_TIPO } from '../contabilidad/motor-asientos.js?v=39'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=39'
+import { showToast } from '../helpers.js?v=39'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const nf  = x => (parseFloat(x) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

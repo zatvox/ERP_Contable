@@ -14,10 +14,10 @@
 // miran: saldo inicial, movimiento del período, saldo final — y el peso de cada
 // cuenta dentro de su grupo, que es lo que revela dónde está el dinero.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=37'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=37'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=39'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=39'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -330,17 +330,32 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
     enRevision = !enRevision
     btnModo.classList.toggle('on', enRevision)
     btnModo.textContent = enRevision ? '📗 Ver plan oficial' : '🔍 Modo revisión'
-    // Los filtros de fecha y los botones de exportar son del reporte, no del editor
+    // En revisión el encabezado es la barra de trabajo: el título y los filtros
+    // del reporte se van, y los controles del editor ocupan su lugar. Así la
+    // tabla se queda con todo el alto y el ancho de la card.
+    const cab = host.querySelector('.card-header')
+    const titulo = cab?.querySelector('.card-title')
+    if (titulo) titulo.style.display = enRevision ? 'none' : ''
     for (const el of [filtros, hint]) if (el) el.style.display = enRevision ? 'none' : ''
-    for (const id of ['pc-expandir', 'pc-excel', 'pc-pdf']) {
+    for (const id of ['pc-expandir', 'pc-excel', 'pc-pdf', 'pc-importar']) {
       const b = host.querySelector('#' + id); if (b) b.style.display = enRevision ? 'none' : ''
     }
+    host.classList.toggle('pc-revision', enRevision)
+
+    let slot = cab?.querySelector('#pr-head')
+    if (enRevision && cab && !slot) {
+      slot = document.createElement('div')
+      slot.id = 'pr-head'
+      cab.insertBefore(slot, cab.firstChild)
+    }
+    if (!enRevision && slot) { slot.remove(); slot = null }
+
     if (enRevision) {
       salida.classList.remove('fv-vista-cargando')
       salida.innerHTML = '<p class="reporte-vacio">Abriendo revisión…</p>'
       try {
-        const m = await import('./plan-revision.js?v=37')
-        await m.renderRevisionPlan(salida)
+        const m = await import('./plan-revision.js?v=39')
+        await m.renderRevisionPlan(salida, slot)
       } catch (e) {
         salida.innerHTML = `<p class="reporte-vacio">No se pudo abrir el modo revisión: ${esc(e.message)}</p>`
       }
@@ -419,7 +434,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
   })
   host.querySelector('#pc-excel')?.addEventListener('click', exportarPlanExcel)
   host.querySelector('#pc-importar')?.addEventListener('click', async () => {
-    const m = await import('./importar-plan.js?v=37')
+    const m = await import('./importar-plan.js?v=39')
     m.abrirImportadorPlanCuentas()
   })
   await ver()
@@ -428,7 +443,7 @@ export async function renderPlanCuentasArbol(hostId = 'content-cuentas') {
 export async function exportarPlanExcel() {
   if (!_ultimo?.secciones?.length) { showToast('Primero genera la vista', 'warning'); return }
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=37')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=39')
     const columnas = [
       { h: 'Cuenta', w: 52 },
       { h: 'Inicial Debe',  w: 14, fmt: 'money', align: 'right' },

@@ -7,10 +7,10 @@
 // con el enlace ya armado + "Pegar tracking" (pegas el texto de la página y el
 // sistema detecta nave, ETA y llegada; tú revisas y guardas).
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=37'
-import { getItems } from '../supabase-data.js?v=37'
-import { showToast, formatNumber } from '../helpers.js?v=37'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=37'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=39'
+import { getItems } from '../supabase-data.js?v=39'
+import { showToast, formatNumber } from '../helpers.js?v=39'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=39'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

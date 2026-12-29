@@ -6,13 +6,13 @@
 // carpeta (carpetas_importacion.comercial_invoice_id). Luego el saldo se paga
 // desde el cronograma / el modal del CI.
 // ============================================================================
-import { sincronizarCompraCI } from './ci-compra.js?v=37'
-import { insert, update, query, supabase, ultimoErrorInsert } from '../supabase-client.js?v=37'
-import { getCurrentUser } from '../auth-supabase.js?v=37'
-import { showToast, fechaDMY } from '../helpers.js?v=37'
-import { getItems } from '../supabase-data.js?v=37'
-import { incluyeFlete } from './carpeta-nueva.js?v=37'
-import { tieneColAnticipo } from './ci-multi.js?v=37'
+import { sincronizarCompraCI } from './ci-compra.js?v=39'
+import { insert, update, query, supabase, ultimoErrorInsert } from '../supabase-client.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=39'
+import { showToast, fechaDMY } from '../helpers.js?v=39'
+import { getItems } from '../supabase-data.js?v=39'
+import { incluyeFlete } from './carpeta-nueva.js?v=39'
+import { tieneColAnticipo } from './ci-multi.js?v=39'
 
 const $ = id => document.getElementById(id)
 const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : 0 }

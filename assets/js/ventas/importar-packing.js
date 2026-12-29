@@ -20,18 +20,18 @@
 // y ese sello es el que está puesto en la cabecera, a la vista. Los lotes y
 // clientes se validan contra esa misma empresa.
 // ============================================================================
-import { hoyLima } from '../shared/fecha-lima.js?v=37'
-import { getCurrentUser } from '../auth-supabase.js?v=37'
-import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=37'
-import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=37'
-import { getTerminosConCuotas } from '../cronograma.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=37'
-import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=37'
-import { empresaById, nombreEmpresa } from '../empresa.js?v=37'
-import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=37'
-import { _esc } from './init.js?v=37'
-import { renderPacking } from './packing.js?v=37'
+import { hoyLima } from '../shared/fecha-lima.js?v=39'
+import { getCurrentUser } from '../auth-supabase.js?v=39'
+import { supabase, insert, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=39'
+import { getCustomers, getLotes, getItems, getStockUbicaciones } from '../supabase-data.js?v=39'
+import { getTerminosConCuotas } from '../cronograma.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=39'
+import { getSerie, registrarUsoSerie, formatearNumero, seriesDeTipo } from '../series.js?v=39'
+import { empresaById, nombreEmpresa } from '../empresa.js?v=39'
+import { _leerArchivoImportVentas, _parseFechaImportVentas } from './importar-ventas.js?v=39'
+import { _esc } from './init.js?v=39'
+import { renderPacking } from './packing.js?v=39'
 
 const COLUMNAS = [
   'numero_documento', 'cliente_doc', 'fecha_emision', 'fecha_validez', 'moneda', 'tipo_cambio',

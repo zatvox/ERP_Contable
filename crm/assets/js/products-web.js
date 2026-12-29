@@ -7,7 +7,7 @@
 import {
   initCtx, getProductos, getProductoById, getCategorias, crearCotizacion, getClienteByRuc,
   subirComprobante, calcularTotalesCarrito, validarRUC, formatCurrency, formatDate, carritoKey,
-} from './web-data.js?v=37'
+} from './web-data.js?v=39'
 
 // ============================================================================
 // IMÁGENES — soporta thumbnail_url como string o array ["url1","url2",...]

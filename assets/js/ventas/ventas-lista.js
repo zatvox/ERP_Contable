@@ -1,24 +1,24 @@
-import { hoyLima } from '../shared/fecha-lima.js?v=37'
-import { fechaDMY } from '../helpers.js?v=37'
+import { hoyLima } from '../shared/fecha-lima.js?v=39'
+import { fechaDMY } from '../helpers.js?v=39'
 // ============================================================================
 // ventas/ventas-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { registrarColumnas, colStyle } from '../col-menu.js?v=37'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=37'
-import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=37'
-import { showToast, formatNumber } from '../helpers.js?v=37'
-import { menuAccionesFila } from '../main.js?v=37'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=37'
-import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=37'
-import { revertirVinculosNota } from '../shared/notas-letras.js?v=37'
-import { _nombreCliente, _nombreVendedor } from './helpers.js?v=37'
-import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=37'
-import './despacho-nc.js?v=37'   // window.resolverDespachoNC (2026-11-28)
-import { getSeries } from '../series.js?v=37'
-import { supabase } from '../supabase-client.js?v=37'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=37'
-import { _esc } from './init.js?v=37'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=39'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=39'
+import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=39'
+import { showToast, formatNumber } from '../helpers.js?v=39'
+import { menuAccionesFila } from '../main.js?v=39'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=39'
+import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=39'
+import { revertirVinculosNota } from '../shared/notas-letras.js?v=39'
+import { _nombreCliente, _nombreVendedor } from './helpers.js?v=39'
+import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=39'
+import './despacho-nc.js?v=39'   // window.resolverDespachoNC (2026-11-28)
+import { getSeries } from '../series.js?v=39'
+import { supabase } from '../supabase-client.js?v=39'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=39'
+import { _esc } from './init.js?v=39'
 
 // ============================================================================
 // TAB: VENTAS (Facturas / Boletas + NUBEFACT CPE)
@@ -290,7 +290,7 @@ export async function renderVentas(forzar = false) {
     _pintarFilasVentas()
     // Aviso de huecos en la numeración (2026-12-19). En segundo plano para no
     // demorar la tabla; si no hay faltantes no muestra nada.
-    import('./anular-correlativo.js?v=37')
+    import('./anular-correlativo.js?v=39')
       .then(m => m.avisarCorrelativosFaltantes())
       .catch(e => console.warn('aviso correlativos:', e.message))
   } catch (error) {
@@ -802,7 +802,7 @@ async function _eliminarVentaCore(id) {
   }
   // NC eliminada: el comprobante origen vuelve a deber despacho según sus guías
   if (efectosNota?.origenId) {
-    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=37'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
+    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=39'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
     catch (e) { console.warn('Despacho del origen no recalculado:', e) }
   }
 
@@ -1013,7 +1013,7 @@ window.exportarVentasExcel = async function () {
   try {
     const { columnas, filas } = _modeloExportVentas()
     if (!filas.length) { showToast('No hay comprobantes que exportar con los filtros actuales', 'warning'); return }
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=37')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=39')
     await excelDesdeModelo({
       archivo: `Ventas_${hoyLima()}.xlsx`,
       hojas: [{ titulo: 'Comprobantes de venta', subtitulo: _subtituloExport(filas.length), columnas, filas, orientacion: 'landscape' }]
@@ -1025,8 +1025,8 @@ window.exportarVentasPDF = async function () {
   try {
     const { columnas, filas } = _modeloExportVentas()
     if (!filas.length) { showToast('No hay comprobantes que exportar con los filtros actuales', 'warning'); return }
-    const { descargarPDFDesdeHTML } = await import('../shared/pdf-documento.js?v=37')
-    const { temaPDF } = await import('../shared/reporte-estilo.js?v=37')
+    const { descargarPDFDesdeHTML } = await import('../shared/pdf-documento.js?v=39')
+    const { temaPDF } = await import('../shared/reporte-estilo.js?v=39')
     const esNum = i => ['money', 'number'].includes(columnas[i].fmt)
     const html = `${await temaPDF()}
       <h2 style="margin:0 0 2px;">Comprobantes de venta</h2>

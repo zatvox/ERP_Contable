@@ -1,22 +1,22 @@
-import { fechaDMY } from '../helpers.js?v=37'
-import { exigirEmpresaDeTrabajo } from '../empresa.js?v=37'
+import { fechaDMY } from '../helpers.js?v=39'
+import { exigirEmpresaDeTrabajo } from '../empresa.js?v=39'
 // ============================================================================
 // ventas/notas.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getLoteById, updateLote, getItemById, addVenta, getVentas, getVentaById, getCuentasCobrarByVenta, updateCuentaCobrar, generarNumeroVenta, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getUbicacionCustomers, getKardexByVenta, addKardexMovimiento, getGuiasDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVentaByVenta, recalcularLoteDesdeBultos, getLoteBultosByLote, reingresarBultosPorNotaCredito, addNotaCreditoVentaDetalle, getNotaCreditoVentaDetalleByNota, getDetalleVentas } from '../supabase-data.js?v=37'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=37'
-import { estaAnulado } from '../anulacion.js?v=37'
-import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=37'
-import { getModuloConfig } from '../config-modulo.js?v=37'
-import { _invalidarCacheVentas } from './anulacion.js?v=37'
-import { _recalcularEstadoDespachoVenta } from './guias-despacho-lista.js?v=37'
-import { _nombreCliente } from './helpers.js?v=37'
-import { _guiaEstaVigente } from './ventas-editar.js?v=37'
-import { renderVentas } from './ventas-lista.js?v=37'
-import { serieDefault, getSerie, siguienteCorrelativo, registrarUsoSerie, seriesDeTipo } from '../series.js?v=37'
+import { getLoteById, updateLote, getItemById, addVenta, getVentas, getVentaById, getCuentasCobrarByVenta, updateCuentaCobrar, generarNumeroVenta, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getUbicacionCustomers, getKardexByVenta, addKardexMovimiento, getGuiasDespachoVenta, updateGuiaDespachoVenta, getDetalleGuiasDespachoVentaByVenta, recalcularLoteDesdeBultos, getLoteBultosByLote, reingresarBultosPorNotaCredito, addNotaCreditoVentaDetalle, getNotaCreditoVentaDetalleByNota, getDetalleVentas } from '../supabase-data.js?v=39'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=39'
+import { estaAnulado } from '../anulacion.js?v=39'
+import { abrirModalNota, TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=39'
+import { getModuloConfig } from '../config-modulo.js?v=39'
+import { _invalidarCacheVentas } from './anulacion.js?v=39'
+import { _recalcularEstadoDespachoVenta } from './guias-despacho-lista.js?v=39'
+import { _nombreCliente } from './helpers.js?v=39'
+import { _guiaEstaVigente } from './ventas-editar.js?v=39'
+import { renderVentas } from './ventas-lista.js?v=39'
+import { serieDefault, getSerie, siguienteCorrelativo, registrarUsoSerie, seriesDeTipo } from '../series.js?v=39'
 // SQL 192 — ND ↔ refinanciación de letras y NC → letras (la deuda no se duplica)
-import { refinSinND, vincularNDaRefin, letrasDeCxC, repartoSugeridoNC, aplicarNCaLetras, saldoCxC, estadoCxC } from '../shared/notas-letras.js?v=37'
+import { refinSinND, vincularNDaRefin, letrasDeCxC, repartoSugeridoNC, aplicarNCaLetras, saldoCxC, estadoCxC } from '../shared/notas-letras.js?v=39'
 
 // ============================================================================
 // NOTAS DE CRÉDITO Y DÉBITO — EMITIDAS AL CLIENTE
@@ -754,9 +754,9 @@ async function _abrirNotaVenta(ventaId, tipoNota) {
         // Si es TOTAL y la factura no tiene guía vigente → preguntar qué pasó con la mercadería.
         if (tipoNota === TIPO_NC) {
           try {
-            const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=37')
+            const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=39')
             await _recalcularEstadoDespachoVenta(ventaId)
-            const { preguntarDespachoNC } = await import('./despacho-nc.js?v=37')
+            const { preguntarDespachoNC } = await import('./despacho-nc.js?v=39')
             await preguntarDespachoNC(ventaId, { alTerminar: () => renderVentas(true) })
           } catch (e) { console.warn('Despacho tras NC:', e.message) }
         }

@@ -2,13 +2,13 @@
 // ventas/reportes.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCustomers, getLotes, getItems, getVentas, getTodosDetalleVentas, getSuppliers, getContactsByType, getCuentasCobrar, getCompras } from '../supabase-data.js?v=37'
-import { filtrarAnuladas } from './anular-correlativo.js?v=37'
-import { estaAnulado } from '../anulacion.js?v=37'
-import { esNota, signoDocumento, nombreTipoComprobante } from '../notas.js?v=37'
-import { cacheado } from '../data-cache.js?v=37'
-import { supabase } from '../supabase-client.js?v=37'
-import { crearReporte, nombreMes } from '../reportes.js?v=37'
+import { getCustomers, getLotes, getItems, getVentas, getTodosDetalleVentas, getSuppliers, getContactsByType, getCuentasCobrar, getCompras } from '../supabase-data.js?v=39'
+import { filtrarAnuladas } from './anular-correlativo.js?v=39'
+import { estaAnulado } from '../anulacion.js?v=39'
+import { esNota, signoDocumento, nombreTipoComprobante } from '../notas.js?v=39'
+import { cacheado } from '../data-cache.js?v=39'
+import { supabase } from '../supabase-client.js?v=39'
+import { crearReporte, nombreMes } from '../reportes.js?v=39'
 
 // ============================================================================
 // REPORTES GERENCIALES DE VENTAS — Fase 2

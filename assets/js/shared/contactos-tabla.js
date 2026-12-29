@@ -7,14 +7,14 @@
 //
 //   montarTablaContactos('card-contactos-clientes', { tabla: 'contactos-clientes', rol: 'cliente', titulo: 'Clientes' })
 // ============================================================================
-import { getContacts, deleteContact, updateContact, tiposDeContacto, ultimoErrorDelete } from '../supabase-data.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { registrarColumnas, colMenuHtml, colStyle, colsVisibles } from '../col-menu.js?v=37'
-import { menuAccionesFila } from '../main.js?v=37'
-import { supabase } from '../supabase-client.js?v=37'
-import { estaAnulado } from '../anulacion.js?v=37'
-import { abrirModalContacto, ROLES_CONTACTO, linkWhatsApp, esLinkMaps, telefonoDe } from './contacto-modal.js?v=37'
-import './importar-maestros.js?v=37'   // expone window.abrirModalImportarMaestros
+import { getContacts, deleteContact, updateContact, tiposDeContacto, ultimoErrorDelete } from '../supabase-data.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { registrarColumnas, colMenuHtml, colStyle, colsVisibles } from '../col-menu.js?v=39'
+import { menuAccionesFila } from '../main.js?v=39'
+import { supabase } from '../supabase-client.js?v=39'
+import { estaAnulado } from '../anulacion.js?v=39'
+import { abrirModalContacto, ROLES_CONTACTO, linkWhatsApp, esLinkMaps, telefonoDe } from './contacto-modal.js?v=39'
+import './importar-maestros.js?v=39'   // expone window.abrirModalImportarMaestros
 
 const POR_PAGINA = 50
 const _inst = {}   // instId → { opts, f: filtros, sort, pagina, lista }
@@ -332,7 +332,7 @@ async function _exportar(id) {
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: cols.length - 1 } }) }
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, st.opts.titulo.slice(0, 31))
-    await (await import('./reporte-estilo.js?v=37')).escribirLibroXLSX(XLSX, wb, `${nombre}.xlsx`)
+    await (await import('./reporte-estilo.js?v=39')).escribirLibroXLSX(XLSX, wb, `${nombre}.xlsx`)
   } catch (e) {
     console.warn('SheetJS no cargó, exporto CSV:', e)
     const csv = aoa.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n')

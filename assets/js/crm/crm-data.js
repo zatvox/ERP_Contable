@@ -1,5 +1,5 @@
 // CAPA 1 · DATOS — todo acceso a Supabase del módulo CRM. Sin HTML aquí.
-import { supabase } from '../supabase-client.js?v=37'
+import { supabase } from '../supabase-client.js?v=39'
 
 const q = async (p) => { const { data, error } = await p; if (error) throw new Error(error.message); return data }
 export const rpc = (fn, args) => q(supabase.rpc(fn, args))

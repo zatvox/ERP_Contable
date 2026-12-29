@@ -22,11 +22,11 @@
 //   4. EL ÁRBOL SE ARMA POR codigo_padre, no por el largo del código. Es lo que
 //      permite que la clase 9 (correlativo de 2 y 3 dígitos) cuelgue bien.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=37'
-import { empresasDisponibles } from '../empresa.js?v=37'
-import { showToast } from '../helpers.js?v=37'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=37'
-import { mapearColumnas } from './importar-plan.js?v=37'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=39'
+import { empresasDisponibles } from '../empresa.js?v=39'
+import { showToast } from '../helpers.js?v=39'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=39'
+import { mapearColumnas } from './importar-plan.js?v=39'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -40,6 +40,24 @@ let _obs = []            // observaciones recalculadas
 // el nivel lo abriría, y lo que se abrió a mano aunque el nivel lo cerraría.
 // Con uno solo, la flecha de una cuenta por debajo del nivel elegido no podía
 // abrirse nunca.
+/**
+ * Los 9 elementos del PCGE. El plan tiene que traerlos como cuentas de 1 dígito
+ * para que el árbol tenga su nivel 1 y las cuentas de 2 dígitos se agrupen.
+ * Acá solo se usan para explicar la observación: las filas las trae el archivo,
+ * el sistema no las inventa.
+ */
+export const ELEMENTOS_PCGE = {
+  '1': 'ACTIVO DISPONIBLE Y EXIGIBLE',
+  '2': 'ACTIVO REALIZABLE',
+  '3': 'ACTIVO INMOVILIZADO',
+  '4': 'PASIVO',
+  '5': 'PATRIMONIO',
+  '6': 'GASTOS POR NATURALEZA',
+  '7': 'INGRESOS POR NATURALEZA',
+  '8': 'SALDOS INTERMEDIARIOS DE GESTIÓN Y DETERMINACIÓN DEL RESULTADO DEL EJERCICIO',
+  '9': 'GASTOS POR CATEGORÍA'
+}
+
 let _colapsados = new Set()
 let _abiertos = new Set()
 
@@ -64,6 +82,8 @@ export const REGLAS = [
   { id:'invade_grupo',       etiqueta:'El código invade otro grupo',         gravedad:'bloquea' },
   { id:'padre_inexistente',  etiqueta:'El padre no existe en el plan',       gravedad:'bloquea' },
   { id:'sin_padre',          etiqueta:'Cuenta sin padre',                    gravedad:'bloquea' },
+  { id:'falta_elemento',     etiqueta:'Falta el elemento de 1 dígito',       gravedad:'bloquea' },
+  { id:'salto_de_nivel',     etiqueta:'Falta el nivel intermedio',           gravedad:'bloquea' },
   { id:'destino_inexistente',etiqueta:'Cuenta de destino que no existe',     gravedad:'bloquea' },
   { id:'destino_desalineado',etiqueta:'El destino apunta a otra cuenta',     gravedad:'bloquea' },
   { id:'debe_sin_haber',     etiqueta:'Tiene Debe pero no Haber',            gravedad:'bloquea' },
@@ -118,14 +138,52 @@ export function detectarObservaciones(filas) {
     // Un padre declarado que no existe se marca siempre, aunque la cuenta sea
     // de 2 dígitos: si 66 elementos son raíz y 11 dicen colgar de un elemento
     // que no está en el plan, el árbol trata igual a cuentas del mismo nivel.
-    if (f.codigo_padre && !existe(f.codigo_padre)) {
-      add(f, 'padre_inexistente',
-        `${f.codigo} cuelga de ${f.codigo_padre}, que no está en el plan. ` +
-        'O se agrega esa cuenta, o esta queda como raíz dejando el padre vacío.', 'codigo_padre')
-    } else if (f.codigo.length > 2) {
-      if (!f.codigo_padre) {
+    // La regla es la misma en todos los niveles: toda cuenta que no sea un
+    // elemento declara un padre, ese padre existe, y está exactamente un nivel
+    // más arriba. Las de 2 dígitos no son la excepción: su padre es el elemento.
+    if (f.codigo.length > 1 && !f.codigo_padre) {
+      if (f.codigo.length === 2) {
+        const el = f.codigo[0]
+        add(f, 'falta_elemento',
+          `${f.codigo} no cuelga de ningún elemento. Debería colgar de ${el} ` +
+          `("${ELEMENTOS_PCGE[el] || 'elemento ' + el}"), que tiene que estar en el plan como cuenta de 1 dígito.`,
+          'codigo_padre')
+      } else {
         add(f, 'sin_padre', `${f.codigo} no declara de qué cuenta cuelga.`, 'codigo_padre')
-      } else if (!f.codigo.startsWith(f.codigo_padre)) {
+      }
+    } else if (f.codigo_padre && !existe(f.codigo_padre)) {
+      if (f.codigo_padre.length === 1) {
+        add(f, 'falta_elemento',
+          `${f.codigo} cuelga del elemento ${f.codigo_padre} ` +
+          `("${ELEMENTOS_PCGE[f.codigo_padre] || 'elemento ' + f.codigo_padre}"), que no está en el plan. ` +
+          'Los 9 elementos tienen que venir como cuentas de 1 dígito.', 'codigo_padre')
+      } else {
+        add(f, 'padre_inexistente',
+          `${f.codigo} cuelga de ${f.codigo_padre}, que no está en el plan.`, 'codigo_padre')
+      }
+    } else if (f.codigo_padre) {
+      // Entre una cuenta y su padre no puede faltar un nivel: si falta, el
+      // grupo intermedio no existe y nadie suma los subtotales de ese tramo.
+      const nPadre = porCodigo.get(f.codigo_padre)[0].nivel || f.codigo_padre.length
+      const nHijo = f.nivel || f.codigo.length
+      if (nHijo - nPadre > 1) {
+        // Dos casos distintos con el mismo síntoma: o el nivel intermedio no
+        // existe y hay que crearlo, o existe y lo que está mal es el padre
+        // declarado. Decirlo mal manda a crear una cuenta que ya está.
+        const medio = f.codigo.slice(0, nPadre + 1)
+        if (existe(medio)) {
+          add(f, 'salto_de_nivel',
+            `${f.codigo} (nivel ${nHijo}) cuelga de ${f.codigo_padre} (nivel ${nPadre}) salteándose un nivel. ` +
+            `${medio} ("${nombreDe(medio)}") ya está en el plan: el padre de ${f.codigo} debería ser ${medio}.`,
+            'codigo_padre')
+        } else {
+          add(f, 'salto_de_nivel',
+            `${f.codigo} (nivel ${nHijo}) cuelga de ${f.codigo_padre} (nivel ${nPadre}): falta el nivel ${nPadre + 1} ` +
+            `en el medio. Hay que crear ${medio} para que el tramo tenga su agrupación y su subtotal.`,
+            'codigo_padre')
+        }
+      }
+      if (f.codigo.length > 2 && !f.codigo.startsWith(f.codigo_padre)) {
         // El código dice una cosa y el padre otra. Solo molesta cuando el
         // prefijo que sugiere el código EXISTE como cuenta: ahí el código está
         // ocupando un lugar que ya es de otro grupo. Si no existe, es una
@@ -445,49 +503,269 @@ export async function guardarCampo(filaId, campo, valor, derivados = {}, reapunt
 }
 
 // ════════════════════════════════════════════════════════════════════════════
+// 4b · ALTAS — crear las cuentas de agrupación que falten
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Inserta una cuenta nueva en la revisión. El padre se deduce del ancestro más
+ * cercano que exista, pero se puede forzar. No ordena nada: el árbol se arma
+ * por código, así que la cuenta cae sola en su lugar.
+ */
+export async function crearCuenta({ codigo, nombre, codigo_padre = null, empresaId, fila = null, nota = null }) {
+  const cod = String(codigo).trim()
+  if (!/^\d+$/.test(cod)) throw new Error('El código solo puede tener dígitos.')
+  if (!String(nombre || '').trim()) throw new Error('La cuenta necesita un nombre.')
+
+  const filas = await cargarRevision(empresaId)
+  if (filas.some(f => f.codigo === cod)) throw new Error(`${cod} ya existe en la revisión.`)
+
+  let padre = codigo_padre
+  if (padre == null && cod.length > 1) {
+    const S = new Set(filas.map(f => f.codigo))
+    for (let n = cod.length - 1; n >= 1; n--) if (S.has(cod.slice(0, n))) { padre = cod.slice(0, n); break }
+  }
+
+  // `fila` solo sirve para ubicar el origen en el Excel. Se le da la de la
+  // primera cuenta que va a colgar de esta, para que en cualquier listado por
+  // fila quede junto a las suyas y no al final de todo.
+  if (fila == null) {
+    const hijos = filas.filter(f => f.codigo.startsWith(cod) && f.codigo !== cod && f.fila != null)
+    fila = hijos.length ? Math.min(...hijos.map(f => f.fila)) : null
+  }
+
+  const { error } = await supabase.from('plan_cuentas_revision').insert([{
+    empresa_id: empresaId, codigo: cod, nivel: cod.length, codigo_padre: padre,
+    nombre: String(nombre).trim(), fila,
+    nota: nota || 'Creada desde el modo revisión.'
+  }])
+  if (error) throw new Error(error.message)
+  return { codigo: cod, codigo_padre: padre }
+}
+
+/**
+ * Crea los elementos del PCGE que falten y reapunta a ellos las cuentas de 2
+ * dígitos. Es la única alta que el sistema hace por su cuenta, porque los 9
+ * elementos no son criterio contable de nadie: están fijados por la norma.
+ */
+export async function crearElementosFaltantes(empresaId) {
+  const filas = await cargarRevision(empresaId)
+  const S = new Set(filas.map(f => f.codigo))
+
+  // Qué elementos hacen falta: los primeros dígitos de las cuentas de 2 que no
+  // están como cuenta de 1 dígito.
+  const necesarios = [...new Set(filas.filter(f => f.codigo.length === 2).map(f => f.codigo[0]))]
+    .filter(d => !S.has(d)).sort()
+  if (!necesarios.length) return { creados: [], reapuntadas: 0 }
+
+  const nuevos = necesarios.map(d => {
+    const hijos = filas.filter(f => f.codigo.length === 2 && f.codigo[0] === d && f.fila != null)
+    return {
+      empresa_id: empresaId, codigo: d, nivel: 1, codigo_padre: null,
+      nombre: ELEMENTOS_PCGE[d] || `ELEMENTO ${d}`,
+      categoria_elemento: Number(d) <= 5 ? 'Balance' : 'Resultado',
+      fila: hijos.length ? Math.min(...hijos.map(f => f.fila)) : null,
+      nota: 'Elemento del PCGE agregado desde el modo revisión: no venía en el archivo.'
+    }
+  })
+  const { error } = await supabase.from('plan_cuentas_revision').insert(nuevos)
+  if (error) throw new Error('Al crear los elementos: ' + error.message)
+
+  // Reapuntar las de 2 dígitos que no tenían padre o lo tenían mal
+  let reapuntadas = 0
+  for (const d of necesarios) {
+    const ids = filas.filter(f => f.codigo.length === 2 && f.codigo[0] === d && f.codigo_padre !== d).map(f => f.id)
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error: e2 } = await supabase.from('plan_cuentas_revision')
+        .update({ codigo_padre: d }).in('id', ids.slice(i, i + 200))
+      if (e2) throw new Error('Al reapuntar las cuentas de 2 dígitos: ' + e2.message)
+    }
+    reapuntadas += ids.length
+  }
+  return { creados: necesarios, reapuntadas }
+}
+
+/**
+ * Reapunta las cuentas que se saltean un nivel cuyo nivel intermedio SÍ existe.
+ * Solo esas: si el intermedio no está, hay que crearlo primero y eso es una
+ * decisión con nombre y criterio, no un automatismo.
+ */
+export async function reapuntarSaltosDeNivel(empresaId) {
+  const filas = await cargarRevision(empresaId)
+  const porCodigo = new Map()
+  for (const f of filas) if (!porCodigo.has(f.codigo)) porCodigo.set(f.codigo, f)
+
+  const cambios = []
+  for (const f of filas) {
+    if (!f.codigo_padre || !porCodigo.has(f.codigo_padre)) continue
+    const nPadre = porCodigo.get(f.codigo_padre).nivel || f.codigo_padre.length
+    const nHijo = f.nivel || f.codigo.length
+    if (nHijo - nPadre <= 1) continue
+    const medio = f.codigo.slice(0, nPadre + 1)
+    if (porCodigo.has(medio)) cambios.push({ id: f.id, codigo: f.codigo, de: f.codigo_padre, a: medio })
+  }
+  for (const c of cambios) {
+    const { error } = await supabase.from('plan_cuentas_revision')
+      .update({ codigo_padre: c.a }).eq('id', c.id)
+    if (error) throw new Error(`Al reapuntar ${c.codigo}: ${error.message}`)
+  }
+  return cambios
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 4c · BAJAS Y ARREGLOS EN BLOQUE
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Qué se rompe si se borra esta cuenta. Se consulta ANTES de borrar para que
+ * la confirmación diga qué queda colgando, en vez de descubrirlo después.
+ */
+export function impactoDeBorrar(fila, filas) {
+  return {
+    hijos:   filas.filter(f => f.id !== fila.id && f.codigo_padre === fila.codigo),
+    destino: filas.filter(f => f.id !== fila.id &&
+      (f.cuenta_destino_debe === fila.codigo || f.cuenta_destino_haber === fila.codigo))
+  }
+}
+
+/**
+ * Borra una cuenta de la REVISIÓN. Acá sí se borra de verdad, al revés que en
+ * plan_cuentas: la revisión es un borrador, y una cuenta que no debería existir
+ * tiene que poder desaparecer. El plan oficial no se toca.
+ */
+export async function eliminarCuenta(filaId, empresaId) {
+  const filas = await cargarRevision(empresaId)
+  const fila = filas.find(f => f.id === filaId)
+  if (!fila) throw new Error('Esa cuenta ya no está en la revisión.')
+
+  const imp = impactoDeBorrar(fila, filas)
+  if (imp.hijos.length) {
+    throw new Error(
+      `${fila.codigo} tiene ${imp.hijos.length} cuenta(s) colgando (${imp.hijos.slice(0, 3).map(f => f.codigo).join(', ')}` +
+      `${imp.hijos.length > 3 ? '…' : ''}). Primero hay que reapuntarlas o borrarlas.`)
+  }
+  const { error } = await supabase.from('plan_cuentas_revision').delete().eq('id', filaId)
+  if (error) throw new Error(error.message)
+
+  // Las que la usaban como destino quedan apuntando al vacío: se limpia el
+  // destino para que la observación diga "falta el destino" y no "apunta a una
+  // cuenta que no existe", que mandaría a buscar un código ya borrado.
+  for (const f of imp.destino) {
+    const parche = {}
+    if (f.cuenta_destino_debe === fila.codigo)  { parche.cuenta_destino_debe = null;  parche.denominacion_debe = null }
+    if (f.cuenta_destino_haber === fila.codigo) { parche.cuenta_destino_haber = null; parche.denominacion_haber = null }
+    await supabase.from('plan_cuentas_revision').update(parche).eq('id', f.id)
+  }
+  return { codigo: fila.codigo, destinoLimpiado: imp.destino.length }
+}
+
+/**
+ * Copia el nombre real de la cuenta de destino sobre la denominación escrita a
+ * medias. SOLO donde el código apunta bien y el texto es un recorte del nombre
+ * real: si no se parecen, el código puede estar mal y eso lo decide una persona.
+ */
+export async function corregirDenominacionesDestino(empresaId) {
+  const filas = await cargarRevision(empresaId)
+  const porCodigo = new Map()
+  for (const f of filas) if (!porCodigo.has(f.codigo)) porCodigo.set(f.codigo, f)
+
+  const cambios = []
+  for (const f of filas) {
+    const parche = {}
+    for (const [cod, den, campo] of [
+      [f.cuenta_destino_debe,  f.denominacion_debe,  'denominacion_debe'],
+      [f.cuenta_destino_haber, f.denominacion_haber, 'denominacion_haber']
+    ]) {
+      if (!cod || !den || !porCodigo.has(cod)) continue
+      const real = porCodigo.get(cod).nombre
+      const a = norm(real), b = norm(den)
+      if (a === b) continue
+      if (a.startsWith(b) || b.startsWith(a)) parche[campo] = real
+    }
+    if (Object.keys(parche).length) cambios.push({ id: f.id, codigo: f.codigo, parche })
+  }
+  for (let i = 0; i < cambios.length; i++) {
+    const { error } = await supabase.from('plan_cuentas_revision')
+      .update(cambios[i].parche).eq('id', cambios[i].id)
+    if (error) throw new Error(`Al corregir ${cambios[i].codigo}: ${error.message}`)
+  }
+  return cambios.length
+}
+
+// ════════════════════════════════════════════════════════════════════════════
 // 5 · LA PANTALLA
 // ════════════════════════════════════════════════════════════════════════════
 
 const _CSS = `
-.pr-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border,#2a3344)}
-.pr-niveles{display:flex;gap:4px}
-.pr-niveles button{min-width:30px;padding:3px 8px;border-radius:6px;border:1px solid var(--border,#2a3344);
-  background:transparent;color:inherit;cursor:pointer;font-size:calc(12px * var(--font-scale,1))}
-.pr-niveles button.on{background:var(--accent,#3b82f6);color:#fff;border-color:transparent}
-.pr-estado{margin-left:auto;display:flex;gap:8px;align-items:center}
-.pr-pill{padding:3px 10px;border-radius:999px;font-size:calc(11px * var(--font-scale,1));font-weight:600}
+/* El encabezado de la card es la barra de trabajo del editor. Una sola línea:
+   contexto (empresa, nivel) a la izquierda, estado y acciones a la derecha. */
+#pr-head{display:flex;align-items:center;gap:14px;flex:1;min-width:0;flex-wrap:wrap}
+#pr-head .pr-sel{flex:0 0 auto;width:auto;min-width:110px;max-width:190px;
+  background:var(--bg-tertiary,#222a3a);color:inherit;border:1px solid var(--border-color,#2a3344);
+  border-radius:7px;padding:5px 9px;font-size:calc(12.5px * var(--font-scale,1));font-weight:600}
+.pr-grupo{display:flex;align-items:center;gap:7px}
+.pr-grupo > .pr-lbl{font-size:calc(11px * var(--font-scale,1));color:var(--text-secondary,#8b97ad);
+  text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.pr-niveles{display:flex;gap:2px;background:var(--bg-tertiary,#222a3a);padding:2px;border-radius:8px}
+.pr-niveles button{min-width:26px;padding:3px 7px;border-radius:6px;border:0;background:transparent;
+  color:var(--text-secondary,#8b97ad);cursor:pointer;font-size:calc(12px * var(--font-scale,1));
+  font-weight:600;line-height:1.5;transition:background .12s,color .12s}
+.pr-niveles button:hover{color:var(--text-primary,#e6ebf5)}
+.pr-niveles button.on{background:var(--primary-color,#3b82f6);color:#fff}
+.pr-estado{display:flex;gap:7px;align-items:center;margin-left:auto}
+.pr-cuenta{font-size:calc(11.5px * var(--font-scale,1));color:var(--text-secondary,#8b97ad);white-space:nowrap}
+.pr-pill{padding:3px 10px;border-radius:999px;font-size:calc(11px * var(--font-scale,1));
+  font-weight:600;white-space:nowrap}
 .pr-pill.ok{background:#14532d;color:#bbf7d0}
 .pr-pill.mal{background:#7f1d1d;color:#fecaca}
 .pr-pill.avisa{background:#78350f;color:#fde68a}
-.pr-wrap{max-height:62vh;overflow:auto;padding:0 14px}
-.pr-tabla{width:100%;border-collapse:collapse;font-size:calc(12px * var(--font-scale,1))}
-.pr-tabla th{position:sticky;top:0;background:var(--bg-2,#1b2231);z-index:2;text-align:left;
-  padding:7px 8px;border-bottom:1px solid var(--border,#2a3344);font-weight:600}
-.pr-tabla td{padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
-.pr-tabla tr.pr-n2{font-weight:700}
+
+/* La tabla toma todo el ancho de la card: el margen lateral se lo quedaba el
+   contenedor, no la tabla. */
+.pc-revision #pc-salida{padding:0 !important}
+.pr-wrap{max-height:66vh;overflow:auto;border:1px solid var(--border-color,#2a3344);border-radius:9px}
+.pr-tabla{width:100%;border-collapse:collapse;font-size:calc(11.5px * var(--font-scale,1))}
+/* El ERP fija la altura de fila con body.densidad-normal th/td (0,2,1). El
+   árbol necesita más filas a la vista que una tabla operativa, así que le gana
+   con body .pr-tabla (0,3,1) — acotado a esta tabla, sin tocar el resto. */
+body .pr-tabla thead th{position:sticky;top:0;background:var(--bg-secondary,#1b2231);z-index:2;
+  text-align:left;padding:6px 7px;border-bottom:1px solid var(--border-color,#2a3344);font-weight:600;
+  font-size:calc(10px * var(--font-scale,1));text-transform:uppercase;letter-spacing:.3px;
+  color:var(--text-secondary,#8b97ad);white-space:nowrap;line-height:1.4}
+body .pr-tabla tbody td{padding:3px 7px;border-bottom:1px solid rgba(255,255,255,.035);
+  vertical-align:middle;line-height:1.45;font-size:calc(11.5px * var(--font-scale,1))}
+.pr-tabla tr.pr-n1 > td{font-weight:700}
+.pr-tabla tr.pr-n2 > td{font-weight:600}
 .pr-tabla tr.pr-mal{background:rgba(220,38,38,.10)}
 .pr-tabla tr.pr-avisa{background:rgba(245,158,11,.08)}
-.pr-tabla tr:hover{background:rgba(255,255,255,.04)}
+.pr-tabla tr:hover{background:rgba(255,255,255,.045)}
 .pr-cod{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
-.pr-tog{cursor:pointer;user-select:none;display:inline-block;width:14px;opacity:.65}
-.pr-sub{opacity:.6;font-size:calc(11px * var(--font-scale,1));white-space:nowrap}
-.pr-edit{cursor:text;border-bottom:1px dashed transparent;padding:1px 3px;border-radius:3px}
-.pr-edit:hover{border-bottom-color:var(--accent,#3b82f6);background:rgba(59,130,246,.10)}
-.pr-edit input{width:100%;background:var(--bg-1,#0f1522);color:inherit;border:1px solid var(--accent,#3b82f6);
-  border-radius:4px;padding:2px 5px;font:inherit}
-.pr-chip{display:inline-block;padding:1px 6px;border-radius:4px;font-size:calc(10px * var(--font-scale,1));
-  margin-left:5px;background:#7f1d1d;color:#fecaca;cursor:help}
+.pr-tog{cursor:pointer;user-select:none;display:inline-block;width:13px;opacity:.5}
+.pr-tog:hover{opacity:1}
+.pr-sub{opacity:.55;font-size:calc(10.5px * var(--font-scale,1));white-space:nowrap}
+.pr-edit{cursor:text;border-bottom:1px dashed transparent;padding:0 3px;border-radius:3px}
+.pr-edit:hover{border-bottom-color:var(--primary-color,#3b82f6);background:rgba(59,130,246,.10)}
+.pr-edit input{width:100%;background:var(--bg-primary,#0f1522);color:inherit;
+  border:1px solid var(--primary-color,#3b82f6);border-radius:4px;padding:1px 5px;font:inherit}
+.pr-chip{display:inline-block;padding:0 5px;border-radius:4px;font-size:calc(9.5px * var(--font-scale,1));
+  margin-left:5px;background:#7f1d1d;color:#fecaca;cursor:help;font-weight:700}
 .pr-chip.avisa{background:#78350f;color:#fde68a}
-.pr-obs{padding:10px 14px;max-height:30vh;overflow:auto}
-.pr-obs .it{padding:6px 9px;border-left:3px solid #dc2626;background:rgba(220,38,38,.07);
-  margin-bottom:5px;border-radius:0 5px 5px 0;cursor:pointer}
+.pr-del{opacity:0;cursor:pointer;color:#f87171;padding:0 5px;border-radius:4px;font-weight:700;
+  transition:opacity .12s}
+.pr-tabla tr:hover .pr-del{opacity:.7}
+.pr-del:hover{opacity:1 !important;background:rgba(220,38,38,.18)}
+
+.pr-obs{padding:9px 0 0;max-height:26vh;overflow:auto}
+.pr-obs .it{padding:5px 9px;border-left:3px solid #dc2626;background:rgba(220,38,38,.07);
+  margin-bottom:4px;border-radius:0 5px 5px 0;cursor:pointer;font-size:calc(11.5px * var(--font-scale,1))}
 .pr-obs .it.avisa{border-left-color:#f59e0b;background:rgba(245,158,11,.07)}
 .pr-obs .it:hover{background:rgba(255,255,255,.07)}
 .pr-obs .it b{font-family:ui-monospace,Menlo,Consolas,monospace}
-.pr-conf{background:var(--bg-2,#1b2231);border:1px solid var(--accent,#3b82f6);border-radius:8px;
-  padding:11px 13px;margin:8px 0}
+.pr-obs-tit{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-weight:600;
+  font-size:calc(12px * var(--font-scale,1))}
+.pr-conf{background:var(--bg-secondary,#1b2231);border:1px solid var(--primary-color,#3b82f6);
+  border-radius:8px;padding:10px 13px;margin:8px 0}
 .pr-conf .ac{display:flex;gap:8px;margin-top:9px}
-.pr-foco{outline:2px solid var(--accent,#3b82f6);outline-offset:-2px}
+.pr-foco{outline:2px solid var(--primary-color,#3b82f6);outline-offset:-2px}
 `
 
 function _pill(obs) {
@@ -502,7 +780,7 @@ function _filaHTML(n, obsPorId, nivelVisible, abierto) {
   const o = obsPorId.get(f.id) || []
   const bloquea = o.some(x => x.gravedad === 'bloquea')
   const clase = bloquea ? 'pr-mal' : (o.length ? 'pr-avisa' : '')
-  const sangria = (Math.max(0, (f.nivel || f.codigo.length) - 2)) * 15
+  const sangria = (Math.max(0, (f.nivel || f.codigo.length) - 1)) * 13
   const tog = n.hijos.length
     ? `<span class="pr-tog" data-tog="${f.id}" title="${abierto ? 'Plegar' : 'Desplegar'} ${n.hijos.length} cuenta(s)">${abierto ? '▾' : '▸'}</span>`
     : '<span class="pr-tog"></span>'
@@ -513,13 +791,14 @@ function _filaHTML(n, obsPorId, nivelVisible, abierto) {
 
   return `<tr data-id="${f.id}" data-nivel="${f.nivel || f.codigo.length}" class="${clase} pr-n${f.nivel || f.codigo.length}"
             style="${nivelVisible ? '' : 'display:none'}">
-    <td style="padding-left:${6 + sangria}px" class="pr-cod">${tog} ${ed('codigo', f.codigo)}${chips}</td>
+    <td style="padding-left:${7 + sangria}px" class="pr-cod">${tog} ${ed('codigo', f.codigo)}${chips}</td>
     <td>${ed('nombre', f.nombre)}</td>
     <td class="pr-cod">${ed('codigo_padre', f.codigo_padre)}</td>
     <td>${ed('moneda', f.moneda)}</td>
     <td class="pr-cod">${ed('cuenta_destino_debe', f.cuenta_destino_debe)}</td>
     <td class="pr-cod">${ed('cuenta_destino_haber', f.cuenta_destino_haber)}</td>
     <td class="pr-sub">${n.cuentas ? n.cuentas + ' ctas' : ''}${n.obs ? ' · ' + n.obs + ' obs' : ''}</td>
+    <td style="width:28px"><span class="pr-del" data-del="${f.id}" title="Quitar ${esc(f.codigo)} de la revisión">✕</span></td>
   </tr>`
 }
 
@@ -555,10 +834,18 @@ function _panelObs(cont, obs) {
     if (!porTipo.has(o.tipo)) porTipo.set(o.tipo, [])
     porTipo.get(o.tipo).push(o)
   }
+  // Algunas observaciones se pueden resolver en bloque, pero solo donde la
+  // respuesta no es criterio de nadie: los 9 elementos los fija la norma.
+  const ACCION = {
+    falta_elemento: { id: 'pr-crear-elementos', texto: '✚ Crear los elementos que faltan' },
+    salto_de_nivel:   { id: 'pr-reapuntar', texto: '↳ Reapuntar las que ya tienen su nivel' },
+    nombre_recortado: { id: 'pr-nombres',   texto: '✎ Tomar el nombre real de la cuenta' }
+  }
   cont.innerHTML = [...porTipo.entries()].map(([tipo, lista]) => `
     <div style="margin-bottom:9px">
-      <div style="font-weight:600;margin-bottom:4px">
-        ${esc(ETIQUETA[tipo] || tipo)} <span class="pr-sub">· ${lista.length}</span>
+      <div class="pr-obs-tit">
+        <span>${esc(ETIQUETA[tipo] || tipo)}</span><span class="pr-sub">${lista.length}</span>
+        ${ACCION[tipo] ? `<button class="btn btn-small" id="${ACCION[tipo].id}">${ACCION[tipo].texto}</button>` : ''}
       </div>
       ${lista.slice(0, 40).map(o => `
         <div class="it ${o.gravedad === 'bloquea' ? '' : 'avisa'}" data-ir="${o.id}">
@@ -597,54 +884,76 @@ function _confirmar({ fila, campo, antes, despues, aviso, reapuntar }) {
   })
 }
 
-export async function renderRevisionPlan(host) {
+export async function renderRevisionPlan(host, cabecera = null) {
   if (!document.getElementById('pr-css')) {
     const st = document.createElement('style'); st.id = 'pr-css'; st.textContent = _CSS; document.head.appendChild(st)
   }
   const empresas = empresasDisponibles() || []
   _empresaId = _empresaId || empresaTrabajoCtx() || empresas[0]?.id
 
-  host.innerHTML = `
-    <div class="pr-barra">
-      <div><label class="pr-sub">Empresa</label><br>
-        <select id="pr-emp">${empresas.map(e =>
-          `<option value="${e.id}" ${e.id === _empresaId ? 'selected' : ''}>${esc(e.nombre_comercial || e.codigo)}</option>`).join('')}</select>
-      </div>
-      <div><label class="pr-sub">Mostrar hasta el nivel</label><br>
-        <div class="pr-niveles" id="pr-niv">${[1,2,3,4,5,6,7].map(n =>
-          `<button type="button" data-n="${n}" class="${n === 7 ? 'on' : ''}"
-             title="Abrir el árbol hasta el nivel ${n}. Las flechas de cada cuenta mandan sobre esto.">${n}</button>`).join('')}</div>
-      </div>
-      <button class="btn btn-small" id="pr-cargar">📥 Cargar Excel a revisión</button>
-      <button class="btn btn-small" id="pr-recargar">↻ Revalidar</button>
-      <div class="pr-estado" id="pr-estado"></div>
+  // La barra va en el encabezado de la card cuando hay dónde ponerla; si no,
+  // encabeza la propia salida. Así el editor funciona igual suelto.
+  const cab = cabecera || host
+  cab.innerHTML = `
+    <select id="pr-emp" class="pr-sel" title="Empresa cuyo plan se está revisando">${empresas.map(e =>
+      `<option value="${e.id}" ${e.id === _empresaId ? 'selected' : ''}>${esc(e.nombre_comercial || e.codigo)}</option>`).join('')}</select>
+    <div class="pr-grupo">
+      <span class="pr-lbl">Nivel</span>
+      <div class="pr-niveles" id="pr-niv">${[1,2,3,4,5,6,7].map(n =>
+        `<button type="button" data-n="${n}" class="${n === 7 ? 'on' : ''}"
+           title="Abrir el árbol hasta el nivel ${n}. Las flechas de cada cuenta mandan sobre esto.">${n}</button>`).join('')}</div>
     </div>
-    <div id="pr-confirm" style="padding:0 14px"></div>
+    <div class="pr-estado" id="pr-estado"></div>
+    <button class="btn btn-small" id="pr-nueva" title="Crear una cuenta que falta en el plan">+ Nueva cuenta</button>
+    <div class="col-menu" id="pr-menu">
+      <button type="button" class="card-menu-btn" id="pr-menu-btn" title="Más acciones">⋮</button>
+      <div class="col-menu-dropdown" id="pr-menu-dd">
+        <label id="pr-cargar" style="cursor:pointer">📥 Cargar Excel a revisión</label>
+        <label id="pr-recargar" style="cursor:pointer">↻ Revalidar</label>
+      </div>
+    </div>`
+
+  host.innerHTML = `
+    <div id="pr-confirm"></div>
     <div class="pr-wrap">
       <table class="pr-tabla">
         <thead><tr>
-          <th style="min-width:190px">Código</th><th style="min-width:240px">Nombre</th>
-          <th>Padre</th><th>Moneda</th><th>Destino Debe</th><th>Destino Haber</th><th>Cuelgan</th>
+          <th style="min-width:170px">Código</th><th style="width:100%">Nombre</th>
+          <th>Padre</th><th>Moneda</th><th>Destino Debe</th><th>Destino Haber</th><th>Cuelgan</th><th></th>
         </tr></thead>
-        <tbody id="pr-body"><tr><td colspan="7" class="reporte-vacio">Cargando…</td></tr></tbody>
+        <tbody id="pr-body"><tr><td colspan="8" class="reporte-vacio">Cargando…</td></tr></tbody>
       </table>
     </div>
-    <div style="padding:10px 14px 0;font-weight:600;border-top:1px solid var(--border,#2a3344)">Observaciones</div>
+    <div style="padding:11px 0 0;font-weight:600;border-top:1px solid var(--border-color,#2a3344);margin-top:11px">Observaciones</div>
     <div class="pr-obs" id="pr-obsp"></div>
     <input type="file" id="pr-file" accept=".xlsx,.xls" style="display:none">`
 
   const body = host.querySelector('#pr-body')
-  const estado = host.querySelector('#pr-estado')
+  const estado = cab.querySelector('#pr-estado')
   const obsp = host.querySelector('#pr-obsp')
+
+  // El menú ⋮ se cierra al hacer clic afuera: un solo listener por página,
+  // como el resto de los menús del sistema.
+  const menu = cab.querySelector('#pr-menu')
+  cab.querySelector('#pr-menu-btn').addEventListener('click', ev => {
+    ev.stopPropagation(); menu.classList.toggle('open')
+  })
+  if (!window._prMenuListener) {
+    window._prMenuListener = true
+    document.addEventListener('click', ev => {
+      const m = document.getElementById('pr-menu')
+      if (m && !m.contains(ev.target)) m.classList.remove('open')
+    })
+  }
   let nivelApertura = 7
 
   const refrescar = async (releer = true) => {
     if (releer) {
-      body.innerHTML = '<tr><td colspan="7" class="reporte-vacio">Cargando…</td></tr>'
+      body.innerHTML = '<tr><td colspan="8" class="reporte-vacio">Cargando…</td></tr>'
       _filas = await cargarRevision(_empresaId)
     }
     if (!_filas.length) {
-      body.innerHTML = '<tr><td colspan="7" class="reporte-vacio">No hay ningún plan en revisión para esta empresa. Cargá el Excel para empezar.</td></tr>'
+      body.innerHTML = '<tr><td colspan="8" class="reporte-vacio">No hay ningún plan en revisión para esta empresa. Cargá el Excel para empezar.</td></tr>'
       estado.innerHTML = ''; obsp.innerHTML = ''; return
     }
     _obs = detectarObservaciones(_filas)
@@ -652,31 +961,31 @@ export async function renderRevisionPlan(host) {
     _pintar(body, raices, _obs, nivelApertura)
     _panelObs(obsp, _obs)
     const b = bloqueantes(_obs).length
-    estado.innerHTML = `<span class="pr-sub">${_filas.length} cuentas</span> ${_pill(_obs)}
+    estado.innerHTML = `<span class="pr-cuenta">${_filas.length.toLocaleString('es-PE')} cuentas</span>${_pill(_obs)}
       <button class="btn btn-small ${b ? '' : 'btn-primary'}" id="pr-conciliar" ${b ? 'disabled' : ''}
         title="${b ? 'Quedan ' + b + ' observación(es) que bloquean' : 'Aplicar el plan al sistema'}">
         ${b ? '🔒 Bloqueado' : '✓ Conciliar y aplicar'}</button>`
   }
 
   // ── cambiar de empresa ───────────────────────────────────────────────────
-  host.querySelector('#pr-emp').addEventListener('change', e => {
+  cab.querySelector('#pr-emp').addEventListener('change', e => {
     _empresaId = Number(e.target.value); _colapsados.clear(); _abiertos.clear(); refrescar()
   })
 
   // ── nivel máximo visible ─────────────────────────────────────────────────
-  host.querySelectorAll('#pr-niv button').forEach(b => b.addEventListener('click', () => {
-    host.querySelectorAll('#pr-niv button').forEach(x => x.classList.remove('on'))
+  cab.querySelectorAll('#pr-niv button').forEach(b => b.addEventListener('click', () => {
+    cab.querySelectorAll('#pr-niv button').forEach(x => x.classList.remove('on'))
     b.classList.add('on'); nivelApertura = Number(b.dataset.n)
     // El botón de nivel reinicia lo que se abrió o cerró a mano: es "volver a
     // empezar desde este nivel", no un filtro que se suma a lo anterior.
     _colapsados.clear(); _abiertos.clear(); refrescar(false)
   }))
 
-  host.querySelector('#pr-recargar').addEventListener('click', () => refrescar(true))
+  cab.querySelector('#pr-recargar').addEventListener('click', () => { menu.classList.remove('open'); refrescar(true) })
 
   // ── cargar el Excel ──────────────────────────────────────────────────────
   const file = host.querySelector('#pr-file')
-  host.querySelector('#pr-cargar').addEventListener('click', () => file.click())
+  cab.querySelector('#pr-cargar').addEventListener('click', () => { menu.classList.remove('open'); file.click() })
   file.addEventListener('change', async ev => {
     const f = ev.target.files?.[0]; if (!f) return
     ev.target.value = ''
@@ -692,6 +1001,31 @@ export async function renderRevisionPlan(host) {
 
   // ── plegar / desplegar y edición ─────────────────────────────────────────
   body.addEventListener('click', async ev => {
+    // ── borrar una cuenta ──────────────────────────────────────────────────
+    const del = ev.target.closest('[data-del]')
+    if (del) {
+      const id = Number(del.dataset.del)
+      const fila = _filas.find(f => f.id === id); if (!fila) return
+      const imp = impactoDeBorrar(fila, _filas)
+      if (imp.hijos.length) {
+        showToast(`${fila.codigo} tiene ${imp.hijos.length} cuenta(s) colgando. Reapuntalas o borralas primero.`, 'danger')
+        return
+      }
+      const extra = imp.destino.length
+        ? `\n\n${imp.destino.length} cuenta(s) la usan como destino; se les va a vaciar ese campo:\n` +
+          imp.destino.slice(0, 6).map(f => '  ' + f.codigo).join('\n') + (imp.destino.length > 6 ? '\n  …' : '')
+        : ''
+      if (!confirm(`Quitar de la revisión:\n\n  ${fila.codigo} — ${fila.nombre}${extra}\n\n` +
+                   'Esto no toca el plan oficial, solo la revisión. ¿Continuar?')) return
+      try {
+        const r = await eliminarCuenta(id, _empresaId)
+        showToast(`${r.codigo} eliminada${r.destinoLimpiado ? ` · ${r.destinoLimpiado} destino(s) vaciados` : ''}`, 'success')
+        _colapsados.delete(id); _abiertos.delete(id)
+        await refrescar()
+      } catch (e) { showToast('No se pudo eliminar: ' + e.message, 'danger') }
+      return
+    }
+
     const tog = ev.target.closest('[data-tog]')
     if (tog) {
       const id = Number(tog.dataset.tog)
@@ -731,6 +1065,81 @@ export async function renderRevisionPlan(host) {
       if (e.key === 'Escape') cerrar()
     })
     inp.addEventListener('blur', () => setTimeout(cerrar, 150))
+  })
+
+  // ── crear una cuenta a mano ──────────────────────────────────────────────
+  cab.querySelector('#pr-nueva').addEventListener('click', async () => {
+    const codigo = prompt('Código de la cuenta nueva (solo dígitos):')
+    if (!codigo) return
+    const nombre = prompt(`Nombre de la cuenta ${codigo.trim()}:`)
+    if (!nombre) return
+    try {
+      const r = await crearCuenta({ codigo, nombre, empresaId: _empresaId })
+      showToast(`${r.codigo} creada${r.codigo_padre ? ', colgando de ' + r.codigo_padre : ''}`, 'success')
+      await refrescar()
+    } catch (e) { showToast('No se pudo crear: ' + e.message, 'danger') }
+  })
+
+  // ── crear los elementos que faltan ───────────────────────────────────────
+  obsp.addEventListener('click', async ev => {
+    if (!ev.target.closest('#pr-crear-elementos')) return
+    const faltan = [...new Set(_filas.filter(f => f.codigo.length === 2).map(f => f.codigo[0]))]
+      .filter(d => !_filas.some(f => f.codigo === d)).sort()
+    if (!faltan.length) { showToast('No falta ningún elemento', 'info'); return }
+    const lista = faltan.map(d => `  ${d} — ${ELEMENTOS_PCGE[d] || 'elemento ' + d}`).join('\n')
+    const cuantas = _filas.filter(f => f.codigo.length === 2 && faltan.includes(f.codigo[0])).length
+    if (!confirm(
+      `Se van a crear ${faltan.length} cuenta(s) de nivel 1:\n\n${lista}\n\n` +
+      `Y ${cuantas} cuenta(s) de 2 dígitos van a pasar a colgar de su elemento.\n\n¿Continuar?`)) return
+    try {
+      const r = await crearElementosFaltantes(_empresaId)
+      showToast(`${r.creados.length} elemento(s) creados · ${r.reapuntadas} cuenta(s) reapuntadas`, 'success')
+      _colapsados.clear(); _abiertos.clear()
+      await refrescar()
+    } catch (e) { showToast('No se pudo: ' + e.message, 'danger') }
+  })
+
+  // ── reapuntar los saltos de nivel resolubles ─────────────────────────────
+  obsp.addEventListener('click', async ev => {
+    if (!ev.target.closest('#pr-reapuntar')) return
+    // Se arma la lista antes de tocar nada, para que la confirmación diga
+    // exactamente qué cuenta cambia de padre y a cuál.
+    const porCodigo = new Map()
+    for (const f of _filas) if (!porCodigo.has(f.codigo)) porCodigo.set(f.codigo, f)
+    const previo = []
+    for (const f of _filas) {
+      if (!f.codigo_padre || !porCodigo.has(f.codigo_padre)) continue
+      const nP = porCodigo.get(f.codigo_padre).nivel || f.codigo_padre.length
+      const nH = f.nivel || f.codigo.length
+      if (nH - nP <= 1) continue
+      const medio = f.codigo.slice(0, nP + 1)
+      if (porCodigo.has(medio)) previo.push(`  ${f.codigo}: ${f.codigo_padre} → ${medio}`)
+    }
+    if (!previo.length) {
+      showToast('Ningún salto se puede resolver solo: falta crear los niveles intermedios', 'info'); return
+    }
+    const muestra = previo.slice(0, 15).join('\n') + (previo.length > 15 ? `\n  … y ${previo.length - 15} más` : '')
+    if (!confirm(`${previo.length} cuenta(s) van a cambiar de padre:\n\n${muestra}\n\n¿Continuar?`)) return
+    try {
+      const r = await reapuntarSaltosDeNivel(_empresaId)
+      showToast(`${r.length} cuenta(s) reapuntadas`, 'success')
+      await refrescar()
+    } catch (e) { showToast('No se pudo: ' + e.message, 'danger') }
+  })
+
+  // ── tomar el nombre real en los destinos escritos a medias ──────────────
+  obsp.addEventListener('click', async ev => {
+    if (!ev.target.closest('#pr-nombres')) return
+    const cuantos = _obs.filter(o => o.tipo === 'nombre_recortado').length
+    if (!confirm(
+      `${cuantos} denominación(es) de destino se van a reemplazar por el nombre real de esa cuenta.\n\n` +
+      'Solo se tocan las que ya apuntan al código correcto y tienen el texto a medias. ' +
+      'Las que apuntan a otra cuenta quedan como están, porque ahí puede estar mal el código.\n\n¿Continuar?')) return
+    try {
+      const n = await corregirDenominacionesDestino(_empresaId)
+      showToast(`${n} denominación(es) corregidas`, 'success')
+      await refrescar()
+    } catch (e) { showToast('No se pudo: ' + e.message, 'danger') }
   })
 
   // ── click en una observación: ir a su fila ───────────────────────────────

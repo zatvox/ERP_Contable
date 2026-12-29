@@ -24,17 +24,17 @@
 // que sobra se guarda en un termo (saldo a favor) para la próxima vez.
 // ============================================================================
 
-import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=37'
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=37'
-import { showToast, formatNumber, fechaDMY } from './helpers.js?v=37'
-import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=37'
-import { getTipoCambioDia } from './sunat-api.js?v=37'
-import { getCurrentUser } from './auth-supabase.js?v=37'
-import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=37'
-import { marcarTC } from './shared/tc-fecha.js?v=37'
-import { getModuloConfig } from './config-modulo.js?v=37'
+import { supabase, empresaTrabajoCtx, ultimoErrorInsert } from './supabase-client.js?v=39'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=39'
+import { showToast, formatNumber, fechaDMY } from './helpers.js?v=39'
+import { addCobro, deleteCobro, eliminarAsientoContable } from './supabase-data.js?v=39'
+import { getTipoCambioDia } from './sunat-api.js?v=39'
+import { getCurrentUser } from './auth-supabase.js?v=39'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=39'
+import { marcarTC } from './shared/tc-fecha.js?v=39'
+import { getModuloConfig } from './config-modulo.js?v=39'
 // Vouchers subidos desde la app (SQL 193/210): se ven aquí y se usan como depósito
-import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=37'
+import { cargarVouchersApp, htmlTarjetaVoucher, voucherApp, confirmarVoucherApp, copiarArchivosACobro } from './vouchers-app.js?v=39'
 
 let C = null          // contexto que entrega cobranzas.js (funciones internas)
 let _st = null        // estado del modal
