@@ -1,25 +1,26 @@
-import { espejoCxP } from '../shared/detraccion.js?v=42'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=42'
-import { poblarSelectIGV } from '../shared/igv-tipos.js?v=42'
-import { ultimoErrorInsert, query, update as updateRecord } from '../supabase-client.js?v=42'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=42'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=42'
-import { menuAccionesFila } from '../main.js?v=42'
-import { fechaDMY } from '../helpers.js?v=42'
-import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=42'
+import { espejoCxP } from '../shared/detraccion.js?v=48'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
+import { poblarSelectIGV } from '../shared/igv-tipos.js?v=48'
+import { ultimoErrorInsert, query, update as updateRecord } from '../supabase-client.js?v=48'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=48'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
+import { menuAccionesFila } from '../main.js?v=48'
+import { fechaDMY } from '../helpers.js?v=48'
+import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=48'
 // ============================================================================
 // compras/ordenes-compra.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=42'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=42'
-import { refrescarBuscador } from '../buscador-select.js?v=42'
-import { _escCompras } from './buscadores.js?v=42'
-import { renderCompras } from './compras-lista.js?v=42'
-import { _autoFetchTCCompra } from './init.js?v=42'
-import './oc-pdf.js?v=42'
-import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=42'   // facturas parciales (2026-12-04)
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=48'
+import { validarEdicionLineasOC, textoValidacionOC } from './validar-edicion-oc.js?v=48'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=48'
+import { refrescarBuscador } from '../buscador-select.js?v=48'
+import { _escCompras } from './buscadores.js?v=48'
+import { renderCompras } from './compras-lista.js?v=48'
+import { _autoFetchTCCompra } from './init.js?v=48'
+import './oc-pdf.js?v=48'
+import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=48'   // facturas parciales (2026-12-04)
 
 // ============================================================================
 // ÓRDENES DE COMPRA
@@ -383,6 +384,10 @@ window.cambiarPaginaOrdenes = async function (delta) {
 
 let _ocEditId = null          // OC abierta en el modal (null = OC nueva)
 let _ocDetalleIdsOrig = []    // ids de detalle al abrir, para sincronizar al guardar
+// Copia de las líneas tal como estaban al ABRIR: sirve para saber si de verdad
+// cambiaron cantidades/precios antes de exigir las validaciones de la CI
+// (2026-12-30). Sin esto, guardar la OC sin tocar líneas pediría permiso igual.
+let _ocDetallesOrig = []
 
 /** Una OC se puede editar mientras no haya generado compra ni carpeta. */
 function _ocEditable(oc) {
@@ -409,6 +414,11 @@ window.verOC = async function (id) {
     _ocEditId = id; window._ocIdActual = id
     _ocCompraOrigenId = null
     _ocDetalleIdsOrig = detalles.map(d => d.id)
+    _ocDetallesOrig = (detalles || []).map(d => ({
+      id: d.id, item_id: d.item_id,
+      cantidad: parseFloat(d.cantidad || 0),
+      precio_unitario: parseFloat(d.precio_unitario || 0)
+    }))
     const form = document.getElementById('formNewOC'); if (form) form.reset()
     const set = (k, val) => { const e = document.getElementById(k); if (e) e.value = val ?? '' }
 
@@ -908,6 +918,31 @@ window.guardarOC = async function () {
         if (okCab) showToast('Guardada, pero faltan columnas de los SQL 93/99 (plazos, entrega, validez).', 'warning')
       }
       if (!okCab) { showToast('No se pudo actualizar la OC', 'danger'); return }
+      // ── ¿Se pueden tocar las líneas? (2026-12-30) ────────────────────────
+      // Va ANTES de escribir una sola línea. Si la Comercial Invoice de esta
+      // OC ya está registrada, cambiar los kg aquí las dejaría descuadradas y
+      // el stock que entró por la guía se quedaría con las cantidades viejas.
+      // El anticipo NO bloquea: su % es referencial y solo deja aviso.
+      {
+        const lineasCambiaron = detallesOCEnCreacion.some(d => {
+          if (!d._id) return true                       // línea nueva
+          const orig = (_ocDetallesOrig || []).find(o => o.id === d._id)
+          if (!orig) return true
+          return Math.abs(parseFloat(orig.cantidad || 0) - parseFloat(d.cantidad || 0)) > 0.0001 ||
+                 Math.abs(parseFloat(orig.precio_unitario || 0) - parseFloat(d.precio_unitario || 0)) > 0.000001 ||
+                 orig.item_id !== d.item_id
+        }) || _ocDetalleIdsOrig.some(oid => !detallesOCEnCreacion.some(d => d._id === oid))
+
+        if (lineasCambiaron) {
+          const v = await validarEdicionLineasOC(id, actual)
+          if (v.bloqueos.length) {
+            showToast(textoValidacionOC(v), 'danger', 16000)
+            return
+          }
+          if (v.avisos.length && !confirm(textoValidacionOC(v) + '\n\n¿Continuar con la corrección?')) return
+        }
+      }
+
       const filaDe = d => ({
         item_id: d.item_id, cantidad: d.cantidad, precio_unitario: d.precio_unitario, unidad_medida: d.unidad_medida,
         peso_neto: d.peso_neto ?? null, peso_bruto: d.peso_bruto ?? null, bultos: d.bultos ?? null,

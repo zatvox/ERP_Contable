@@ -2,10 +2,10 @@
 // Eliges el punto exacto haciendo clic o arrastrando el pin; guarda almacenes.lat/lng (SQL 140).
 // Se abre desde el mapa del CRM y desde el modal "Editar almacén" de Inventario:
 //   window.abrirUbicacionAlmacen(almacenId, { centro:{lat,lng}, alGuardar:()=>{} })
-import { getAlmacenById, updateAlmacen } from '../supabase-data.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { cargarLeaflet } from './leaflet-carga.js?v=42'
-import { coordsDeMaps, coordsDeTexto } from './maps-coords.js?v=42'
+import { getAlmacenById, updateAlmacen } from '../supabase-data.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { cargarLeaflet } from './leaflet-carga.js?v=48'
+import { coordsDeMaps, coordsDeTexto } from './maps-coords.js?v=48'
 
 const ID = 'modal-almacen-ubic'
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

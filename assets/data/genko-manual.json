@@ -432,7 +432,71 @@
    "enlaces"
   ],
   "resumen": "Pregúntale a Genko por un producto y responde con el dato y enlaces directos para revisarlo.",
-  "texto": "1. Escribe título, fibra y color: «cuánto cuesta el 30/1 spun RW».\n2. Si hay varios productos parecidos, elige el correcto de la lista.\n3. Elige el dato: de factura / invoice, contable (NIC 2), comercial, precio de lista o stock.\n4. Toca un enlace: se abre en otra pestaña con el filtro puesto y el chat no se reinicia.\n• Permisos: costos y precios solo para Gerencia o administradores.\n• Privacidad: la consulta lee tu base con tu sesión; no se envía a la IA ni gasta tokens.\n• Sin dato: «aún no aplicado» significa que falta calcularlo en la hoja de costeo de la carpeta."
+  "texto": "1. Escribe título, fibra y color: «cuánto cuesta el 30/1 spun RW».\n2. Si hay varios productos parecidos, elige el correcto de la lista.\n3. Elige el dato: de factura / invoice, contable (NIC 2), comercial, precio de lista o stock.\n4. Toca un enlace: se abre en otra pestaña con el filtro puesto y el chat no se reinicia.\n• Permisos: costos y precios solo para Gerencia o administradores.\n• Privacidad: la consulta lee tu base con tu sesión; no se envía a la IA ni gasta tokens.\n• Sin dato: «aún no aplicado» significa que falta calcularlo en la hoja de costeo de la carpeta.\n• Stock valorizado: escribe «stock valorizado» y sale el total de hoy por almacén y zona (kardex × costo del lote, en S/)."
+ },
+ {
+  "id": "46-sistema-como-funciona",
+  "modulo": "general",
+  "titulo": "Cómo funciona el sistema (de la compra al cobro)",
+  "claves": [
+   "como funciona",
+   "sistema",
+   "flujo",
+   "general",
+   "explicame",
+   "erp",
+   "de donde salen los datos"
+  ],
+  "resumen": "El ERP encadena: compra → ingreso al almacén (lote) → venta → despacho → cobro y pago.",
+  "texto": "1. Compra local o importación: registra proveedor, documento, moneda y productos. Queda en Cuentas por Pagar.\n2. Ingreso: la guía mete el stock en un almacén y zona. Cada ingreso es un lote con su propio costo.\n3. Kardex: anota cada entrada y salida. Es la fuente real del stock.\n4. Venta: PK (Packing) → factura, boleta o NV. Queda en Cuentas por Cobrar.\n5. Despacho: la guía saca el stock.\n6. Cobro y pago: mueven bancos o cajas.\n• Importaciones: la hoja de costeo de la carpeta reparte flete, aduana y gastos al costo del lote.\n• Empresa activa: cada empresa ve solo sus datos; revisa el selector antes de comparar cifras."
+ },
+ {
+  "id": "47-sistema-de-que-depende",
+  "modulo": "general",
+  "titulo": "De qué depende cada cifra",
+  "claves": [
+   "depende",
+   "no cuadra",
+   "diferencia",
+   "de donde sale",
+   "reporte",
+   "cifra",
+   "valorizacion"
+  ],
+  "resumen": "Si una cifra no cuadra, revisa primero el dato del que sale.",
+  "texto": "• Stock: kardex (guías de ingreso, despacho, ajustes y devoluciones).\n• Stock valorizado: stock del kardex × costo vigente del lote, en soles. Un lote sin costo suma cero.\n• Por cobrar: total del documento − cobros, retenciones, anticipos y notas de crédito, más notas de débito.\n• Por pagar: total de la compra − pagos, anticipos y notas de crédito, más notas de débito.\n• Bancos: saldo registrado en el ERP; se comprueba con la conciliación bancaria.\n• Ventas: comprobantes no anulados; las notas de crédito restan.\n• Vencido: documento con saldo y fecha de vencimiento anterior a hoy.\n• Monedas: soles y dólares son cifras distintas; no las sumes sin tipo de cambio."
+ },
+ {
+  "id": "48-preguntas-gerencia",
+  "modulo": "general",
+  "titulo": "Preguntas de Gerencia que Genko responde al instante",
+  "claves": [
+   "gerencia",
+   "preguntas",
+   "resumen",
+   "cuanto me deben",
+   "cuanto debo",
+   "ventas",
+   "bancos",
+   "que puedo preguntar"
+  ],
+  "resumen": "Las frases comunes salen de tu base sin IA; las demás las interpreta la IA, que no ve tus datos. Solo Gerencia y administradores.",
+  "texto": "• Resumen: «resumen del día».\n• Cobranzas: «cuánto me deben», «quién está vencido», «cuánto me debe (cliente)», «cuánto cobré este mes».\n• Pagos: «cuánto debo», «vencimientos de la semana», «cuánto pagué este mes».\n• Bancos: «saldo en bancos».\n• Ventas: «ventas de hoy», «mejores clientes», «productos más vendidos».\n• Inventario: «stock valorizado», «stock bajo», «productos sin rotación».\n• Importaciones: «estado de las importaciones».\nLas respuestas usan la empresa activa y la fecha de hoy. Cambia el período con los botones bajo la respuesta.\n• Margen: «margen del mes»; sale con costo contable y puedes pedir el comercial o el detalle.\nAntes de consultar un contacto o producto, Genko te pide confirmarlo por su RUC/DNI o SKU."
+ },
+ {
+  "id": "49-margen",
+  "modulo": "ventas",
+  "titulo": "Cómo calcula Genko el margen",
+  "claves": [
+   "margen",
+   "ganancia",
+   "utilidad",
+   "rentabilidad",
+   "costo contable",
+   "costo comercial"
+  ],
+  "resumen": "Margen bruto = venta sin IGV − costo del lote vendido, en soles.",
+  "texto": "• Contable (principal): costo del lote en el almacén, igual que Ventas → Reportes.\n• Comercial (sugerido para precios): importados, costo de la carpeta × T.C.; locales, costo con IGV.\n• Ventas en dólares: se convierten con el T.C. de cada venta.\n• Líneas sin costo: quedan fuera y se avisa cuántas son.\n• Notas de crédito: no se descuentan del margen; se informan aparte.\n• Detalle: por producto, por cliente o por comprobante."
  },
  {
   "id": "carpeta-1",
@@ -2278,7 +2342,7 @@
    "inventario"
   ],
   "resumen": "Campos de la ventana «Nuevo Producto» (inventario). El asterisco indica obligatorio.",
-  "texto": "• Nombre * — Ej: Laptop HP 15.6\n• SKU * — Ej: LP-HP-001\n• Unidad de Medida — Ej: Unidad, KG, MTR\n• Descripción — Detalles del producto\n• Categoría\n• Marca\n• Activo: Sí | No"
+  "texto": "• Nombre * — Ej: Laptop HP 15.6\n• SKU — Automático · o escribe uno propio\n• Unidad de Medida — Ej: Unidad, KG, MTR\n• Descripción — Detalles del producto\n• Categoría\n• Marca\n• Activo: Sí | No"
  },
  {
   "id": "campos-inventario-modal-nuevo-lote-1",

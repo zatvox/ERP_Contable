@@ -7,15 +7,15 @@
 // saldo de la cuenta).
 // ============================================================================
 
-import { hoyLima } from './shared/fecha-lima.js?v=42'
-import { getCurrentUser } from './auth-supabase.js?v=42'
-import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=42'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=42'
-import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=42'
-import { montarConexiones } from './shared/detalle-conectado.js?v=42'
-import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=42'
-import { getTipoCambioDia } from './sunat-api.js?v=42'
-import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=42'
+import { hoyLima } from './shared/fecha-lima.js?v=48'
+import { getCurrentUser } from './auth-supabase.js?v=48'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=48'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=48'
+import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=48'
+import { montarConexiones } from './shared/detalle-conectado.js?v=48'
+import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=48'
+import { getTipoCambioDia } from './sunat-api.js?v=48'
+import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=48'
 import {
   getCuentasCobrar, updateCuentaCobrar,
   getCuotasCobrar, updateCuotaCobrar, getAntiguedadCxC,
@@ -34,25 +34,25 @@ import {
   getSuppliers, getCuentasGasto, addCompra, addCompraDetalle, addCuentaPagar,
   generarAsientoCobroCliente, generarAsientoPagoProveedor, crearAsientoCancelacionME, crearAsientoMultiME, ctaCob,
   subirAdjuntos, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjunto, eliminarAdjuntosDe, ADJ_CONCEPTOS
-} from './supabase-data.js?v=42'
-import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=42'
-import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=42'
-import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=42'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=42'
-import { cacheado, invalidarVarios } from './data-cache.js?v=42'
-import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=42'
-import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=42'
-import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=42'
-import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=42'
+} from './supabase-data.js?v=48'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=48'
+import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=48'
+import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=48'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=48'
+import { cacheado, invalidarVarios } from './data-cache.js?v=48'
+import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=48'
+import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=48'
+import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=48'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=48'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
-import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=42'
-import { initRetencionCRE } from './retencion-cre.js?v=42'
-import { columnasAuto } from './col-menu.js?v=42'
-import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=42'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=42'
-import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=42'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=42'
-import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=42'
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=48'
+import { initRetencionCRE } from './retencion-cre.js?v=48'
+import { columnasAuto } from './col-menu.js?v=48'
+import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=48'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=48'
+import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=48'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=48'
+import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=48'
 
 const MODULO = 'cobranzas'
 
@@ -1338,10 +1338,10 @@ window.filtrarCobrosRecientes = function() {
   window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
 }
 
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=42'
-import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=42'
-import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=42'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=42'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=48'
+import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=48'
+import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=48'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=48'
 
 // ── Selección y borrado masivo de cobros (2026-12-11) ───────────────────────
 // "Eliminar" y "Deshacer" son lo MISMO: un cobro suelto se revierte y se
@@ -4239,7 +4239,7 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Para reactivar: poner true.
 // ============================================================================
 // El interruptor vive en config-asientos-auto.js junto con los demás.
-import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=42'
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=48'
 const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
@@ -4270,7 +4270,7 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=42')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=48')
     const r = await contabilizarDocumento({
       origenTipo: 'cobro', origenId: cobro.id,
       doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
@@ -4313,7 +4313,7 @@ async function _aplicarEfectosPago(pago, cxp) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoPagoProveedor).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=42')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=48')
     const r = await contabilizarDocumento({
       origenTipo: 'pago_proveedor', origenId: pago.id,
       doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
@@ -6480,7 +6480,7 @@ async function _movDeLetra(l) {
 
 async function _numeroAsiento(asId) {
   if (!asId) return '—'
-  const { supabase } = await import('./supabase-client.js?v=42')
+  const { supabase } = await import('./supabase-client.js?v=48')
   const { data } = await supabase.from('journal_entries').select('numero_asiento').eq('id', asId).maybeSingle()
   return data?.numero_asiento || `#${asId}`
 }

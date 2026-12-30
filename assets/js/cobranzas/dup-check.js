@@ -18,8 +18,8 @@
 //   🟠 ÁMBAR — solo coincide el número (otro banco, otro importe u otra
 //              empresa): puede ser legítimo, pero hay que mirarlo.
 // ============================================================================
-import { fromSinFiltro } from '../supabase-client.js?v=42'
-import { formatNumber, fechaDMY } from '../helpers.js?v=42'
+import { fromSinFiltro } from '../supabase-client.js?v=48'
+import { formatNumber, fechaDMY } from '../helpers.js?v=48'
 
 // ── Talonario de recibos ────────────────────────────────────────────────────
 // HOY (2026-12) hay UN solo talonario físico compartido por JHIRO y BENJI, así

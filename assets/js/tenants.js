@@ -5,8 +5,8 @@
 //  · Premium: URL + anon key del proyecto propio
 // Uso: renderTenants('contenedorId'); esSuperadmin() decide si se muestra el tab.
 // ============================================================================
-import { supabase } from './supabase-client.js?v=42'
-import { showToast } from './helpers.js?v=42'
+import { supabase } from './supabase-client.js?v=48'
+import { showToast } from './helpers.js?v=48'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -38,6 +38,15 @@ export async function renderTenants(id, nota) {
   const { data: pn, error: ePn } = await supabase.rpc('panel_tenants')
   if (ePn) { root.innerHTML = '<div class="card"><p>No se pudo cargar: ' + esc(ePn.message) + '<br>¿Corriste el SQL 168?</p></div>'; return }
   const tenants = pn.tenants || [], actual = pn.actual
+  // Paquete comercial y módulos extra (SQL 240). Si aún no se corrió, la pantalla sigue igual que antes.
+  const comercial = {}
+  try {
+    const { data: tc } = await supabase.from('tenants').select('id, paquete, modulos_extra')
+    for (const t of tc || []) {
+      const { data: cobro } = await supabase.rpc('cobro_mensual', { p_tenant: t.id })
+      comercial[t.id] = { paquete: t.paquete, extras: t.modulos_extra || [], total: cobro?.total }
+    }
+  } catch (e) { console.warn('tenants: paquetes no disponibles (¿SQL 240?)', e) }
   const tpl = tenants.filter(x => x.id === 1).flatMap(x => x.empresas).concat(tenants.filter(x => x.id === actual && x.id !== 1).flatMap(x => x.empresas))
 
   const filas = tenants.map(x => {
@@ -46,9 +55,11 @@ export async function renderTenants(id, nota) {
     return `<tr>
       <td><b>${esc(x.codigo)}</b><br><small style="color:var(--text-secondary)">${esc(x.nombre)}</small></td>
       <td><span class="tn-pill ${x.plan === 'premium' ? 'premium' : ''}">${esc(x.plan)}</span></td>
+      <td>${comercial[x.id] ? `<b>${esc(comercial[x.id].paquete)}</b>${comercial[x.id].extras.length ? '<br><small>+ ' + esc(comercial[x.id].extras.join(', ')) + '</small>' : ''}<br><small style="color:var(--text-secondary)">S/ ${esc(comercial[x.id].total ?? '—')}/mes lista</small>` : '—'}</td>
       <td><span class="tn-pill ${x.estado === 'activo' ? 'ok' : ''}">${esc(x.estado)}</span></td>
       <td>${ne}</td><td style="text-align:center">${nu}</td>
       <td><div class="tn-acc">${x.id === actual ? '<span class="tn-pill aqui">Estás aquí</span>' : `<button class="btn btn-small" data-ir="${x.id}">Entrar</button>`}
+        ${comercial[x.id] ? `<button class="btn btn-small btn-secondary" data-paq="${x.id}">Paquete</button>` : ''}
         <button class="btn btn-small btn-secondary" data-url="${x.id}" title="${esc(x.supabase_url || 'Sin proyecto propio')}">Premium</button></div></td></tr>`
   }).join('')
 
@@ -56,7 +67,7 @@ export async function renderTenants(id, nota) {
     ${nota ? `<div class="card tn-nota"><b>${esc(nota.titulo)}</b><pre>${esc(nota.texto)}</pre></div>` : ''}
     <div class="card"><div class="card-header"><div><h3 class="card-title">🏢 Clientes (tenants)</h3>
       <p class="tn-sub">Cada cliente tiene sus empresas, usuarios y datos aislados. Trabajas en uno a la vez.</p></div></div>
-      <div class="table-container"><table class="table"><thead><tr><th>Cliente</th><th>Plan</th><th>Estado</th><th>Empresas</th><th style="text-align:center">Usuarios</th><th></th></tr></thead><tbody>${filas}</tbody></table></div></div>
+      <div class="table-container"><table class="table"><thead><tr><th>Cliente</th><th>Infra</th><th>Paquete y módulos</th><th>Estado</th><th>Empresas</th><th style="text-align:center">Usuarios</th><th></th></tr></thead><tbody>${filas}</tbody></table></div></div>
     <div class="tn-grid">
       <div class="card tn-form"><div class="card-header"><h3 class="card-title">➕ Nuevo cliente</h3></div>
         <div class="form-group"><label>Código (ej. ACME)</label><input id="ntCodigo" maxlength="20"></div>
@@ -106,8 +117,22 @@ export async function renderTenants(id, nota) {
     b.disabled = true
     const { error } = await supabase.rpc('cambiar_tenant', { p_tenant: Number(b.dataset.ir) })
     if (error) { b.disabled = false; return showToast(error.message, 'danger', 6000) }
-    const ts = await import('./shared/tenant-switch.js?v=42'); ts.limpiarContextoLocal()
+    const ts = await import('./shared/tenant-switch.js?v=48'); ts.limpiarContextoLocal()
     location.href = 'dashboard.html'
+  })
+  root.querySelectorAll('[data-paq]').forEach(b => b.onclick = async () => {
+    const idT = Number(b.dataset.paq), c = comercial[idT]
+    const paq = prompt('Paquete (basico / premium):', c.paquete)
+    if (paq === null) return
+    const p = paq.trim().toLowerCase()
+    if (!['basico', 'premium'].includes(p)) return showToast('Paquete inválido: usa basico o premium', 'warning')
+    const ex = prompt('Módulos extra contratados, separados por coma (costeo, rrhh, tareas, inmuebles; también cobranzas, tesoreria, contabilidad, crm si va suelto). Vacío = ninguno:', c.extras.join(', '))
+    if (ex === null) return
+    const extras = ex.split(',').map(t => t.trim().toLowerCase()).filter(Boolean)
+    const { error } = await supabase.from('tenants').update({ paquete: p, modulos_extra: extras }).eq('id', idT)
+    if (error) return showToast(error.message, 'danger', 6000)
+    try { sessionStorage.removeItem('zv_modulos') } catch { /* sin storage */ }
+    showToast('Paquete actualizado', 'success'); renderTenants(id)
   })
   root.querySelectorAll('[data-url]').forEach(b => b.onclick = async () => {
     const url = prompt('URL del proyecto Supabase propio de este cliente (vacío = quitar):')

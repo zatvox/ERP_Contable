@@ -10,9 +10,9 @@
 // NO genera asientos ni mueve stock: la guía de ingreso ya lo hizo en Compras.
 // Uso: window.abrirGuiaCarpeta() · lista de la pestaña: window.renderGuiasCarpeta()
 // ============================================================================
-import { query, insert, update, deleteRecord, esperarContextoEmpresa, ultimoErrorInsert, ultimoErrorDelete } from '../supabase-client.js?v=42'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=42'
-import { declararEmpresaModal } from '../empresa.js?v=42'
+import { query, insert, update, deleteRecord, esperarContextoEmpresa, ultimoErrorInsert, ultimoErrorDelete } from '../supabase-client.js?v=48'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=48'
+import { declararEmpresaModal } from '../empresa.js?v=48'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

@@ -13,8 +13,8 @@
 // (?tab=…&q=…; lo aplica main.js). Si el SQL 136 no está, no muestra nada.
 // API para otros módulos: crearAviso(), resolverAviso().
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx, esperarContextoEmpresa } from '../supabase-client.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
 
 const _m = v => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -24,7 +24,7 @@ function _cargarCss() {
   if (document.getElementById('css-campanita')) return
   const l = document.createElement('link')
   l.id = 'css-campanita'; l.rel = 'stylesheet'
-  l.href = new URL('../../css/campanita.css?v=42', import.meta.url).href
+  l.href = new URL('../../css/campanita.css?v=48', import.meta.url).href
   document.head.appendChild(l)
 }
 
@@ -60,8 +60,12 @@ export async function resolverAviso(tipo, ref_tabla, ref_id) {
 
 const _refrescarLuego = () => { clearTimeout(_timer); _timer = setTimeout(_cargar, 400) }
 
+let _esperas = 0
 async function _cargar() {
   try {
+    // Sin contexto de empresa la consulta sale vacía y avisa en consola: esperar
+    await esperarContextoEmpresa()
+    if (empresasActivasCtx() === null && _esperas++ < 20) { setTimeout(_cargar, 500); return }
     const emps = (empresasActivasCtx() || []).map(Number).filter(Boolean)
     const [g, c, tk, nl] = await Promise.all([
       supabase.from('notificaciones').select('*').is('leida_at', null).order('created_at', { ascending: false }).limit(40),

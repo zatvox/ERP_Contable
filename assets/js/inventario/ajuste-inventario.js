@@ -2,12 +2,15 @@
 // inventario/ajuste-inventario.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento, addLote, deleteLote, getMarcas, getPartidas, getSuppliers, ultimoErrorInsert, getKardexById, getKardexByLote, deleteKardexMovimiento, ultimoErrorDelete, obtenerSiguienteNumeroSecuencia, getKardex } from '../supabase-data.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { renderKardex } from './kardex.js?v=42'
-import { _repInvListos } from './reportes.js?v=42'
-import { registrarAuditoria } from '../auditoria-log.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento, addLote, deleteLote, getMarcas, getPartidas, getSuppliers, ultimoErrorInsert, getKardexById, getKardexByLote, deleteKardexMovimiento, ultimoErrorDelete, obtenerSiguienteNumeroSecuencia, getKardex } from '../supabase-data.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { renderKardex, _fechaDDMMAAAA } from './kardex.js?v=48'
+// Saldos del kardex: simular antes de tocar, y reescribir las fotos despues.
+import { lineaDeTiempo, recalcularSaldosLote } from './saldos-kardex.js?v=48'
+import { supabase as supabaseCli } from '../supabase-client.js?v=48'
+import { _repInvListos } from './reportes.js?v=48'
+import { registrarAuditoria } from '../auditoria-log.js?v=48'
 
 // ============================================================================
 // AJUSTE DE INVENTARIO (KARDEX) — botón que estaba sin implementar
@@ -258,7 +261,7 @@ window.abrirSubmodalLineaAjuste = function (linea = null) {
 function _vincularTCLineaAjuste() {
   const tcNL = document.getElementById('ajusteKardexNLTC')
   if (!tcNL) return
-  import('../shared/tc-fecha.js?v=42').then(({ vincularTCaFecha, tcDelDia }) => {
+  import('../shared/tc-fecha.js?v=48').then(({ vincularTCaFecha, tcDelDia }) => {
     vincularTCaFecha({
       fecha: 'ajusteKardexFecha', tc: 'ajusteKardexNLTC', lado: 'compra',
       cuando: () => (document.getElementById('ajusteKardexNLMoneda')?.value || 'PEN') !== 'PEN'
@@ -657,7 +660,7 @@ window.guardarAjusteKardex = async function () {
 }
 
 function _invalidarCacheInventario() {
-  import('../data-cache.js?v=42').then(({ invalidarVarios }) => {
+  import('../data-cache.js?v=48').then(({ invalidarVarios }) => {
     invalidarVarios(['lotes', 'kardex', 'stock_ubicaciones', 'items'])
   }).catch(() => {})
   Object.keys(_repInvListos).forEach(k => { _repInvListos[k] = false })
@@ -762,4 +765,157 @@ window.eliminarAjusteKardex = async function (kardexId) {
     console.error('eliminarAjusteKardex:', e)
     showToast('Error al eliminar el ajuste: ' + e.message, 'danger')
   }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// EDITAR LA FECHA DE UN AJUSTE DE INVENTARIO (2026-12-30)
+// ----------------------------------------------------------------------------
+// Pedido de Luis: una venta del 28/09 despachaba un lote cuyo ajuste de entrada
+// estaba fechado el 21/12 — casi tres meses después. La mercadería sí había
+// llegado antes; lo que estaba mal era la fecha del ajuste.
+//
+// LA VALIDACIÓN ES UNA SOLA, y cubre la regla que pidió:
+//   el lote no puede quedar en NEGATIVO en ningún punto de su historia.
+// Eso ya obliga a que la fecha sea anterior o igual a la de la venta que
+// consume ese stock: moverla después dejaría la venta sin de dónde salir, el
+// saldo intermedio caería bajo cero y el cambio se bloquea solo. No hace falta
+// una regla aparte que compare contra la venta.
+//
+// CONTINGENCIAS QUE ARRASTRA
+//   · `saldo_cantidad` / `saldo_valor` / `saldo_unidades` del kardex son una
+//     FOTO por movimiento y dependen del orden. Al mover la fecha el orden
+//     cambia, así que se recalculan todas las fotas del lote (saldos-kardex.js).
+//   · Un ajuste multi-línea comparte `documento_referencia`: la fecha se mueve
+//     en TODAS sus líneas a la vez, nunca en una sola, para no partir el
+//     documento en dos fechas.
+//   · El trigger del SQL 238 revisa el movimiento al actualizarlo. Adelantar
+//     una entrada solo puede DESBLOQUEAR salidas que estaban fechadas antes de
+//     que el lote existiera, nunca al revés.
+// ════════════════════════════════════════════════════════════════════════════
+window.editarFechaAjusteKardex = async function (kardexId) {
+  try {
+    const mov = await getKardexById(kardexId)
+    if (!mov) { showToast('No se encontró el movimiento', 'danger'); return }
+    if (mov.tipo_movimiento !== 'ajuste_entrada' && mov.tipo_movimiento !== 'ajuste_salida') {
+      showToast('Desde aquí solo se cambia la fecha de ajustes de inventario', 'warning'); return
+    }
+
+    const doc = mov.documento_referencia || ''
+    const todos = (await getKardex()) || []
+    const lineas = doc
+      ? todos.filter(k => k.documento_referencia === doc &&
+          (k.tipo_movimiento === 'ajuste_entrada' || k.tipo_movimiento === 'ajuste_salida'))
+      : [mov]
+
+    const nueva = await _pedirFechaAjuste(mov, lineas, doc)
+    if (!nueva) return
+
+    // ── Simulación por lote, ANTES de escribir nada ───────────────────────
+    const cambio = {}
+    for (const l of lineas) cambio[l.id] = nueva
+    const lotesTocados = [...new Set(lineas.map(l => l.lote_id).filter(Boolean))]
+    const problemas = []
+    const resumen = []
+    for (const loteId of lotesTocados) {
+      const movsLote = (await getKardexByLote(loteId)) || []
+      const lote = await getLoteById(loteId)
+      const nombre = lote?.numero_lote || ('lote ' + loteId)
+      const antes = lineaDeTiempo(movsLote)
+      const despues = lineaDeTiempo(movsLote, cambio)
+      // Se juzga por el saldo al CIERRE del día (ver saldos-kardex.js): dentro
+      // de un mismo día el orden entre una entrada y una salida lo decide el
+      // id de registro, que no dice nada de lo que pasó en el almacén.
+      if (despues.negativosPorDia.length) {
+        const p = despues.negativosPorDia[0]
+        problemas.push(`${nombre}: el ${_fechaDDMMAAAA(p.fecha)} el saldo quedaría en ${p.saldo.toLocaleString('en-US', { maximumFractionDigits: 2 })}. ` +
+          `Hay una salida anterior a esa fecha que se quedaría sin stock de dónde salir.`)
+      }
+      resumen.push({
+        nombre,
+        movimientos: movsLote.length,
+        saldoAntes: antes.linea.at(-1)?.saldo ?? 0,
+        saldoDespues: despues.linea.at(-1)?.saldo ?? 0,
+        yaNegativo: antes.negativosPorDia.length
+      })
+    }
+
+    if (problemas.length) {
+      showToast('No se puede mover la fecha:\n\n' + problemas.join('\n\n') +
+        '\n\nElige una fecha anterior, o corrige primero esa salida.', 'danger', 15000)
+      return
+    }
+
+    // ── Confirmación con el detalle de lo que se toca ─────────────────────
+    const txt = [
+      `Se cambia la fecha de ${lineas.length} línea(s) de ${doc ? `el ajuste ${doc}` : 'este ajuste'}`,
+      `de ${_fechaDDMMAAAA(mov.fecha)} a ${_fechaDDMMAAAA(nueva)}.`,
+      '',
+      ...resumen.map(r => `· ${r.nombre}: ${r.movimientos} movimiento(s), saldo final ${r.saldoDespues.toLocaleString('en-US', { maximumFractionDigits: 2 })}` +
+        (Math.abs(r.saldoAntes - r.saldoDespues) > 0.0001 ? ` (antes ${r.saldoAntes.toLocaleString('en-US', { maximumFractionDigits: 2 })})` : ' (no cambia)')),
+      '',
+      'Ningún lote queda en negativo en ningún momento.',
+      'Se recalcularán los saldos del kardex de esos lotes, porque dependen del orden.',
+      '',
+      '¿Continuar?'
+    ].join('\n')
+    if (!confirm(txt)) return
+    if (!confirm('Última confirmación: se reescriben las fechas y los saldos. ¿Seguro?')) return
+
+    // ── Aplicar ───────────────────────────────────────────────────────────
+    let ok = 0
+    for (const l of lineas) {
+      const { error } = await supabaseCli.from('kardex').update({ fecha: nueva }).eq('id', l.id)
+      if (error) throw new Error(`Al cambiar la fecha del kardex #${l.id}: ${error.message}`)
+      ok++
+    }
+    let saldos = 0
+    for (const loteId of lotesTocados) saldos += await recalcularSaldosLote(loteId)
+
+    showToast(`Fecha cambiada en ${ok} línea(s). ${saldos} saldo(s) recalculado(s).`, 'success', 7000)
+    if (typeof window.cargarKardex === 'function') await window.cargarKardex()
+  } catch (e) {
+    console.error('editarFechaAjusteKardex:', e)
+    showToast('No se pudo cambiar la fecha: ' + (e?.message || e), 'danger', 10000)
+  }
+}
+
+/** Pide la fecha nueva en un panel, mostrando qué líneas se van a mover. */
+function _pedirFechaAjuste(mov, lineas, doc) {
+  return new Promise(resolve => {
+    const fondo = document.createElement('div')
+    fondo.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px;'
+    fondo.innerHTML = `
+      <div style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:var(--radius-md);
+                  box-shadow:0 12px 40px rgba(0,0,0,.5); max-width:520px; width:100%; padding:18px;">
+        <h3 style="margin:0 0 4px; font-size:1.05rem;">Cambiar la fecha ${doc ? `del ajuste ${_escInv(doc)}` : 'de este ajuste'}</h3>
+        <p style="margin:0 0 12px; font-size:0.84rem; color:var(--text-secondary);">
+          Se mueven las ${lineas.length} línea(s) del documento a la vez. Antes de guardar se
+          comprueba que ningún lote quede en negativo en ningún momento.
+        </p>
+        <div style="display:flex; gap:14px; align-items:center; margin-bottom:14px;">
+          <label style="font-size:0.84rem;">Fecha actual<br>
+            <strong style="font-size:0.95rem;">${_fechaDDMMAAAA(mov.fecha)}</strong></label>
+          <span style="color:var(--text-secondary);">→</span>
+          <label style="font-size:0.84rem;">Fecha nueva<br>
+            <input type="date" id="zv-fa-fecha" value="${mov.fecha || ''}"
+                   style="padding:7px 9px; border:1px solid var(--border-color); border-radius:var(--radius-md);
+                          background:var(--bg-primary); color:var(--text-primary); font-size:0.9rem;"></label>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn btn-small" data-no>Cancelar</button>
+          <button class="btn btn-small btn-primary" data-ok>Revisar el cambio</button>
+        </div>
+      </div>`
+    document.body.appendChild(fondo)
+    const cerrar = v => { fondo.remove(); resolve(v) }
+    fondo.querySelector('[data-no]').onclick = () => cerrar(null)
+    fondo.querySelector('[data-ok]').onclick = () => {
+      const v = fondo.querySelector('#zv-fa-fecha').value
+      if (!v) { showToast('Elige una fecha', 'warning'); return }
+      if (v === mov.fecha) { showToast('Es la misma fecha que ya tiene', 'info'); return }
+      cerrar(v)
+    }
+    fondo.onclick = e => { if (e.target === fondo) cerrar(null) }
+    setTimeout(() => fondo.querySelector('#zv-fa-fecha')?.focus(), 50)
+  })
 }

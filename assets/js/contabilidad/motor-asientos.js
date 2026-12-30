@@ -21,10 +21,10 @@
 // Todo importe se contabiliza en SOLES. Una línea en USD guarda además su
 // importe original y el T.C. usado (importe_original / moneda_original / tipo_cambio).
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=42'
-import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js?v=42'
-import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js?v=42'
-import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js?v=42'
+import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=48'
+import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js?v=48'
+import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js?v=48'
+import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js?v=48'
 
 const n  = x => { const v = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(v) ? 0 : v }
 const r2 = x => Math.round((n(x) + Number.EPSILON) * 100) / 100

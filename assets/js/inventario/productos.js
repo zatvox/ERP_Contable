@@ -2,15 +2,15 @@
 // inventario/productos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=42'
-import { nombreEmpresa } from '../empresa.js?v=42'
-import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { refrescarBuscador } from '../buscador-select.js?v=42'
-import { cargarProductosSelect } from './formularios.js?v=42'
-import { renderLotes } from './lotes.js?v=42'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=48'
+import { nombreEmpresa } from '../empresa.js?v=48'
+import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { refrescarBuscador } from '../buscador-select.js?v=48'
+import { cargarProductosSelect } from './formularios.js?v=48'
+import { renderLotes } from './lotes.js?v=48'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
 
 // ============================================================================
 // PRODUCTOS
@@ -300,10 +300,13 @@ window.guardarProducto = async function () {
 
     const prod = _leerFormProducto()  // sin 'id': la columna es GENERATED ALWAYS
 
-    if (!prod.nombre || !prod.sku) {
+    if (!prod.nombre) {
       showToast('Complete campos requeridos', 'warning')
       return
     }
+    // SKU vacío: en alta lo arma la BD (CCCMM-NNNN, SQL 239); en edición se conserva el actual.
+    prod.sku = String(prod.sku || '').trim()
+    if (!prod.sku) { if (_prodEditandoId) delete prod.sku; else prod.sku = null }
 
     if (_prodEditandoId) {
       await updateItem(_prodEditandoId, prod)

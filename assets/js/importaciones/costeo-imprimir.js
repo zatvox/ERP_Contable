@@ -6,13 +6,13 @@
 //    el tema (Moderno/Clásico/…) es el de «Formato de reportes» de esa empresa.
 // Datos: datosImpresionCosteo() (hoja-costeo.js) = exactamente lo que muestra la hoja en pantalla.
 // ============================================================================
-import { datosImpresionCosteo } from './hoja-costeo.js?v=42'
-import { observacionesDatos } from './observaciones-carpeta.js?v=42'
-import { emisorPDF, _esc as esc } from '../shared/pdf-documento.js?v=42'
-import { temaPDF, cargarExcelJS } from '../shared/reporte-estilo.js?v=42'
-import { empresaTrabajo } from '../empresa.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { fechaDMY, formatNumber, showToast } from '../helpers.js?v=42'
+import { datosImpresionCosteo } from './hoja-costeo.js?v=48'
+import { observacionesDatos } from './observaciones-carpeta.js?v=48'
+import { emisorPDF, _esc as esc } from '../shared/pdf-documento.js?v=48'
+import { temaPDF, cargarExcelJS } from '../shared/reporte-estilo.js?v=48'
+import { empresaTrabajo } from '../empresa.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { fechaDMY, formatNumber, showToast } from '../helpers.js?v=48'
 
 const num = v => parseFloat(v) || 0
 const n2 = v => formatNumber(num(v), 2)

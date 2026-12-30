@@ -3,9 +3,9 @@
 // ============================================================================
 // No habla con Supabase directamente: recibe un `api` (conexion.js en el ERP,
 // datos falsos en demo-genko/). Así se prueba sin login ni base de datos.
-import { geckoAsomado, geckoEntero } from './gecko.js?v=42'
-import { buscar, limpiar } from './buscar.js?v=42'
-import { formato, articulo } from './formato.js?v=42'
+import { geckoAsomado, geckoEntero } from './gecko.js?v=48'
+import { buscar, limpiar } from './buscar.js?v=48'
+import { formato, articulo } from './formato.js?v=48'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const ESTADOS = { nueva: 'Recibido', analisis: 'En análisis', desarrollo: 'En desarrollo', resuelta: 'Resuelto: confirma', verificada: 'Cerrado', descartada: 'Descartado' }
@@ -18,7 +18,7 @@ const CORTESIA = /^(hola|buen[oa]s( d[ií]as| tardes| noches)?|gracias|ok|listo|
 export async function montarGenko(adaptador, { pagina = 'otro' } = {}) {
   if (document.getElementById('gkFab')) return
   api = adaptador; api.pagina = pagina
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../../css/genko.css?v=42', import.meta.url).href
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../../css/genko.css?v=48', import.meta.url).href
   document.head.appendChild(css)
   manual = await fetch(new URL('../../data/genko-manual.json' + new URL(import.meta.url).search, import.meta.url)).then(r => r.json()).catch(() => [])
 
@@ -84,7 +84,7 @@ function saludar() {
   burbuja('hero', `<b>¡Hola${nombre ? ' ' + esc(nombre) : ''}! 👋</b><span>Pregúntame cómo se hace algo, cuánto cuesta un producto o cuéntame qué falló.</span>`)
   const sug = [...manual.filter(a => a.modulo === api.pagina && !a.id.startsWith('campos-')), ...manual.filter(a => a.modulo === 'general')].slice(0, 3)
   const filas = sug.map(a => ({ t: a.titulo, fn: () => verArticulo(a) }))
-  if (api.consultas) filas.unshift({ t: '¿Cuánto cuesta el 30/1 spun RW?', fn: () => preguntar('¿Cuánto cuesta el 30/1 spun RW?') })
+  if (api.consultas) filas.unshift(...['Resumen de hoy', '¿Cuánto me deben?', 'Stock valorizado', '¿Cuánto cuesta el 30/1 spun RW?'].map(t => ({ t, fn: () => preguntar(t === 'Resumen de hoy' ? 'resumen del día' : t) })))
   if (!filas.length) return
   const d = burbuja('sug', filas.map(f => `<button type="button"><span>${esc(f.t)}</span><i>›</i></button>`).join(''))
   d.querySelectorAll('button').forEach((b, i) => b.onclick = filas[i].fn)
@@ -134,6 +134,14 @@ async function preguntar(texto) {
   let r = null
   try { r = await api.preguntar({ pregunta: texto, historial: historial.slice(-4), fragmentos, pagina: api.pagina, conversacion: caso }) } catch { r = null }
 
+  // La IA solo dijo QUÉ consultar: el dato se confirma y se lee aquí, con tu sesión
+  if (r?.plan) {
+    let d = null
+    try { d = await api.consultas?.ejecutar(r.plan) } catch (e) { espera.textContent = 'No pude leer ese dato: ' + e.message; ocupado = false; return }
+    if (d) { pintarDatos(espera, d); caso = nuevoCaso(); historial = [] }
+    else espera.textContent = 'Entendí que pides un dato, pero todavía no tengo esa consulta. Crea un ticket y la agregamos.'
+    ocupado = false; return
+  }
   if (r?.bloqueado) {
     espera.innerHTML = esc(r.mensaje)
     if (['turnos', 'dia', 'presupuesto', 'larga'].includes(r.motivo)) accion([['Crear ticket', () => reportar({ titulo: texto.slice(0, 150), descripcion: transcripcion(), tipo: 'consulta' })]])

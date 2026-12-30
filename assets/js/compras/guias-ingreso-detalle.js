@@ -1,18 +1,18 @@
-import { fechaDMY } from '../helpers.js?v=42'
+import { fechaDMY } from '../helpers.js?v=48'
 // ============================================================================
 // compras/guias-ingreso-detalle.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { getCompraById, getCompraDetalles, getLoteById, getLotes, deleteLote, getItems, getMarcas, getGuiaIngresoCompraById, updateGuiaIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, getAlmacenes, getUbicaciones, ultimoErrorDelete, generarAsientoGuiaRemision, getLoteBultosByLote } from '../supabase-data.js?v=42'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js?v=42'
-import { showToast, formatQty } from '../helpers.js?v=42'
-import { _invalidarCacheCompras } from './anulacion.js?v=42'
-import { _escCompras } from './buscadores.js?v=42'
-import { renderCompras } from './compras-lista.js?v=42'
-import { _aplicarReversionGuiaIngreso, _cargarComprasConGuia, _planRevertirGuiaIngreso, renderGuias } from './guias-ingreso-lista.js?v=42'
-import { _aplicarRecepcionesAGuiaIngreso, _esRecepcionVaciaGuia, _getCantidadesRecibidasPorDetalle, _renderTablaDetalleGuia, _sincronizarRecepcionesGuiaDesdeDOM } from './guias-ingreso-nueva.js?v=42'
+import { S } from './state.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { getCompraById, getCompraDetalles, getLoteById, getLotes, deleteLote, getItems, getMarcas, getGuiaIngresoCompraById, updateGuiaIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, getAlmacenes, getUbicaciones, ultimoErrorDelete, generarAsientoGuiaRemision, getLoteBultosByLote } from '../supabase-data.js?v=48'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js?v=48'
+import { showToast, formatQty } from '../helpers.js?v=48'
+import { _invalidarCacheCompras } from './anulacion.js?v=48'
+import { _escCompras } from './buscadores.js?v=48'
+import { renderCompras } from './compras-lista.js?v=48'
+import { _aplicarReversionGuiaIngreso, _cargarComprasConGuia, _planRevertirGuiaIngreso, renderGuias } from './guias-ingreso-lista.js?v=48'
+import { _aplicarRecepcionesAGuiaIngreso, _esRecepcionVaciaGuia, _getCantidadesRecibidasPorDetalle, _renderTablaDetalleGuia, _sincronizarRecepcionesGuiaDesdeDOM } from './guias-ingreso-nueva.js?v=48'
 
 // ── Editar líneas de una Guía de Ingreso (cantidad/lote/marca/zona) ────────
 // Reusa TODO el formulario/tabla de "Nueva Guía" (modal-nueva-guia,
@@ -423,7 +423,7 @@ export async function _guardarEdicionGuiaIngreso() {
 
     if (true) {
       // Motor C1: el asiento de valuación lo arma el modelo 'guia_ingreso'.
-      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=42')
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=48')
       const r = await contabilizarDocumento({
         origenTipo: 'guia_ingreso', origenId: guia.id,
         doc: { ...guia, valor_total: totalValorGuia },

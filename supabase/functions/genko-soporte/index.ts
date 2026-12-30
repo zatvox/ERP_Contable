@@ -1,5 +1,5 @@
 // ============================================================================
-// GENKO-SOPORTE — Edge Function: navegador → Claude o DeepSeek
+// GENKO-SOPORTE — Edge Function: navegador → IA (Claude, DeepSeek y respaldos gratuitos)
 // ============================================================================
 // La clave de la IA vive como secreto; nunca llega al frontend.
 //   supabase secrets set GENKO_PROVIDER=anthropic ANTHROPIC_API_KEY=...
@@ -46,11 +46,15 @@ async function rest(path: string, init: RequestInit = {}) {
 const SISTEMA = `Eres Genko, soporte N1 de un ERP. Tu meta es cerrar el caso en UNA sola respuesta.
 La primera línea de tu respuesta es solo una etiqueta:
 [consulta] duda de uso o de un concepto · [incidencia] algo falla o un dato está mal · [desarrollo] pide algo nuevo o cambiar cómo funciona · [fuera] no tiene relación con el ERP ni con el trabajo.
+[datos] pide cifras reales del negocio (ver abajo).
 Luego, en español sencillo y máximo 90 palabras:
 - consulta: responde directo, sin saludo ni repetir la pregunta. Pasos numerados solo si explicas cómo hacer algo. Usa la pantalla actual para interpretar preguntas cortas.
 - incidencia: da la primera comprobación útil. Si faltan datos, pídelos TODOS en una sola pregunta (empresa, documento, hora, mensaje exacto).
 - desarrollo: no discutas la solución ni prometas plazos; resume el pedido en una frase e indica que se registre como mejora.
 - fuera: di en una frase que solo atiendes temas del ERP.
+- datos: pide cifras o registros reales del negocio (deudas, ventas, margen, costos, stock, bancos, pagos, importaciones). Usa la etiqueta [datos] y debajo SOLO un JSON, sin texto ni explicación:
+{"intencion":"resumen|por_cobrar|vencido|deuda_cliente|por_pagar|vencimientos|bancos|cobros|pagos|ventas|margen|top_clientes|top_productos|stock_valorizado|stock_bajo|sin_rotacion|carpetas|costo|precio|stock|otra","periodo":"hoy|ayer|semana|mes|anterior|anio","cliente":"nombre o RUC tal como lo escribió, o vacío","producto":"título, fibra, color o SKU tal como lo escribió, o vacío","costo":"contable|comercial|","detalle":"producto|cliente|documento|"}
+No inventes clientes ni productos: copia solo lo que está en la pregunta. El sistema los confirma con el usuario y lee los datos; tú no los ves.
 Usa SOLO la información de <manual>. No inventes botones, menús ni reglas. Los sinónimos cuentan (ejemplo: costo comercial = costo de gestión).
 Si el manual no alcanza, agrega [SIN_DATOS] tras la etiqueta, di lo que sí se sabe y que la duda quedó registrada para mejorar el manual.
 Nunca sugieras cambiar o borrar datos directo en la base: se escala con ticket y autorización de Gerencia.
@@ -69,27 +73,57 @@ No incluyas nombres de personas, importes ni documentos reales. El ticket es un 
 
 type Msg = { role: 'user' | 'assistant'; content: string }
 
-async function llamarIA(sistema: string, mensajes: Msg[], maxTokens: number) {
-  const deep = PROVEEDOR === 'deepseek'
-  const key = env(deep ? 'DEEPSEEK_API_KEY' : 'ANTHROPIC_API_KEY')
-  if (!key) throw new Error('Falta la clave de la IA')
-  const r = await fetch(deep ? 'https://api.deepseek.com/chat/completions' : 'https://api.anthropic.com/v1/messages', {
+// ── Cadena de proveedores: si uno falla o agota su cuota, responde el siguiente ──
+// Orden: GENKO_CADENA="cloudflare,groq,anthropic" (sin ella: GENKO_PROVIDER, cloudflare, groq).
+// Solo entran los que tienen su clave en secrets.
+type Prov = { id: string; clave: string; modelo: string; url: string; gratis: boolean; extra?: Record<string, unknown> }
+const CF_CUENTA = env('CLOUDFLARE_ACCOUNT_ID')
+const PROVEEDORES: Record<string, Prov> = {
+  anthropic: { id: 'anthropic', clave: env('ANTHROPIC_API_KEY'), modelo: PROVEEDOR === 'anthropic' ? MODELO : 'claude-haiku-5-5', url: 'https://api.anthropic.com/v1/messages', gratis: false },
+  deepseek: { id: 'deepseek', clave: env('DEEPSEEK_API_KEY'), modelo: PROVEEDOR === 'deepseek' ? MODELO : 'deepseek-flash', url: 'https://api.deepseek.com/chat/completions', gratis: false },
+  cloudflare: { id: 'cloudflare', clave: CF_CUENTA ? env('CLOUDFLARE_API_TOKEN') : '', modelo: env('GENKO_CF_MODEL', '@cf/openai/gpt-oss-20b'), url: `https://api.cloudflare.com/client/v4/accounts/${CF_CUENTA}/ai/v1/chat/completions`, gratis: true },
+  groq: { id: 'groq', clave: env('GROQ_API_KEY'), modelo: env('GENKO_GROQ_MODEL', 'openai/gpt-oss-20b'), url: 'https://api.groq.com/openai/v1/chat/completions', gratis: true, extra: { reasoning_effort: 'low' } },
+  openrouter: { id: 'openrouter', clave: env('GENKO_OPENROUTER_MODEL') ? env('OPENROUTER_API_KEY') : '', modelo: env('GENKO_OPENROUTER_MODEL'), url: 'https://openrouter.ai/api/v1/chat/completions', gratis: true },
+}
+const CADENA = [...new Set(env('GENKO_CADENA', `${PROVEEDOR},cloudflare,groq`).split(',').map(x => x.trim().toLowerCase()))]
+// Documentos, RUC/DNI o importes escritos en la pregunta: no salen a proveedores gratuitos
+const SENSIBLE = /\d{8,}|(s\/|us\$|\$)\s?\d|\b[fb]\d{3}-\d+|[\w.]+@[\w.]+/i
+
+async function pedir(p: Prov, sistema: string, mensajes: Msg[], maxTokens: number) {
+  const claude = p.id === 'anthropic'
+  const r = await fetch(p.url, {
     method: 'POST',
-    headers: deep
-      ? { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-      : { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-    body: JSON.stringify(deep
-      ? { model: MODELO, max_tokens: maxTokens, messages: [{ role: 'system', content: sistema }, ...mensajes] }
-      : { model: MODELO, max_tokens: maxTokens, system: sistema, messages: mensajes }),
-    signal: AbortSignal.timeout(30000),
+    headers: claude
+      ? { 'x-api-key': p.clave, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' }
+      : { Authorization: `Bearer ${p.clave}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(claude
+      // Haiku 5.5 «piensa» por defecto y esos tokens salen de max_tokens: la respuesta llegaba cortada
+      ? { model: p.modelo, max_tokens: maxTokens, system: sistema, messages: mensajes, ...(p.modelo.includes('haiku-5-5') ? { thinking: { type: 'disabled' } } : {}) }
+      // Los modelos abiertos también razonan: se les da margen
+      : { model: p.modelo, max_tokens: p.gratis ? maxTokens + 600 : maxTokens, messages: [{ role: 'system', content: sistema }, ...mensajes], ...p.extra }),
+    signal: AbortSignal.timeout(p.gratis ? 15000 : 30000),
   })
-  if (!r.ok) throw new Error(`IA ${r.status}: ${(await r.text()).slice(0, 300)}`)
+  if (!r.ok) throw new Error(`IA ${p.id} ${r.status}: ${(await r.text()).slice(0, 300)}`)
   const d = await r.json()
+  const texto = String(claude ? (d.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('') : d.choices?.[0]?.message?.content ?? '').trim()
+  if (!texto) throw new Error(`IA ${p.id}: respuesta vacía`)
   return {
-    texto: String(deep ? d.choices?.[0]?.message?.content ?? '' : (d.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('')).trim(),
-    in: (deep ? d.usage?.prompt_tokens : d.usage?.input_tokens) ?? null,
-    out: (deep ? d.usage?.completion_tokens : d.usage?.output_tokens) ?? null,
+    texto, proveedor: p.id, modelo: p.modelo,
+    cortada: claude ? d.stop_reason === 'max_tokens' : d.choices?.[0]?.finish_reason === 'length',
+    in: (claude ? d.usage?.input_tokens : d.usage?.prompt_tokens) ?? null,
+    out: (claude ? d.usage?.output_tokens : d.usage?.completion_tokens) ?? null,
   }
+}
+
+// soloPago: borradores de manual (llevan contenido de tickets) y preguntas con datos
+async function llamarIA(sistema: string, mensajes: Msg[], maxTokens: number, soloPago = false) {
+  const cola = CADENA.map(id => PROVEEDORES[id]).filter(p => p?.clave && !(soloPago && p.gratis))
+  let ultimo: unknown = new Error('Falta la clave de la IA')
+  for (const p of cola) {
+    try { return await pedir(p, sistema, mensajes, maxTokens) }
+    catch (e) { ultimo = e; console.warn('genko: pasa al siguiente proveedor:', String(e).slice(0, 200)) }
+  }
+  throw ultimo
 }
 
 Deno.serve(async (req: Request) => {
@@ -114,8 +148,8 @@ Deno.serve(async (req: Request) => {
       const id = Number(body.borrador_de)
       const inc = (await rest(`soporte_incidencias?select=codigo,titulo,descripcion,modulo,solucion&id=eq.${id}&limit=1`))?.[0]
       if (!inc) return responder({ error: 'Ticket no encontrado' }, 404)
-      const ia = await llamarIA(SISTEMA_BORRADOR, [{ role: 'user', content: `<ticket>${JSON.stringify(inc).slice(0, 4000)}</ticket>` }], 1500)
-      await guardar({ ...base, tipo: 'borrador', pregunta: `Borrador de ${inc.codigo}`, respuesta: ia.texto, tokens_in: ia.in, tokens_out: ia.out })
+      const ia = await llamarIA(SISTEMA_BORRADOR, [{ role: 'user', content: `<ticket>${JSON.stringify(inc).slice(0, 4000)}</ticket>` }], 1500, true)
+      await guardar({ ...base, tipo: 'borrador', pregunta: `Borrador de ${inc.codigo}`, proveedor: ia.proveedor, modelo: ia.modelo, respuesta: ia.texto, tokens_in: ia.in, tokens_out: ia.out })
       return responder({ respuesta: ia.texto })
     }
 
@@ -134,6 +168,8 @@ Deno.serve(async (req: Request) => {
     // Pregunta repetida hoy: se devuelve la misma respuesta sin gastar tokens
     const igual = (t: string) => t.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g, ' ').trim()
     const ya = filas.find(f => f.respuesta && f.util !== false && !f.sin_respuesta && !caso.length && igual(f.pregunta) === igual(pregunta))
+    const leerPlan = (t: string) => { try { const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); return typeof j.intencion === 'string' ? j : null } catch { return null } }
+    if (ya?.respuesta?.startsWith('{')) return responder({ plan: leerPlan(ya.respuesta), id: ya.id, conversacion: conv, repetida: true })
     if (ya) return responder({ respuesta: ya.respuesta, categoria: ya.categoria, id: ya.id, conversacion: conv, repetida: true })
 
     if (!libre) {
@@ -158,12 +194,18 @@ Deno.serve(async (req: Request) => {
     const mensajes: Msg[] = previas.flatMap(f => [{ role: 'user', content: f.pregunta } as Msg, { role: 'assistant', content: String(f.respuesta).slice(0, 600) } as Msg])
     mensajes.push({ role: 'user', content: `<manual>\n${manual || '(sin artículos relacionados)'}\n</manual>\nPantalla actual: ${pagina}\nPregunta: ${pregunta}` })
 
-    const ia = await llamarIA(SISTEMA, mensajes, 600)
-    if (!ia.texto) throw new Error('La IA no devolvió texto')
+    const ia = await llamarIA(SISTEMA, mensajes, 600, mensajes.some(m => m.role === 'user' && SENSIBLE.test(m.content.split('\nPregunta: ').pop() ?? '')))
+    if (/\[datos\]/i.test(ia.texto)) {
+      const plan = leerPlan(ia.texto)
+      if (plan) {
+        await actualizar(fila.id, { proveedor: ia.proveedor, modelo: ia.modelo, respuesta: JSON.stringify(plan), categoria: 'consulta', tokens_in: ia.in, tokens_out: ia.out })
+        return responder({ plan, id: fila.id, conversacion: conv })
+      }
+    }
     const categoria = ia.texto.match(/\[(consulta|incidencia|desarrollo|fuera)\]/i)?.[1].toLowerCase() ?? 'consulta'
-    const sin = ia.texto.includes('[SIN_DATOS]')
-    const respuesta = ia.texto.replace(/\[(consulta|incidencia|desarrollo|fuera|SIN_DATOS)\]/gi, '').trim()
-    await actualizar(fila.id, { respuesta, categoria, sin_respuesta: sin, tokens_in: ia.in, tokens_out: ia.out })
+    const sin = ia.cortada || ia.texto.includes('[SIN_DATOS]')   // cortada: no se guarda en caché
+    const respuesta = ia.texto.replace(/\[(consulta|incidencia|desarrollo|fuera|SIN_DATOS)\]/gi, '').trim() + (ia.cortada ? '…\n(Respuesta cortada: revisa la pestaña Manual.)' : '')
+    await actualizar(fila.id, { proveedor: ia.proveedor, modelo: ia.modelo, respuesta, categoria, sin_respuesta: sin, tokens_in: ia.in, tokens_out: ia.out })
     return responder({ respuesta, categoria, sin_respuesta: sin, id: fila.id, conversacion: conv, quedan: libre ? null : Math.max(0, MAX_TURNOS - caso.length - 1) })
   } catch (e) {
     console.error('genko-soporte', e)

@@ -4,9 +4,9 @@
 // letras y totales. OC de importación = bilingüe ES / EN + datos de la proforma
 // (incoterm, puertos, anticipo, plazos). No cambia el estado de la OC.
 // ============================================================================
-import { getOrderCompraById, getOrderCompraDetalles, getItems, getContactById } from '../supabase-data.js?v=42'
-import { fechaDMY, formatNumber, showToast } from '../helpers.js?v=42'
-import { emisorPDF, textoSobre, tinte, _esc, numeroALetras, descargarPDFDesdeHTML, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=42'
+import { getOrderCompraById, getOrderCompraDetalles, getItems, getContactById } from '../supabase-data.js?v=48'
+import { fechaDMY, formatNumber, showToast } from '../helpers.js?v=48'
+import { emisorPDF, textoSobre, tinte, _esc, numeroALetras, descargarPDFDesdeHTML, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=48'
 
 const num = v => parseFloat(v) || 0
 const p6 = n => num(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })

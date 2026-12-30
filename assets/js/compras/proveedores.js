@@ -3,9 +3,9 @@
 // ÚNICOS de contactos: shared/contactos-tabla.js + shared/contacto-modal.js).
 // Versión anterior (tabla/modal propios): proveedores.backup_2026-10-07_contactos.js
 // ============================================================================
-import { montarTablaContactos } from '../shared/contactos-tabla.js?v=42'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=42'
-import { cargarProveedoresSelect } from './formularios.js?v=42'
+import { montarTablaContactos } from '../shared/contactos-tabla.js?v=48'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=48'
+import { cargarProveedoresSelect } from './formularios.js?v=48'
 
 export async function renderProveedores() {
   await montarTablaContactos('card-contactos-proveedores', { tabla: 'contactos-proveedores', rol: 'proveedor', titulo: 'Proveedores' })

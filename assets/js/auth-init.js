@@ -13,8 +13,8 @@ import {
   logout     as supabaseLogout,
   getCurrentUser,
   isAuthenticated
-} from './auth-supabase.js?v=42'
-import { initEmpresaContexto } from './empresa.js?v=42'
+} from './auth-supabase.js?v=48'
+import { initEmpresaContexto } from './empresa.js?v=48'
 
 // Top-level await — restaura sesión antes de que el DOM esté listo
 await initAuthState()

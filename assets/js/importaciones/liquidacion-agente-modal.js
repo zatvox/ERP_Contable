@@ -10,17 +10,17 @@
 // importacion_costos.liquidacion_agente_id.
 // Uso: window.abrirLiquidacionAgente() · bloque de la hoja: window.renderEtapa4Liquidacion()
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, ultimoErrorDelete, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=42'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=42'
-import { declararEmpresaModal } from '../empresa.js?v=42'
-import { getTipoCambioDia } from '../sunat-api.js?v=42'
-import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../supabase-data.js?v=42'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=42'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=42'
-import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=42'
-import './gasto-factura.js?v=42'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, ultimoErrorDelete, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=48'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=48'
+import { declararEmpresaModal } from '../empresa.js?v=48'
+import { getTipoCambioDia } from '../sunat-api.js?v=48'
+import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../supabase-data.js?v=48'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=48'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=48'
+import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=48'
+import './gasto-factura.js?v=48'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()

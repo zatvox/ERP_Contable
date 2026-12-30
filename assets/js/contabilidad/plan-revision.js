@@ -22,11 +22,11 @@
 //   4. EL ÁRBOL SE ARMA POR codigo_padre, no por el largo del código. Es lo que
 //      permite que la clase 9 (correlativo de 2 y 3 dígitos) cuelgue bien.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=42'
-import { empresasDisponibles } from '../empresa.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=42'
-import { mapearColumnas } from './importar-plan.js?v=42'
+import { supabase, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=48'
+import { empresasDisponibles } from '../empresa.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=48'
+import { mapearColumnas, abrirImportadorPlanCuentas } from './importar-plan.js?v=48'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -60,6 +60,7 @@ export const ELEMENTOS_PCGE = {
 
 let _colapsados = new Set()
 let _abiertos = new Set()
+let _ro = false          // modo solo lectura: el plan oficial
 
 /** ¿Esta cuenta muestra a sus hijos? */
 function _expandido(id, nivel, nivelApertura) {
@@ -230,9 +231,18 @@ export function detectarObservaciones(filas) {
           `${f.codigo}: el ${lado} va a ${cod} y el archivo lo nombra "${den}", pero la cuenta se llama "${real}". ` +
           'El código apunta bien; solo falta completar el texto.', campo)
       } else {
+        // Antes de dar por malo el nombre, conviene mirar si EXISTE otra cuenta
+        // que sí se llame así. Si está en el mismo grupo, lo más probable es
+        // que el equivocado sea el código: tomar el nombre real dejaría el
+        // asiento apuntando a una cuenta que no tiene nada que ver.
+        const gemela = filas.find(x => x.codigo !== cod && norm(x.nombre) === b &&
+                                       x.codigo.slice(0, 3) === cod.slice(0, 3))
         add(f, 'destino_desalineado',
           `${f.codigo} manda el ${lado} a ${cod}, que el archivo nombra "${den}" pero en realidad es "${real}". ` +
-          'El código existe, así que ninguna otra revisión lo detiene: hay que confirmar cuál de los dos está bien.',
+          (gemela
+            ? `OJO: la cuenta que sí se llama "${den}" es la ${gemela.codigo}, del mismo grupo. ` +
+              `Lo más probable es que el código equivocado sea ${cod} y no el nombre — ahí corregí el código, no el texto.`
+            : 'El código existe, así que ninguna otra revisión lo detiene: hay que confirmar cuál de los dos está bien.'),
           campo)
       }
     }
@@ -320,6 +330,30 @@ export async function cargarARevision(file, empresaId) {
     }
     return filas.length
   } finally { ocultarCarga() }
+}
+
+/**
+ * El plan OFICIAL con la misma forma que una fila de revisión, para que el
+ * mismo árbol sirva para los dos modos. Lee con fromSinFiltro porque el visor
+ * elige la empresa por su cuenta: el filtro del switch la dejaría en cero.
+ */
+export async function cargarPlanOficial(empresaId) {
+  const todo = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await fromSinFiltro('plan_cuentas')
+      .select('id, codigo, nombre, nivel, codigo_padre, moneda, tipo, activo, aplica_destino, cuenta_destino_debe, cuenta_destino_haber')
+      .eq('empresa_id', empresaId).order('id').range(desde, desde + 999)
+    if (error) throw new Error(error.message)
+    todo.push(...(data || []))
+    if (!data || data.length < 1000) break
+    if (desde > 100000) break
+  }
+  return todo.map(f => ({
+    ...f,
+    nivel: f.nivel || String(f.codigo).length,
+    categoria_elemento: null, diario_destino: null,
+    denominacion_debe: null, denominacion_haber: null, fila: null
+  }))
 }
 
 export async function cargarRevision(empresaId) {
@@ -691,6 +725,90 @@ export async function corregirDenominacionesDestino(empresaId) {
   return cambios.length
 }
 
+/**
+ * Baja la revisión como Excel con la MISMA estructura que la plantilla del
+ * importador, así el archivo que sale de acá se puede volver a cargar tal cual
+ * en otra empresa (o mandárselo al contador) sin tocar una sola columna.
+ *
+ * Las columnas que la revisión no guarda (Naturaleza, Requiere tercero,
+ * Permitir conciliación) salen vacías a propósito: vacías el importador las
+ * deduce, inventadas acá quedarían como si el contador las hubiera declarado.
+ * Imputable sí se calcula, porque se sabe mirando si la cuenta tiene hijos.
+ */
+export async function exportarRevisionExcel(empresaId, etiqueta = '') {
+  const filas = await cargarRevision(empresaId)
+  if (!filas.length) throw new Error('No hay nada en revisión para exportar.')
+  return exportarPlanExcelDesde(filas, etiqueta)
+}
+
+/** Mismo Excel, a partir de filas ya cargadas (sirve para el plan oficial). */
+export async function exportarPlanExcelDesde(filas, etiqueta = '') {
+  if (!filas?.length) throw new Error('No hay cuentas para exportar.')
+
+  const XLSX = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm')
+  const conHijos = new Set(filas.map(f => f.codigo_padre).filter(Boolean))
+
+  const COLS = [
+    'Código', 'Nivel', 'Padre', 'Nombre de la cuenta', 'Moneda', 'Tipo', 'Categoría de elemento',
+    'Diario para destinos', 'Código al Debe', 'Denominación al Debe',
+    'Código al Haber', 'Denominación al Haber',
+    'Naturaleza', 'Imputable', 'Requiere tercero', 'Permitir conciliación'
+  ]
+  const orden = (a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true })
+  const datos = [...filas].sort(orden).map(f => ({
+    'Código': f.codigo,
+    'Nivel': f.nivel || String(f.codigo).length,
+    'Padre': f.codigo_padre || '',
+    'Nombre de la cuenta': f.nombre || '',
+    'Moneda': f.moneda || '',
+    'Tipo': f.tipo || '',
+    'Categoría de elemento': f.categoria_elemento || '',
+    'Diario para destinos': f.diario_destino || '',
+    'Código al Debe': f.cuenta_destino_debe || '',
+    'Denominación al Debe': f.denominacion_debe || '',
+    'Código al Haber': f.cuenta_destino_haber || '',
+    'Denominación al Haber': f.denominacion_haber || '',
+    'Naturaleza': '',
+    'Imputable': conHijos.has(f.codigo) ? 'No' : 'Sí',
+    'Requiere tercero': '',
+    'Permitir conciliación': ''
+  }))
+
+  const wb = XLSX.utils.book_new()
+  const ws = XLSX.utils.json_to_sheet(datos, { header: COLS })
+  ws['!cols'] = [{ wch: 11 }, { wch: 7 }, { wch: 10 }, { wch: 50 }, { wch: 8 }, { wch: 19 }, { wch: 21 },
+                 { wch: 28 }, { wch: 14 }, { wch: 34 }, { wch: 14 }, { wch: 34 },
+                 { wch: 12 }, { wch: 11 }, { wch: 16 }, { wch: 20 }]
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 }
+  XLSX.utils.book_append_sheet(wb, ws, 'PLAN')
+
+  const obs = detectarObservaciones(filas)
+  const info = [
+    ['PLAN DE CUENTAS — EXPORTADO DEL MODO REVISIÓN'],
+    [''],
+    ['Empresa en revisión', etiqueta || `empresa ${empresaId}`],
+    ['Fecha', new Date().toISOString().slice(0, 16).replace('T', ' ')],
+    ['Cuentas', filas.length],
+    ['Observaciones pendientes', obs.length],
+    ['  de ellas, que bloquean', bloqueantes(obs).length],
+    [''],
+    ['Este archivo tiene la MISMA estructura que la plantilla del importador,'],
+    ['así que se puede cargar tal cual en otra empresa desde «Cargar Excel a revisión».'],
+    [''],
+    ['Naturaleza, Requiere tercero y Permitir conciliación van vacías: la revisión no las'],
+    ['guarda todavía. Vacías, el importador las deduce del elemento. Si tu contador las'],
+    ['completa en este archivo, el importador las respeta.']
+  ]
+  const wsi = XLSX.utils.aoa_to_sheet(info)
+  wsi['!cols'] = [{ wch: 34 }, { wch: 46 }]
+  XLSX.utils.book_append_sheet(wb, wsi, 'INFO')
+
+  const slug = String(etiqueta || 'plan').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'plan'
+  XLSX.writeFile(wb, `PLAN_DE_CUENTAS_${slug}_${new Date().toISOString().slice(0, 10)}.xlsx`)
+  return filas.length
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // 5 · LA PANTALLA
 // ════════════════════════════════════════════════════════════════════════════
@@ -786,8 +904,11 @@ function _filaHTML(n, obsPorId, nivelVisible, abierto) {
     : '<span class="pr-tog"></span>'
   const chips = o.length
     ? `<span class="pr-chip ${bloquea ? '' : 'avisa'}" title="${esc(o.map(x => x.msg).join(' · '))}">${o.length}</span>` : ''
-  const ed = (campo, val) =>
-    `<span class="pr-edit" data-ed="${f.id}" data-campo="${campo}">${esc(val || '—')}</span>`
+  // En solo lectura la celda es texto: sin data-ed no hay dónde hacer clic, así
+  // que no depende de que el handler se porte bien — no existe el gancho.
+  const ed = (campo, val) => _ro
+    ? esc(val || '—')
+    : `<span class="pr-edit" data-ed="${f.id}" data-campo="${campo}">${esc(val || '—')}</span>`
 
   return `<tr data-id="${f.id}" data-nivel="${f.nivel || f.codigo.length}" class="${clase} pr-n${f.nivel || f.codigo.length}"
             style="${nivelVisible ? '' : 'display:none'}">
@@ -798,7 +919,7 @@ function _filaHTML(n, obsPorId, nivelVisible, abierto) {
     <td class="pr-cod">${ed('cuenta_destino_debe', f.cuenta_destino_debe)}</td>
     <td class="pr-cod">${ed('cuenta_destino_haber', f.cuenta_destino_haber)}</td>
     <td class="pr-sub">${n.cuentas ? n.cuentas + ' ctas' : ''}${n.obs ? ' · ' + n.obs + ' obs' : ''}</td>
-    <td style="width:28px"><span class="pr-del" data-del="${f.id}" title="Quitar ${esc(f.codigo)} de la revisión">✕</span></td>
+    <td style="width:28px">${_ro ? '' : `<span class="pr-del" data-del="${f.id}" title="Quitar ${esc(f.codigo)} de la revisión">✕</span>`}</td>
   </tr>`
 }
 
@@ -884,10 +1005,18 @@ function _confirmar({ fila, campo, antes, despues, aviso, reapuntar }) {
   })
 }
 
-export async function renderRevisionPlan(host, cabecera = null) {
+/**
+ * El mismo árbol, dos modos.
+ *   soloLectura = false → revisión: edita, borra, valida y concilia.
+ *   soloLectura = true  → plan oficial: se ve igual, pero nada se toca.
+ * No son dos pantallas parecidas: es la misma, con las acciones apagadas. Así
+ * no hay forma de que una mejore y la otra se quede atrás.
+ */
+export async function renderRevisionPlan(host, cabecera = null, { soloLectura = false } = {}) {
   if (!document.getElementById('pr-css')) {
     const st = document.createElement('style'); st.id = 'pr-css'; st.textContent = _CSS; document.head.appendChild(st)
   }
+  _ro = !!soloLectura
   const empresas = empresasDisponibles() || []
   _empresaId = _empresaId || empresaTrabajoCtx() || empresas[0]?.id
 
@@ -904,12 +1033,13 @@ export async function renderRevisionPlan(host, cabecera = null) {
            title="Abrir el árbol hasta el nivel ${n}. Las flechas de cada cuenta mandan sobre esto.">${n}</button>`).join('')}</div>
     </div>
     <div class="pr-estado" id="pr-estado"></div>
-    <button class="btn btn-small" id="pr-nueva" title="Crear una cuenta que falta en el plan">+ Nueva cuenta</button>
+    ${_ro ? '' : `<button class="btn btn-small" id="pr-nueva" title="Crear una cuenta que falta en el plan">+ Nueva cuenta</button>`}
     <div class="col-menu" id="pr-menu">
       <button type="button" class="card-menu-btn" id="pr-menu-btn" title="Más acciones">⋮</button>
       <div class="col-menu-dropdown" id="pr-menu-dd">
-        <label id="pr-cargar" style="cursor:pointer">📥 Cargar Excel a revisión</label>
-        <label id="pr-recargar" style="cursor:pointer">↻ Revalidar</label>
+        ${_ro ? '' : `<label id="pr-cargar" style="cursor:pointer">📥 Cargar Excel a revisión</label>`}
+        <label id="pr-exportar" style="cursor:pointer">📊 Descargar Excel del plan</label>
+        <label id="pr-recargar" style="cursor:pointer">↻ ${_ro ? 'Recargar' : 'Revalidar'}</label>
       </div>
     </div>`
 
@@ -924,8 +1054,8 @@ export async function renderRevisionPlan(host, cabecera = null) {
         <tbody id="pr-body"><tr><td colspan="8" class="reporte-vacio">Cargando…</td></tr></tbody>
       </table>
     </div>
-    <div style="padding:11px 0 0;font-weight:600;border-top:1px solid var(--border-color,#2a3344);margin-top:11px">Observaciones</div>
-    <div class="pr-obs" id="pr-obsp"></div>
+    ${_ro ? '' : `<div style="padding:11px 0 0;font-weight:600;border-top:1px solid var(--border-color,#2a3344);margin-top:11px">Observaciones</div>`}
+    <div class="pr-obs" id="pr-obsp"${_ro ? ' style="display:none"' : ''}></div>
     <input type="file" id="pr-file" accept=".xlsx,.xls" style="display:none">`
 
   const body = host.querySelector('#pr-body')
@@ -950,18 +1080,29 @@ export async function renderRevisionPlan(host, cabecera = null) {
   const refrescar = async (releer = true) => {
     if (releer) {
       body.innerHTML = '<tr><td colspan="8" class="reporte-vacio">Cargando…</td></tr>'
-      _filas = await cargarRevision(_empresaId)
+      _filas = soloLectura ? await cargarPlanOficial(_empresaId) : await cargarRevision(_empresaId)
     }
     if (!_filas.length) {
-      body.innerHTML = '<tr><td colspan="8" class="reporte-vacio">No hay ningún plan en revisión para esta empresa. Cargá el Excel para empezar.</td></tr>'
+      body.innerHTML = `<tr><td colspan="8" class="reporte-vacio">${soloLectura
+        ? 'Esta empresa todavía no tiene plan de cuentas. Entrá al modo revisión para cargarlo.'
+        : 'No hay ningún plan en revisión para esta empresa. Cargá el Excel para empezar.'}</td></tr>`
       estado.innerHTML = ''; obsp.innerHTML = ''; return
     }
-    _obs = detectarObservaciones(_filas)
+    // En el plan oficial no se validan observaciones: lo que está aplicado ya
+    // pasó por la revisión, y marcar en rojo cuentas que no se pueden tocar acá
+    // sería señalar un problema sin dar la herramienta para arreglarlo.
+    _obs = soloLectura ? [] : detectarObservaciones(_filas)
     const raices = marcarObs(armarArbol(_filas), _obs)
     _pintar(body, raices, _obs, nivelApertura)
-    _panelObs(obsp, _obs)
+    if (!soloLectura) _panelObs(obsp, _obs)
+
+    const inactivas = soloLectura ? _filas.filter(f => f.activo === false).length : 0
     const b = bloqueantes(_obs).length
-    estado.innerHTML = `<span class="pr-cuenta">${_filas.length.toLocaleString('es-PE')} cuentas</span>${_pill(_obs)}
+    estado.innerHTML = soloLectura
+      ? `<span class="pr-cuenta">${_filas.length.toLocaleString('es-PE')} cuentas${
+            inactivas ? ' · ' + inactivas + ' inactivas' : ''}</span>
+         <span class="pr-pill ok">Solo lectura</span>`
+      : `<span class="pr-cuenta">${_filas.length.toLocaleString('es-PE')} cuentas</span>${_pill(_obs)}
       <button class="btn btn-small ${b ? '' : 'btn-primary'}" id="pr-conciliar" ${b ? 'disabled' : ''}
         title="${b ? 'Quedan ' + b + ' observación(es) que bloquean' : 'Aplicar el plan al sistema'}">
         ${b ? '🔒 Bloqueado' : '✓ Conciliar y aplicar'}</button>`
@@ -983,9 +1124,22 @@ export async function renderRevisionPlan(host, cabecera = null) {
 
   cab.querySelector('#pr-recargar').addEventListener('click', () => { menu.classList.remove('open'); refrescar(true) })
 
+  // ── bajar el plan como Excel, con la estructura de la plantilla ──────────
+  cab.querySelector('#pr-exportar').addEventListener('click', async () => {
+    menu.classList.remove('open')
+    if (!_filas.length) { showToast('No hay nada en revisión para exportar', 'info'); return }
+    const e = (empresas.find(x => x.id === _empresaId) || {})
+    try {
+      const n = _ro
+        ? await exportarPlanExcelDesde(_filas, e.nombre_comercial || e.codigo || '')
+        : await exportarRevisionExcel(_empresaId, e.nombre_comercial || e.codigo || '')
+      showToast(`${n} cuentas exportadas`, 'success')
+    } catch (err) { showToast('No se pudo exportar: ' + err.message, 'danger') }
+  })
+
   // ── cargar el Excel ──────────────────────────────────────────────────────
   const file = host.querySelector('#pr-file')
-  cab.querySelector('#pr-cargar').addEventListener('click', () => { menu.classList.remove('open'); file.click() })
+  cab.querySelector('#pr-cargar')?.addEventListener('click', () => { menu.classList.remove('open'); file.click() })
   file.addEventListener('change', async ev => {
     const f = ev.target.files?.[0]; if (!f) return
     ev.target.value = ''
@@ -1068,7 +1222,7 @@ export async function renderRevisionPlan(host, cabecera = null) {
   })
 
   // ── crear una cuenta a mano ──────────────────────────────────────────────
-  cab.querySelector('#pr-nueva').addEventListener('click', async () => {
+  cab.querySelector('#pr-nueva')?.addEventListener('click', async () => {
     const codigo = prompt('Código de la cuenta nueva (solo dígitos):')
     if (!codigo) return
     const nombre = prompt(`Nombre de la cuenta ${codigo.trim()}:`)
@@ -1152,12 +1306,85 @@ export async function renderRevisionPlan(host, cabecera = null) {
   })
 
   // ── conciliar ────────────────────────────────────────────────────────────
-  estado.addEventListener('click', ev => {
+  estado.addEventListener('click', async ev => {
     if (!ev.target.closest('#pr-conciliar')) return
-    const b = bloqueantes(_obs).length
-    if (b) { showToast(`Quedan ${b} observación(es) que bloquean`, 'danger'); return }
-    showToast('Plan conciliado. Abrí «Importar plan» para aplicarlo al sistema.', 'success')
+
+    // Se revalida contra la BASE, no contra lo que hay en memoria: entre que se
+    // pintó la pantalla y se apretó el botón alguien pudo tocar la revisión.
+    let filas, obs
+    try {
+      filas = await cargarRevision(_empresaId)
+      obs = detectarObservaciones(filas)
+    } catch (e) { showToast('No se pudo revalidar: ' + e.message, 'danger'); return }
+
+    const b = bloqueantes(obs).length
+    if (b) {
+      showToast(`Quedan ${b} observación(es) que bloquean. Se recargó la lista.`, 'danger')
+      _filas = filas; await refrescar(false); return
+    }
+    _abrirAplicar(filas, empresas)
   })
+
+  /**
+   * Pregunta a qué empresas se aplica y recién entonces abre el importador.
+   * El plan saneado es uno solo (el de la empresa en revisión), pero se puede
+   * aplicar a varias: es el mismo plan contable para todas las empresas del
+   * tenant. Por eso es multiselect y no un sí/no.
+   */
+  function _abrirAplicar(filas, lista) {
+    const prev = document.getElementById('pr-aplicar'); if (prev) prev.remove()
+    const nom = e => e.nombre_comercial || e.codigo
+    const enRevision = lista.find(e => e.id === _empresaId)
+
+    const caja = document.createElement('div')
+    caja.className = 'pr-conf'; caja.id = 'pr-aplicar'
+    caja.innerHTML = `
+      <div><strong>Aplicar el plan de cuentas</strong></div>
+      <div style="margin-top:6px">
+        ${filas.length.toLocaleString('es-PE')} cuentas saneadas, revisadas sobre
+        <strong>${esc(nom(enRevision) || '—')}</strong>. ¿A qué empresas se aplican?
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 2px">
+        ${lista.map(e => `
+          <label style="display:flex;gap:6px;align-items:center;cursor:pointer">
+            <input type="checkbox" class="pr-emp-chk" value="${e.id}" ${e.id === _empresaId ? 'checked' : ''}>
+            ${esc(nom(e))}</label>`).join('')}
+      </div>
+      <div class="pr-sub" style="margin-top:6px">
+        El importador muestra primero la comparativa contra lo que hay hoy en cada empresa y
+        avisa si alguna cuenta en uso por el motor de asientos va a desaparecer. Nada se aplica
+        hasta que lo confirmes ahí.
+      </div>
+      <div class="ac">
+        <button class="btn btn-small btn-primary" data-ir>Ver la comparativa</button>
+        <button class="btn btn-small" data-no>Cancelar</button>
+      </div>`
+    const slot = document.getElementById('pr-confirm')
+    slot.innerHTML = ''; slot.appendChild(caja)
+    caja.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+
+    caja.querySelector('[data-no]').addEventListener('click', () => caja.remove())
+    caja.querySelector('[data-ir]').addEventListener('click', async () => {
+      const ids = [...caja.querySelectorAll('.pr-emp-chk:checked')].map(c => Number(c.value))
+      if (!ids.length) { showToast('Elegí al menos una empresa', 'danger'); return }
+      caja.remove()
+      try {
+        // Se usa el import ESTÁTICO de arriba, no uno dinámico: un import con
+        // otra versión en la URL crea una segunda instancia del módulo, con su
+        // propio _archivo. El modal quedaba leyendo el de la instancia vacía y
+        // avisaba "Primero carga el archivo" con el plan ya cargado al lado.
+        abrirImportadorPlanCuentas({
+          revision: { filas, etiqueta: `Plan revisado en ${nom(enRevision) || 'revisión'}` }
+        })
+        // Deja marcadas las empresas elegidas acá, para no pedirlas dos veces.
+        setTimeout(() => {
+          document.querySelectorAll('#modal-importar-plan .ip-chk').forEach(c => {
+            c.checked = ids.includes(Number(c.value))
+          })
+        }, 60)
+      } catch (e) { showToast('No se pudo abrir el importador: ' + e.message, 'danger') }
+    })
+  }
 
   await refrescar()
 }

@@ -7,9 +7,9 @@
 // por guía). Entidad = 'guia_remision' (ya permitida por el CHECK de adjuntos,
 // SQL 86/94/107/123) · entidad_id = guias_ingreso_compra.id.
 // ============================================================================
-import { getAdjuntos, subirAdjuntos, getUrlAdjunto, eliminarAdjunto, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { showToast } from '../helpers.js?v=42'
+import { getAdjuntos, subirAdjuntos, getUrlAdjunto, eliminarAdjunto, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { showToast } from '../helpers.js?v=48'
 
 export const ENTIDAD_ADJ_GUIA = 'guia_remision'
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))

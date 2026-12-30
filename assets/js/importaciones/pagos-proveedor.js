@@ -21,16 +21,16 @@
 // los confirmes con «Registrar en Bancos» (busca antes un egreso igual).
 // ============================================================================
 
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=42'
-import { declararEmpresaModal } from '../empresa.js?v=42'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from '../shared/adj-preview.js?v=42'
-import { getBancos, ADJ_CONCEPTOS, subirAdjuntos, getAdjuntos, eliminarAdjuntosDe, validarArchivoAdjunto, addMovimientoBanco, deleteMovimientoBanco, CTA_DIF_CAMBIO_GANANCIA, CTA_DIF_CAMBIO_PERDIDA } from '../supabase-data.js?v=42'
-import { cuentasParaCobroPago } from '../shared/cuentas-cobro-pago.js?v=42'
-import { getTipoCambioDia } from '../sunat-api.js?v=42'
-import { crearLineaCosto } from './costos-ledger.js?v=42'
-import { anticipoDeCI } from './ci-multi.js?v=42'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=48'
+import { declararEmpresaModal } from '../empresa.js?v=48'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from '../shared/adj-preview.js?v=48'
+import { getBancos, ADJ_CONCEPTOS, subirAdjuntos, getAdjuntos, eliminarAdjuntosDe, validarArchivoAdjunto, addMovimientoBanco, deleteMovimientoBanco, CTA_DIF_CAMBIO_GANANCIA, CTA_DIF_CAMBIO_PERDIDA } from '../supabase-data.js?v=48'
+import { cuentasParaCobroPago } from '../shared/cuentas-cobro-pago.js?v=48'
+import { getTipoCambioDia } from '../sunat-api.js?v=48'
+import { crearLineaCosto } from './costos-ledger.js?v=48'
+import { anticipoDeCI } from './ci-multi.js?v=48'
 
 const num = x => parseFloat(x) || 0
 const n2 = x => formatNumber(num(x), 2)
@@ -114,7 +114,7 @@ async function _cargar() {
   _ctx.ajustes = _ctx.dams.length ? (await Promise.all(_ctx.dams.map(x => query('dam_autoliquidaciones', { dam_id: x.id })))).flat().filter(a => a && a.estado !== 'desestimada') : []
   // Si la tabla no existe, query() devuelve [] sin avisar: lo detectamos con una lectura directa
   try {
-    const { supabase } = await import('../supabase-client.js?v=42')
+    const { supabase } = await import('../supabase-client.js?v=48')
     const { error } = await supabase.from('importacion_pago_aplicaciones').select('id').limit(1)
     if (error) _ctx.sinSQL = true
   } catch { /* ignorar */ }

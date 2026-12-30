@@ -17,11 +17,11 @@
 //   de Compras no la lleva porque el packing es un documento del lado venta.
 // · Export a Excel con una hoja por empresa.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=42'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=42'
-import { cargarTiposComprobante, tipoComprobante } from '../shared/tipos-comprobante.js?v=42'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=48'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=48'
+import { cargarTiposComprobante, tipoComprobante } from '../shared/tipos-comprobante.js?v=48'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -305,7 +305,7 @@ export async function renderLibrosTributarios(hostId = 'content-libros-trib') {
     if (btnExcel) btnExcel.style.display = esDaot ? 'none' : ''
     if (esDaot) {
       salida.innerHTML = '<p class="reporte-vacio">Cargando…</p>'
-      const { renderDAOT } = await import('./daot.js?v=42')
+      const { renderDAOT } = await import('./daot.js?v=48')
       await renderDAOT(salida)
     } else {
       invalidarCacheLibros()
@@ -326,7 +326,7 @@ export async function exportarLibroExcel() {
   const { libro, desde, hasta, secciones } = _ultimo
   const esC = libro === 'compras'
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=42')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=48')
     const columnas = [
       { h: 'Fecha', w: 11 },
       ...(esC ? [{ h: 'F. recepción', w: 12 }] : []),

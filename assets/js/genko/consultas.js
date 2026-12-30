@@ -3,9 +3,10 @@
 // ============================================================================
 // Lee con la sesión del usuario (RLS): ningún dato del negocio viaja a la IA y
 // no gasta tokens. Pregunta hasta identificar el producto y el tipo de costo.
-import { supabase } from '../supabase-client.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { esc } from './formato.js?v=42'
+import { supabase } from '../supabase-client.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { esc } from './formato.js?v=48'
+import { receta, conectar, ejecutarPlan } from './gerencia.js?v=48'
 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const SINONIMOS = [['rw', 'crudo'], ['black', 'negro'], ['white', 'blanco'], ['poliester', 'polyester'], ['algodon', 'cotton']]
@@ -39,7 +40,7 @@ const opciones = (html, chips) => ({ html, chips })
 
 function pedirProducto(cands) {
   flujo.cands = cands
-  return opciones(`<p>Encontré <b>${cands.length}</b> productos que coinciden. ¿A cuál te refieres?${cands.length > 8 ? ' Si no está, escribe el color o la marca.' : ''}</p>`,
+  return opciones(`<p>${cands.length === 1 ? 'Antes de consultar, confirma el producto por su SKU:' : `Encontré <b>${cands.length}</b> productos que coinciden. ¿A cuál te refieres?`}${cands.length > 8 ? ' Si no está, escribe el color o la marca.' : ''}</p>`,
     cands.slice(0, 8).map(i => ({ t: `(${i.sku}) ${i.nombre}`, ancho: true, fn: () => { flujo.item = i; return siguiente() } })))
 }
 
@@ -94,9 +95,65 @@ async function siguiente() {
   return opciones(cab + `<p>${tipo === 'lista' ? 'Precio de lista' : 'Costo ' + nombre}, ${con.length ? 'lotes con stock' : 'últimos lotes (sin stock)'}:</p>${filas}`, otros())
 }
 
+// Supabase entrega máximo 1000 filas por pedido: se lee por tramos
+async function todas(armar) {
+  const out = []
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await armar().range(de, de + 999)
+    if (error) throw new Error(error.message)
+    out.push(...(data || []))
+    if (!data || data.length < 1000) return out
+  }
+}
+
+// Stock valorizado de hoy por almacén y zona. Misma fórmula que Resumen Stock: kardex × costo_unitario (S/)
+async function valorizado() {
+  const [stock, lotes, zonas, almacenes, prods] = await Promise.all([
+    todas(() => supabase.from('stock_ubicaciones').select('lote_id, ubicacion_id, cantidad').order('lote_id').order('ubicacion_id')),
+    todas(() => supabase.from('lotes').select('id, item_id, costo_unitario').order('id')),
+    todas(() => supabase.from('ubicaciones').select('id, almacen_id, codigo, nombre').order('id')),
+    todas(() => supabase.from('almacenes').select('id, nombre').order('id')),
+    catalogo()
+  ])
+  const porId = a => new Map(a.map(x => [x.id, x]))
+  const L = porId(lotes), Z = porId(zonas), A = porId(almacenes), P = porId(prods)
+  const grupos = new Map(), sinCosto = new Set()
+  let total = 0
+  for (const s of stock) {
+    const cant = Number(s.cantidad) || 0, l = L.get(s.lote_id)
+    if (!l || Math.abs(cant) < 0.001) continue
+    const costo = Number(l.costo_unitario) || 0, valor = cant * costo, um = (P.get(l.item_id)?.unidad_medida || 'KG').toUpperCase()
+    if (!costo) sinCosto.add(l.id)
+    const z = Z.get(s.ubicacion_id), alm = A.get(z?.almacen_id)?.nombre || 'Sin almacén', zona = z?.nombre || z?.codigo || 'Sin zona'
+    const g = grupos.get(alm) || { valor: 0, zonas: new Map() }
+    const d = g.zonas.get(zona) || { valor: 0, um: {} }
+    d.valor += valor; d.um[um] = (d.um[um] || 0) + cant; g.valor += valor; total += valor
+    g.zonas.set(zona, d); grupos.set(alm, g)
+  }
+  if (!grupos.size) return opciones('<p>No hay stock en la empresa activa.</p>', [])
+  const orden = m => [...m].sort((a, b) => b[1].valor - a[1].valor)
+  const hoy = new Date().toLocaleDateString('es-PE', { timeZone: 'America/Lima' })
+  const bloques = orden(grupos).map(([alm, g]) => `<div class="gk-dato"><div class="gk-fila"><span>${esc(alm)}</span><b>S/ ${num(g.valor)}</b></div>${orden(g.zonas).map(([zona, d]) =>
+    `<div class="gk-fila gk-sub"><span>${esc(zona)}<small>${Object.entries(d.um).map(([u, c]) => `${num(c)} ${esc(u)}`).join(' · ')}</small></span><span>S/ ${num(d.valor)}</span></div>`).join('')}</div>`).join('')
+  return opciones(`<h3>Stock valorizado al ${hoy}</h3><p>Total: <b>S/ ${num(total)}</b></p>${bloques}
+    ${sinCosto.size ? `<p class="gk-aviso">⚠ ${sinCosto.size} lote(s) con stock sin costo: el total está incompleto.</p>` : ''}
+    <p><small>Kardex × costo vigente del lote (S/), empresa(s) activa(s).</small></p><div class="gk-enlaces">${link(url('inventario', { gkTab: 'resumen' }), 'Abrir Resumen Stock')}</div>`, [])
+}
+
 // Devuelve null si la pregunta NO es de datos (entonces la atiende el manual / la IA)
 export async function consultar(texto) {
   const t = norm(texto), tipo = tipoEn(t), ws = palabrasProducto(texto)
+  // Preguntas de explicación van al manual / IA, no a la base
+  if (/de que depende|como (se )?(calcula|funciona)|\bpor que\b|explica|que significa|no cuadra/.test(t)) return null
+  const r = receta(texto)
+  if (r) {
+    flujo = null
+    return puede() ? r() : opciones('<p>Las cifras de Gerencia solo las consulta <b>Gerencia o un administrador</b>.</p>', [])
+  }
+  if (/valoriz|valor (total )?(de|del) (mi )?(stock|inventario|almacen)/.test(t) && !/\b(como|por que|error)\b/.test(t)) {
+    flujo = null
+    return puede() ? valorizado() : opciones('<p>El stock valorizado solo lo consulta <b>Gerencia o un administrador</b>.</p>', [])
+  }
   const producto = /\b\d{1,3}\s*[/d]\s*\d*\b/.test(t) || FIBRAS.test(t) || /\b\d{4}-\d{6}\b/.test(t)
   if (/\b(como|por que|no me|no sale|error|registr\w*)\b/.test(t)) { flujo = null; return null }
   if (!(PIDE.test(t) && producto)) {
@@ -105,8 +162,7 @@ export async function consultar(texto) {
     if (flujo.item && tipo) { flujo.tipo = tipo; return siguiente() }
     const afin = !flujo.item && ws.length ? flujo.cands.filter(i => coincide(i, ws)) : []
     if (!afin.length) { flujo = null; return null }
-    if (afin.length > 1) return pedirProducto(afin)
-    flujo.item = afin[0]; return siguiente()
+    return pedirProducto(afin)
   }
   if (!puede()) return opciones('<p>Los costos y precios solo los consulta <b>Gerencia o un administrador</b>.</p>', [])
   flujo = { tipo: /cuanto\s+(cuesta|sale|esta|vale)/.test(t) && !/precio|factura|invoice|original|contable|comercial|gestion/.test(t) ? null : tipo, item: null, cands: [] }
@@ -115,11 +171,24 @@ export async function consultar(texto) {
   let cands = conocidas.length ? lista.filter(i => coincide(i, conocidas)) : []
   if (!cands.length) cands = lista.filter(i => coincide(i, ws.filter(w => /\d/.test(w)).slice(0, 1).concat(ws.filter(w => FIBRAS.test(w)).slice(0, 1))))
   if (!cands.length) { flujo = null; return opciones('<p>No encontré ese producto en la empresa activa. Prueba con título, fibra y color (ejemplo: <b>30/1 spun RW</b>) o con el SKU.</p>', []) }
-  if (cands.length === 1) { flujo.item = cands[0]; return siguiente() }
   return pedirProducto(cands)
 }
 
 export function olvidar() { flujo = null }
+
+// La IA entendió la pregunta y devolvió un plan: se valida el permiso y se consulta con la sesión del usuario
+export async function ejecutar(plan) {
+  flujo = null
+  if (!puede()) return opciones('<p>Esas cifras solo las consulta <b>Gerencia o un administrador</b>.</p>', [])
+  if (['costo', 'precio', 'stock'].includes(plan.intencion) && plan.producto) {
+    const ws = palabrasProducto(plan.producto), cands = (await catalogo()).filter(i => ws.length && coincide(i, ws))
+    if (!cands.length) return opciones('<p>No encontré ese producto. Escribe título, fibra y color, o su SKU.</p>', [])
+    flujo = { tipo: plan.intencion === 'stock' ? 'stock' : plan.intencion === 'precio' ? 'lista' : ['contable', 'comercial'].includes(plan.costo) ? plan.costo : null, item: null, cands: [] }
+    return pedirProducto(cands)
+  }
+  if (plan.intencion === 'stock_valorizado') return valorizado()
+  return ejecutarPlan(plan)
+}
 
 // Pantallas mencionadas en una respuesta → enlaces directos
 const PANTALLAS = [['Cuentas bancarias', 'tesoreria', 'cuentas-banco'], ['Conciliación', 'tesoreria', 'conciliacion'], ['Cuentas por Cobrar', 'cobranzas'], ['Cobranza y pagos', 'cobranzas'],
@@ -150,3 +219,4 @@ export function aplicarEnlace() {
     if (!buscar && n >= 30) clearInterval(reloj)
   }, 250)
 }
+conectar(consultar, { coincide, palabras: palabrasProducto })

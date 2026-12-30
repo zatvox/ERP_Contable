@@ -26,10 +26,10 @@
 //  5. NO TOCA SALDOS. El archivo trae estructura, no importes. Los saldos y
 //     los asientos quedan intactos.
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=42'
-import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=42'
+import { supabase, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=48'
+import { empresasDisponibles, nombreEmpresa } from '../empresa.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=48'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -313,6 +313,58 @@ export async function leerArchivoPlan(file, mapaManual = null) {
   return _archivo
 }
 
+/**
+ * Carga el plan YA SANEADO desde el modo revisión, en vez de leer un Excel.
+ *
+ * Es la misma estructura que deja leerArchivoPlan, así que de acá para abajo
+ * (simular, aplicar) el importador no se entera de dónde vino. La diferencia
+ * que importa es que estas filas ya pasaron por las validaciones del visor:
+ * no hay duplicados, ni destinos rotos, ni niveles faltantes.
+ */
+export function cargarDesdeRevision(filasRevision, etiqueta = 'plan revisado') {
+  if (!filasRevision?.length) throw new Error('La revisión está vacía.')
+
+  const filas = filasRevision.map((r, i) => ({
+    linea: r.fila ?? i + 2,
+    codigo: String(r.codigo).trim(),
+    nombre: String(r.nombre || '').trim(),
+    moneda: r.moneda || null,
+    conciliacion: false,
+    destino: !!(r.cuenta_destino_debe || r.cuenta_destino_haber),
+    destinoDebe:  r.cuenta_destino_debe  || null,
+    destinoHaber: r.cuenta_destino_haber || null,
+    destinoDebeNom:  r.denominacion_debe  || null,
+    destinoHaberNom: r.denominacion_haber || null,
+    // La jerarquía va declarada, no deducida: es lo que se saneó en el visor.
+    padre: r.codigo_padre || null,
+    nivel: r.nivel || String(r.codigo).trim().length,
+    tipoArchivo: r.tipo || '',
+    categoria: r.categoria_elemento || '',
+    naturaleza: '',
+    tercero: null,
+    imputable: null
+  }))
+
+  // Con el padre declarado no debería quedar ninguna huérfana, pero se calcula
+  // igual: si quedara una, el importador crea su agrupación como siempre.
+  const codigos = new Set(filas.map(f => f.codigo))
+  const huerfanas = filas.filter(f => f.codigo.length > 2 && !f.padre && !codigos.has(f.codigo.slice(0, -1)))
+
+  const mn = filas.filter(f => f.moneda === 'PEN'), me = filas.filter(f => f.moneda === 'USD')
+  const bme = new Map(me.map(f => [baseBimoneda(f.nombre), f]))
+  let pares = 0
+  for (const f of mn) { const g = bme.get(baseBimoneda(f.nombre)); if (g) { f.parUsd = g.codigo; pares++ } }
+
+  _archivo = {
+    filas, huerfanas, pares, nombreArchivo: etiqueta, desdeRevision: true,
+    observaciones: [{ tipo: 'info',
+      msg: `${filas.length} cuentas que vienen del modo revisión, ya saneadas. ` +
+           'La jerarquía se toma de la columna Padre, no del largo del código.' }]
+  }
+  _sim = null
+  return _archivo
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // 2 · SIMULACIÓN — la comparativa contra lo que hay hoy
 // ════════════════════════════════════════════════════════════════════════════
@@ -320,12 +372,16 @@ export async function leerArchivoPlan(file, mapaManual = null) {
 async function _cuentasDe(empresaId) {
   // Se piden primero las columnas de destino; si el SQL 209 todavía no corrió
   // la consulta falla y se reintenta sin ellas, para no bloquear el importador.
-  let { data, error } = await supabase.from('plan_cuentas')
+  // fromSinFiltro, NO supabase.from: el from() normal le suma el filtro de la
+  // empresa ACTIVA del switch. Importando a varias empresas a la vez, una que
+  // no esté marcada en el switch devolvía 0 cuentas y la simulación decía que
+  // estaba vacía — con lo que todo salía como "se crean" y nada como "se van".
+  let { data, error } = await fromSinFiltro('plan_cuentas')
     .select('id, codigo, nombre, moneda, activo, empresa_id, aplica_destino, cuenta_destino_debe, cuenta_destino_haber')
     .eq('empresa_id', empresaId)
   if (error) {
     console.warn('plan_cuentas sin columnas de destino (falta el SQL 209):', error.message)
-    const r = await supabase.from('plan_cuentas')
+    const r = await fromSinFiltro('plan_cuentas')
       .select('id, codigo, nombre, moneda, activo, empresa_id').eq('empresa_id', empresaId)
     if (r.error) throw new Error(r.error.message)
     data = r.data
@@ -337,7 +393,7 @@ async function _cuentasDe(empresaId) {
 async function _cuentasConMovimiento(ids) {
   const con = new Set()
   for (let i = 0; i < ids.length; i += 300) {
-    const { data, error } = await supabase.from('journal_entry_lines')
+    const { data, error } = await fromSinFiltro('journal_entry_lines')
       .select('account_id').in('account_id', ids.slice(i, i + 300))
     if (error) { console.warn('movimientos:', error.message); continue }
     for (const l of (data || [])) con.add(l.account_id)
@@ -348,7 +404,7 @@ async function _cuentasConMovimiento(ids) {
 /** Cuentas que el motor de asientos tiene configuradas (config_cuentas). */
 async function _cuentasDelMotor(empresaId) {
   try {
-    const { data, error } = await supabase.from('config_cuentas')
+    const { data, error } = await fromSinFiltro('config_cuentas')
       .select('modulo, clave, cuenta_codigo, cuenta_codigo_usd').eq('empresa_id', empresaId)
     if (error) throw new Error(error.message)
     const m = new Map()
@@ -756,7 +812,8 @@ function _modal() {
       <div style="padding:14px 20px;">
 
         <div class="ip-paso" id="ip-p1">
-          <h4>1 · El archivo</h4>
+          <h4 id="ip-p1-tit">1 · El archivo</h4>
+          <div id="ip-origen">
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <input type="file" id="ip-file" accept=".xlsx,.xls,.csv">
             <button class="btn btn-secondary btn-small" id="ip-plantilla">📄 Descargar plantilla</button>
@@ -766,6 +823,7 @@ function _modal() {
             También lee Moneda, Permitir conciliación, Aplica asiento de destino y sus
             Cuentas de destino Debe / Haber. Si tu archivo usa otros nombres de columna,
             abajo se empareja a mano: sirve para el plan de cualquier empresa.
+          </div>
           </div>
           <div id="ip-mapeo"></div>
           <div id="ip-lectura"></div>
@@ -938,7 +996,7 @@ async function _aplicar(riesgo) {
          <strong>Listo.</strong><br>${informe.map(esc).join('<br>')}
          <br><br>Revisa el árbol del Plan de Cuentas y, si cambiaron códigos, reapunta las Cuentas por defecto.</div>`
     showToast('Plan de cuentas importado', 'success')
-    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=42').catch(() => ({}))
+    const { invalidarCacheLibros } = await import('./libros-tributarios.js?v=48').catch(() => ({}))
     invalidarCacheLibros?.()
   } catch (e) {
     console.error('aplicar plan:', e)
@@ -947,8 +1005,35 @@ async function _aplicar(riesgo) {
   } finally { btn.disabled = false }
 }
 
-export function abrirImportadorPlanCuentas() {
+/**
+ * @param {object} [opts]
+ * @param {{filas:Array, etiqueta:string}} [opts.revision] abre el importador con
+ *        el plan ya saneado cargado, saltándose el paso de elegir archivo.
+ */
+export function abrirImportadorPlanCuentas(opts = {}) {
   _modal()
   window.openModal('modal-importar-plan')
+
+  if (!opts.revision) return
+  try {
+    const r = cargarDesdeRevision(opts.revision.filas, opts.revision.etiqueta)
+    // El plan ya está: se esconde lo de elegir archivo, pero NO el paso entero,
+    // porque el resumen de lo cargado vive adentro.
+    const orig = document.getElementById('ip-origen'); if (orig) orig.style.display = 'none'
+    const tit = document.getElementById('ip-p1-tit')
+    if (tit) tit.textContent = `1 · ${opts.revision.etiqueta || 'Plan revisado'}`
+    const caja = document.getElementById('ip-lectura')
+    if (caja) caja.innerHTML = `
+      <div class="ip-res">
+        <div class="ip-kpi"><b>${r.filas.length}</b><span>cuentas saneadas</span></div>
+        <div class="ip-kpi"><b>${r.pares}</b><span>pares MN/ME</span></div>
+        <div class="ip-kpi"><b>0</b><span>observaciones</span></div>
+      </div>
+      <div class="ip-obs"><div class="i">ℹ ${esc(r.observaciones[0].msg)}</div></div>`
+    document.getElementById('ip-p2')?.classList.remove('off')
+  } catch (e) {
+    const caja = document.getElementById('ip-lectura')
+    if (caja) caja.innerHTML = `<p style="color:var(--color-danger);">${esc(e.message)}</p>`
+  }
 }
 window.abrirImportadorPlanCuentas = abrirImportadorPlanCuentas

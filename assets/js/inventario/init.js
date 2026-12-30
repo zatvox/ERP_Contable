@@ -2,24 +2,24 @@
 // inventario/init.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { registrarColumnas } from '../col-menu.js?v=42'
-import { showToast } from '../helpers.js?v=42'
-import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=42'
-import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=42'
-import { convertirVarios } from '../buscador-select.js?v=42'
-import { renderAlmacenes } from './almacenes-zonas.js?v=42'
-import { renderCategorias, renderMarcas } from './catalogos.js?v=42'
-import { categoriaPorNombre, marcaPorNombre } from '../shared/producto-rapido.js?v=42'
-import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=42'
-import { renderHistorialMovimientos } from './historial-movimientos.js?v=42'
-import { renderKardex } from './kardex.js?v=42'
-import { renderLotes } from './lotes.js?v=42'
-import './partidas.js?v=42'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
-import { renderFamilias } from './familias.js?v=42'
-import { renderProductos } from './productos.js?v=42'
-import '../shared/importar-maestros.js?v=42'   // expone window.abrirModalImportarMaestros
-import { construirReporteInv, renderReportePartidas } from './reportes.js?v=42'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { registrarColumnas } from '../col-menu.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { initModuleNavDropdowns, initSubtabs } from '../main.js?v=48'
+import { renderConfiguracionTab, aplicarPreferenciasVista } from '../config-modulo.js?v=48'
+import { convertirVarios } from '../buscador-select.js?v=48'
+import { renderAlmacenes } from './almacenes-zonas.js?v=48'
+import { renderCategorias, renderMarcas } from './catalogos.js?v=48'
+import { categoriaPorNombre, marcaPorNombre } from '../shared/producto-rapido.js?v=48'
+import { cargarCategoriasSelect, cargarMarcasSelect, cargarProductosSelect } from './formularios.js?v=48'
+import { renderHistorialMovimientos } from './historial-movimientos.js?v=48'
+import { renderKardex } from './kardex.js?v=48'
+import { renderLotes } from './lotes.js?v=48'
+import './partidas.js?v=48'  // tabla legacy `partidas` — ya no tiene tab (ver Familias y atributos › Partidas)
+import { renderFamilias } from './familias.js?v=48'
+import { renderProductos } from './productos.js?v=48'
+import '../shared/importar-maestros.js?v=48'   // expone window.abrirModalImportarMaestros
+import { construirReporteInv, renderReportePartidas } from './reportes.js?v=48'
 
 registrarColumnas('lotes', [
   { key: 'empresa',        label: 'Empresa' },

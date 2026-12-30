@@ -15,8 +15,8 @@
 // compras.html o donde se llame, sin repetir el HTML en cada página.
 // ============================================================================
 import { getItems, addItem, getCategorias, addCategoria, getMarcas, addMarca,
-         getContacts, addContact } from '../supabase-data.js?v=42'
-import { showToast } from '../helpers.js?v=42'
+         getContacts, addContact } from '../supabase-data.js?v=48'
+import { showToast } from '../helpers.js?v=48'
 
 const CDN_XLSX = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm'
 
@@ -382,7 +382,7 @@ async function procesarItems (filas, simular, logEl) {
 
 async function cargarRubros () {
   try {
-    const { supabase } = await import('../supabase-client.js?v=42')
+    const { supabase } = await import('../supabase-client.js?v=48')
     const { data, error } = await supabase.from('rubros').select('codigo').eq('activo', true)
     if (error) return { rubrosValidos: new Set(), hayRubros: false }
     return { rubrosValidos: new Set((data || []).map(x => txt(x.codigo).toLowerCase())), hayRubros: true }

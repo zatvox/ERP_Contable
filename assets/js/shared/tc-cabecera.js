@@ -6,8 +6,8 @@
 //  · Con aviso: clic → consulta SUNAT (Decolecta, 1 crédito) y guarda el del día.
 //  · Se refresca cada 30 min y al volver a la pestaña. Colores por variables → claro/oscuro.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=42'
-import { getTipoCambioDia } from '../sunat-api.js?v=42'
+import { supabase } from '../supabase-client.js?v=48'
+import { getTipoCambioDia } from '../sunat-api.js?v=48'
 
 const hoyLima = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10)
 const dm = f => { const [, m, d] = String(f).split('-'); return `${d}/${m}` }
@@ -18,7 +18,7 @@ function _cargarCss() {
   if (document.querySelector('link[data-tc-cab]')) return
   const l = document.createElement('link')
   l.rel = 'stylesheet'; l.dataset.tcCab = '1'
-  l.href = new URL('../../css/tc-cabecera.css?v=42', import.meta.url).href
+  l.href = new URL('../../css/tc-cabecera.css?v=48', import.meta.url).href
   document.head.appendChild(l)
 }
 

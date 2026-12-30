@@ -6,11 +6,11 @@
 // como el usuario nuevo. El trigger fn_on_auth_user_created crea la fila en public.users.
 // ============================================================================
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/+esm'
-import { SUPABASE_CONFIG } from './config.js?v=42'
-import { supabase, update } from './supabase-client.js?v=42'
-import { showToast } from './helpers.js?v=42'
-import { getCurrentUser } from './auth-supabase.js?v=42'
-import { confirmarPequeno } from './rrhh/tabla.js?v=42'
+import { SUPABASE_CONFIG } from './config.js?v=48'
+import { supabase, update } from './supabase-client.js?v=48'
+import { showToast } from './helpers.js?v=48'
+import { getCurrentUser } from './auth-supabase.js?v=48'
+import { confirmarPequeno } from './rrhh/tabla.js?v=48'
 
 const $ = id => document.getElementById(id)
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

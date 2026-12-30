@@ -7,18 +7,19 @@
 //
 //   · Categoría y Marca son buscadores con «＋ Crear "texto" y usar»
 //     (categorias / marcas son catálogo compartido: nombre UNIQUE).
-//   · SKU se sugiere solo desde el nombre y se vuelve único.
+//   · SKU automático en la BD (SQL 239): categoría(3)+marca(2)-correlativo(4), ej. 00101-0001.
 //   · Si ya existe un producto con ese nombre NO se duplica: se usa el existente.
 //   · items.categoria_id es NOT NULL → si no eligen, va 'General' (o 'Servicios').
 //
 // Uso:
-//   import { abrirProductoRapido, crearItemRapido } from '../shared/producto-rapido.js?v=42'
+//   import { abrirProductoRapido, crearItemRapido } from '../shared/producto-rapido.js?v=48'
 //   abrirProductoRapido({ nombre, unidad, onCreado: item => … })   // modal completo
 //   const it = await crearItemRapido({ nombre, unidad_medida })     // 1 clic, sin modal
 // ============================================================================
-import { getItems, addItem, getCategorias, addCategoria, getMarcas, addMarca } from '../supabase-data.js?v=42'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=42'
-import { showToast } from '../helpers.js?v=42'
+import { getItems, addItem, getCategorias, addCategoria, getMarcas, addMarca } from '../supabase-data.js?v=48'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=48'
+import { showToast } from '../helpers.js?v=48'
+import { supabase } from '../supabase-client.js?v=48'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 export const normTxt = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
@@ -79,10 +80,10 @@ export async function crearItemRapido({ nombre, tipo_item = 'mercaderia', unidad
 
   let skuFinal = String(sku || '').trim().toUpperCase()
   if (skuFinal && items.some(i => String(i.sku || '').toUpperCase() === skuFinal)) throw new Error(`El SKU ${skuFinal} ya existe`)
-  if (!skuFinal) skuFinal = skuSugerido(n, items)
+  // Sin SKU escrito → null: el trigger de la BD (SQL 239) lo arma como CCCMM-NNNN. Un SKU manual se respeta.
 
   const it = await addItem({
-    nombre: n, sku: skuFinal, descripcion: descripcion || null, tipo_item,
+    nombre: n, sku: skuFinal || null, descripcion: descripcion || null, tipo_item,
     categoria_id: catId, marca_id: marca_id || null, unidad_medida, activo
   })
   if (!it?.id) throw new Error('No se pudo crear el producto (revisa que el SKU no exista)')
@@ -127,7 +128,7 @@ function _asegurarModal() {
         </label>
         <div id="pqMasBox" style="display:none;">
           <div class="form-group">
-            <label>SKU <small style="color:var(--text-secondary);">se genera solo; puedes cambiarlo</small></label>
+            <label>SKU <small style="color:var(--text-secondary);">automático (categoría+marca-correlativo); déjalo vacío o escribe uno propio</small></label>
             <input type="text" id="pqSku" autocomplete="off">
           </div>
           <div class="form-group">
@@ -149,12 +150,19 @@ function _asegurarModal() {
 
   const $ = id => document.getElementById(id)
   $('pqMas').addEventListener('change', () => { $('pqMasBox').style.display = $('pqMas').checked ? '' : 'none' })
-  // El SKU se mantiene sincronizado con el nombre mientras el usuario no lo haya tocado
+  // El SKU lo arma la BD. Aquí solo se muestra una vista previa en el placeholder (no consume el número).
   $('pqSku').addEventListener('input', () => { $('pqSku').dataset.manual = $('pqSku').value ? '1' : '' })
-  $('pqNombre').addEventListener('input', async () => {
-    if ($('pqSku').dataset.manual) return
-    $('pqSku').value = skuSugerido($('pqNombre').value, await getItems())
-  })
+  const previa = async () => {
+    const cat = parseInt($('pqCategoria').value || 0) || null
+    const mar = parseInt($('pqMarca').value || 0) || null
+    if (!cat) { $('pqSku').placeholder = 'Automático'; return }
+    try {
+      const { data, error } = await supabase.rpc('fn_preview_sku', { p_categoria_id: cat, p_marca_id: mar })
+      $('pqSku').placeholder = (!error && data) ? `Automático: ${data}` : 'Automático'
+    } catch { $('pqSku').placeholder = 'Automático' }
+  }
+  $('pqCategoria').addEventListener('change', previa)
+  $('pqMarca').addEventListener('change', previa)
   $('pqNombre').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('pqGuardar').click() } })
 
   convertirEnBuscador('pqCategoria', {
@@ -216,7 +224,7 @@ export async function abrirProductoRapido({ nombre = '', unidad = 'UNIDAD', onCr
   $('pqMasBox').style.display = 'none'
   $('pqUnidad').value = ['UNIDAD', 'KG', 'M'].includes(String(unidad).toUpperCase()) ? String(unidad).toUpperCase() : 'UNIDAD'
   $('pqNombre').value = nombre
-  $('pqSku').value = nombre ? skuSugerido(nombre, items) : ''
+  $('pqSku').value = ''; $('pqSku').placeholder = 'Automático'
   window.openModal(MODAL_ID)
   setTimeout(() => $('pqNombre').focus(), 50)
 }

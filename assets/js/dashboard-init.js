@@ -10,19 +10,19 @@
 // módulo y tab correspondiente vía ?tab=..., que cada módulo lee al arrancar.
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=42'
+import { getCurrentUser } from './auth-supabase.js?v=48'
 import {
   getVentas, getCompras, getContacts, getItems, getLotes,
   getCuentasCobrar, getCuentasPagar, getCobros, getPagosProveedores,
   getBancos, getDetalleVentas
-} from './supabase-data.js?v=42'
-import { showToast, formatNumber } from './helpers.js?v=42'
-import { initModuleNavDropdowns } from './main.js?v=42'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=42'
-import { cacheado, invalidarTodo } from './data-cache.js?v=42'
-import { nombreMes, diasVencidos, tramoAntiguedad } from './reportes.js?v=42'
-import { estaAnulado } from './anulacion.js?v=42'
-import { signoDocumento, esNota } from './notas.js?v=42'
+} from './supabase-data.js?v=48'
+import { showToast, formatNumber } from './helpers.js?v=48'
+import { initModuleNavDropdowns } from './main.js?v=48'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=48'
+import { cacheado, invalidarTodo } from './data-cache.js?v=48'
+import { nombreMes, diasVencidos, tramoAntiguedad } from './reportes.js?v=48'
+import { estaAnulado } from './anulacion.js?v=48'
+import { signoDocumento, esNota } from './notas.js?v=48'
 
 const MODULO = 'dashboard'
 let _cfg = getModuloConfig(MODULO)
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     })
 
     // Resumen de tareas oculto a pedido (2026-12-04); el módulo sigue existiendo.
-    // import('./shared/tareas-resumen.js?v=42').then(m => m.montarResumenTareas('.content')).catch(() => {})
+    // import('./shared/tareas-resumen.js?v=48').then(m => m.montarResumenTareas('.content')).catch(() => {})
     await cargarDatos()
     window.refrescarDashboard()
     programarAutoRefresco()
@@ -210,6 +210,25 @@ function _saldoCxP(c) {
        - parseFloat(c.monto_anticipo_aplicado || 0)
 }
 
+// Soles y dólares NO se suman entre sí: cada cifra se agrupa por moneda.
+const SIMBOLO = { PEN: 'S/', USD: 'US$' }
+const _mon = x => x.currency || x.moneda || 'PEN'
+const _sumas = (lista, valor) => lista.reduce((o, x) => (o[_mon(x)] = (o[_mon(x)] || 0) + (valor(x) || 0), o), {})
+function _dinero(o, sep = ' · ') {
+  const ms = Object.keys(o).sort()
+  if (!ms.length) ms.push(monedaFiltro() || 'PEN')
+  return ms.map(m => `${SIMBOLO[m] || m} ${formatNumber(o[m] || 0)}`).join(sep)
+}
+// Tarjeta principal: una línea por moneda
+function _kpi(id, o) { const el = document.getElementById(id); if (el) { el.style.whiteSpace = 'pre-line'; el.textContent = _dinero(o, '\n') } }
+// Tablas y gráficos: un bloque por moneda (con título solo si hay más de una o no es soles)
+function _porMoneda(listas, pintar, vacio) {
+  const ms = [...new Set(listas.flat().map(_mon))].sort()
+  if (!ms.length) return `<p class="reporte-vacio">${vacio}</p>`
+  return ms.map(m => (ms.length > 1 || m !== 'PEN' ? `<p style="font-weight:600; margin:8px 0 4px;">En ${m === 'USD' ? 'dólares (US$)' : m === 'PEN' ? 'soles (S/)' : m}</p>` : '') +
+    pintar(...listas.map(l => l.filter(x => _mon(x) === m)))).join('')
+}
+
 function pintarFinanciero(r) {
   const hoy = new Date().toISOString().slice(0, 10)
 
@@ -217,39 +236,35 @@ function pintarFinanciero(r) {
   const cxcAbiertas = D.cxc.filter(c => c.estado !== 'cobrado' && c.estado !== 'anulado' && coincideMoneda(c.moneda) && _saldoCxC(c) > 0.01)
   const cxpAbiertas = D.cxp.filter(c => c.estado !== 'pagado' && c.estado !== 'anulado' && coincideMoneda(c.moneda) && _saldoCxP(c) > 0.01)
 
-  const totalCxC = cxcAbiertas.reduce((s, c) => s + _saldoCxC(c), 0)
-  const totalCxP = cxpAbiertas.reduce((s, c) => s + _saldoCxP(c), 0)
-  const vencCxC  = cxcAbiertas.filter(c => c.fecha_vencimiento && c.fecha_vencimiento < hoy).reduce((s, c) => s + _saldoCxC(c), 0)
-  const vencCxP  = cxpAbiertas.filter(c => c.fecha_vencimiento && c.fecha_vencimiento < hoy).reduce((s, c) => s + _saldoCxP(c), 0)
+  const vencidaCxC = cxcAbiertas.filter(c => c.fecha_vencimiento && c.fecha_vencimiento < hoy)
+  const vencidaCxP = cxpAbiertas.filter(c => c.fecha_vencimiento && c.fecha_vencimiento < hoy)
+  const totalCxC = _sumas(cxcAbiertas, _saldoCxC), totalCxP = _sumas(cxpAbiertas, _saldoCxP)
+  const vencCxC = _sumas(vencidaCxC, _saldoCxC), vencCxP = _sumas(vencidaCxP, _saldoCxP)
 
-  _set('f-kpi-cxc', `S/ ${formatNumber(totalCxC)}`)
-  _set('f-kpi-cxc-sub', `${cxcAbiertas.length} doc. · vencido S/ ${formatNumber(vencCxC)}`)
-  _set('f-kpi-cxp', `S/ ${formatNumber(totalCxP)}`)
-  _set('f-kpi-cxp-sub', `${cxpAbiertas.length} doc. · vencido S/ ${formatNumber(vencCxP)}`)
+  _kpi('f-kpi-cxc', totalCxC)
+  _set('f-kpi-cxc-sub', `${cxcAbiertas.length} doc. · vencido ${_dinero(vencCxC)}`)
+  _kpi('f-kpi-cxp', totalCxP)
+  _set('f-kpi-cxp-sub', `${cxpAbiertas.length} doc. · vencido ${_dinero(vencCxP)}`)
 
   // --- Bancos
   const bancos = D.bancos.filter(b => coincideMoneda(b.moneda))
-  const disponible = bancos.reduce((s, b) => s + parseFloat(b.saldo_actual ?? b.saldo_inicial ?? 0), 0)
-  _set('f-kpi-bancos', `S/ ${formatNumber(disponible)}`)
+  const disponible = _sumas(bancos, b => parseFloat(b.saldo_actual ?? b.saldo_inicial ?? 0))
+  _kpi('f-kpi-bancos', disponible)
   _set('f-kpi-bancos-sub', `${bancos.length} cuenta(s)`)
 
-  const posicion = disponible + totalCxC - totalCxP
+  const posicion = {}
+  for (const m of new Set([disponible, totalCxC, totalCxP].flatMap(Object.keys))) posicion[m] = (disponible[m] || 0) + (totalCxC[m] || 0) - (totalCxP[m] || 0)
+  _kpi('f-kpi-posicion', posicion)
   const elPos = document.getElementById('f-kpi-posicion')
-  if (elPos) {
-    elPos.textContent = `S/ ${formatNumber(posicion)}`
-    elPos.style.color = posicion >= 0 ? 'var(--color-success)' : 'var(--color-danger)'
-  }
+  if (elPos) elPos.style.color = Object.values(posicion).some(v => v < 0) ? 'var(--color-danger)' : 'var(--color-success)'
 
-  // --- Cobros / pagos del período
+  // --- Cobrado y pagado en el período
   const cobrosP = D.cobros.filter(c => enRango(c.fecha, r) && coincideMoneda(c.moneda))
   const pagosP  = D.pagos.filter(p => enRango(p.fecha, r) && coincideMoneda(p.moneda))
-  const totCobrado = cobrosP.reduce((s, c) => s + parseFloat(c.monto || 0), 0)
-  const totRetenido = cobrosP.reduce((s, c) => s + parseFloat(c.monto_retencion || 0), 0)
-  const totPagado  = pagosP.reduce((s, p) => s + parseFloat(p.monto || 0), 0)
-
-  _set('f-kpi-cobrado', `S/ ${formatNumber(totCobrado)}`)
-  _set('f-kpi-cobrado-sub', `${cobrosP.length} cobro(s)${totRetenido > 0 ? ` · ret. S/ ${formatNumber(totRetenido)}` : ''}`)
-  _set('f-kpi-pagado', `S/ ${formatNumber(totPagado)}`)
+  const totRetenido = _sumas(cobrosP, c => parseFloat(c.monto_retencion || 0))
+  _kpi('f-kpi-cobrado', _sumas(cobrosP, c => parseFloat(c.monto || 0)))
+  _set('f-kpi-cobrado-sub', `${cobrosP.length} cobro(s)${Object.values(totRetenido).some(v => v > 0) ? ` · ret. ${_dinero(totRetenido)}` : ''}`)
+  _kpi('f-kpi-pagado', _sumas(pagosP, p => parseFloat(p.monto || 0)))
   _set('f-kpi-pagado-sub', `${pagosP.length} pago(s)`)
 
   // --- IGV estimado: débito de ventas menos crédito de compras del período.
@@ -257,57 +272,49 @@ function pintarFinanciero(r) {
   const ventasP  = D.ventas.filter(v => enRango(v.fecha_emision, r) && coincideMoneda(v.moneda) && !estaAnulado(v))
   const comprasP = D.compras.filter(c => enRango(c.fecha_emision, r) && coincideMoneda(c.currency || c.moneda) && !estaAnulado(c))
   // Las notas de crédito restan del débito/crédito fiscal del periodo.
-  const igvVentas  = ventasP.reduce((s, v) => s + (parseFloat(v.igv || 0) || 0) * signoDocumento(v.tipo_comprobante), 0)
-  const igvCompras = comprasP.reduce((s, c) => s + (parseFloat(c.igv_gravado || c.igv || 0) || 0) * signoDocumento(c.tipo_comprobante), 0)
-  const igvNeto = igvVentas - igvCompras
+  const igvVentas  = _sumas(ventasP, v => (parseFloat(v.igv || 0) || 0) * signoDocumento(v.tipo_comprobante))
+  const igvCompras = _sumas(comprasP, c => (parseFloat(c.igv_gravado || c.igv || 0) || 0) * signoDocumento(c.tipo_comprobante))
+  const igvNeto = {}
+  for (const m of new Set([igvVentas, igvCompras].flatMap(Object.keys))) igvNeto[m] = (igvVentas[m] || 0) - (igvCompras[m] || 0)
+  _kpi('f-kpi-igv', igvNeto)
   const elIgv = document.getElementById('f-kpi-igv')
-  if (elIgv) {
-    elIgv.textContent = `S/ ${formatNumber(igvNeto)}`
-    elIgv.style.color = igvNeto > 0 ? 'var(--color-warning)' : 'var(--color-success)'
-  }
-  _set('f-kpi-igv-sub', `Débito ${formatNumber(igvVentas)} − Crédito ${formatNumber(igvCompras)}`)
+  if (elIgv) elIgv.style.color = Object.values(igvNeto).some(v => v > 0) ? 'var(--color-warning)' : 'var(--color-success)'
+  _set('f-kpi-igv-sub', `Débito ${_dinero(igvVentas)} − Crédito ${_dinero(igvCompras)}`)
 
   // --- Retenciones sin comprobante
   const retSin = D.cobros.filter(c => (parseFloat(c.monto_retencion) || 0) > 0 && !c.numero_comprobante_retencion)
-  _set('f-kpi-retenciones', `S/ ${formatNumber(retSin.reduce((s, c) => s + parseFloat(c.monto_retencion || 0), 0))}`)
+  _kpi('f-kpi-retenciones', _sumas(retSin, c => parseFloat(c.monto_retencion || 0)))
   _set('f-kpi-retenciones-sub', `${retSin.length} cobro(s) sin N° de comprobante`)
 
   // --- Antigüedad
-  const tramos = {}
-  cxcAbiertas.forEach(c => {
-    const t = tramoAntiguedad(c.fecha_vencimiento ? diasVencidos(c.fecha_vencimiento) : 0)
-    tramos[t] = (tramos[t] || 0) + _saldoCxC(c)
-  })
-  _html('f-aging', _barras(Object.entries(tramos).sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([k, v]) => ({ label: k, valor: v })), 'Sin cuentas por cobrar abiertas.'))
+  _html('f-aging', _porMoneda([cxcAbiertas], lista => {
+    const tramos = {}
+    lista.forEach(c => {
+      const t = tramoAntiguedad(c.fecha_vencimiento ? diasVencidos(c.fecha_vencimiento) : 0)
+      tramos[t] = (tramos[t] || 0) + _saldoCxC(c)
+    })
+    return _barras(Object.entries(tramos).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => ({ label: k, valor: v })), '')
+  }, 'Sin cuentas por cobrar abiertas.'))
 
   // --- Flujo cobros vs pagos por mes (últimos 6 meses del rango)
-  const porMes = {}
-  D.cobros.filter(c => enRango(c.fecha, r)).forEach(c => {
-    const k = (c.fecha || '').slice(0, 7); if (!k) return
-    porMes[k] = porMes[k] || { cobros: 0, pagos: 0 }
-    porMes[k].cobros += parseFloat(c.monto || 0)
-  })
-  D.pagos.filter(p => enRango(p.fecha, r)).forEach(p => {
-    const k = (p.fecha || '').slice(0, 7); if (!k) return
-    porMes[k] = porMes[k] || { cobros: 0, pagos: 0 }
-    porMes[k].pagos += parseFloat(p.monto || 0)
-  })
-  _html('f-flujo', _barrasDobles(
-    Object.entries(porMes).sort().slice(-6).map(([k, v]) => ({ label: nombreMes(k), a: v.cobros, b: v.pagos })),
-    'Cobros', 'Pagos', 'Sin cobros ni pagos en el período.'))
+  _html('f-flujo', _porMoneda([D.cobros.filter(c => enRango(c.fecha, r) && coincideMoneda(c.moneda)), D.pagos.filter(p => enRango(p.fecha, r) && coincideMoneda(p.moneda))], (cobros, pagos) => {
+    const porMes = {}
+    const acumular = (lista, campo) => lista.forEach(x => {
+      const k = (x.fecha || '').slice(0, 7); if (!k) return
+      porMes[k] = porMes[k] || { cobros: 0, pagos: 0 }
+      porMes[k][campo] += parseFloat(x.monto || 0)
+    })
+    acumular(cobros, 'cobros'); acumular(pagos, 'pagos')
+    return _barrasDobles(Object.entries(porMes).sort().slice(-6).map(([k, v]) => ({ label: nombreMes(k), a: v.cobros, b: v.pagos })), 'Cobros', 'Pagos', '')
+  }, 'Sin cobros ni pagos en el período.'))
 
   // --- Top deudores
-  const deuda = {}
-  cxcAbiertas.forEach(c => {
-    const n = _nombre(c.contact_id)
-    deuda[n] = (deuda[n] || 0) + _saldoCxC(c)
-  })
-  _html('f-top-deudores', _tabla(
-    ['Cliente', 'Saldo'],
-    Object.entries(deuda).sort((a, b) => b[1] - a[1]).slice(0, 8)
-      .map(([n, v]) => [_esc(n), `<span style="font-weight:600;">${formatNumber(v)}</span>`]),
-    'Sin deudores pendientes ✅'))
+  _html('f-top-deudores', _porMoneda([cxcAbiertas], lista => {
+    const deuda = {}
+    lista.forEach(c => { const n = _nombre(c.contact_id); deuda[n] = (deuda[n] || 0) + _saldoCxC(c) })
+    return _tabla(['Cliente', 'Saldo'], Object.entries(deuda).sort((a, b) => b[1] - a[1]).slice(0, 8)
+      .map(([n, v]) => [_esc(n), `<span style="font-weight:600;">${formatNumber(v)}</span>`]), '')
+  }, 'Sin deudores pendientes ✅'))
 
   // --- Próximos vencimientos
   const en30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
@@ -316,13 +323,13 @@ function pintarFinanciero(r) {
     .sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento)).slice(0, 8)
   _html('f-vencimientos', _tabla(
     ['Vence', 'Cliente', 'Saldo'],
-    prox.map(c => [c.fecha_vencimiento, _esc(_nombre(c.contact_id)), formatNumber(_saldoCxC(c))]),
+    prox.map(c => [c.fecha_vencimiento, _esc(_nombre(c.contact_id)), `${SIMBOLO[_mon(c)] || _mon(c)} ${formatNumber(_saldoCxC(c))}`]),
     'Sin vencimientos en los próximos 30 días.'))
 
   // --- Alertas
   const alertas = []
-  if (vencCxC > 0) alertas.push({ t: 'danger', txt: `S/ ${formatNumber(vencCxC)} en cuentas por cobrar ya vencidas`, href: 'cobranzas.html', tab: 'cxc' })
-  if (vencCxP > 0) alertas.push({ t: 'warning', txt: `S/ ${formatNumber(vencCxP)} en cuentas por pagar vencidas`, href: 'cobranzas.html', tab: 'cxp' })
+  if (vencidaCxC.length) alertas.push({ t: 'danger', txt: `${_dinero(vencCxC)} en cuentas por cobrar ya vencidas`, href: 'cobranzas.html', tab: 'cxc' })
+  if (vencidaCxP.length) alertas.push({ t: 'warning', txt: `${_dinero(vencCxP)} en cuentas por pagar vencidas`, href: 'cobranzas.html', tab: 'cxp' })
   if (retSin.length > 0) alertas.push({ t: 'info', txt: `${retSin.length} retención(es) sin comprobante que sustente la deducción del IGV`, href: 'cobranzas.html', tab: 'retenciones' })
 
   const sinVenc = D.cxc.filter(c => c.estado !== 'cobrado' && !c.fecha_vencimiento).length
@@ -349,23 +356,24 @@ function pintarComercial(r) {
   const comprasP = D.compras.filter(c => enRango(c.fecha_emision, r) && coincideMoneda(c.currency || c.moneda) && !estaAnulado(c))
 
   // Venta y compra NETAS: las notas de crédito se restan.
-  const totVentas  = ventasP.reduce((s, v) => s + parseFloat(v.total || 0) * signoDocumento(v.tipo_comprobante), 0)
-  const totCompras = comprasP.reduce((s, c) => s + parseFloat(c.total || 0) * signoDocumento(c.tipo_comprobante), 0)
+  const neto = v => parseFloat(v.total || 0) * signoDocumento(v.tipo_comprobante)
+  const totVentas = _sumas(ventasP, neto), totCompras = _sumas(comprasP, neto)
 
-  // Comparativo con el período anterior de igual longitud.
+  // Comparativo con el período anterior de igual longitud (por moneda).
   const dias = Math.max(1, Math.round((new Date(r.hasta) - new Date(r.desde)) / 86400000) + 1)
   const rPrev = {
     desde: new Date(new Date(r.desde).getTime() - dias * 86400000).toISOString().slice(0, 10),
     hasta: new Date(new Date(r.desde).getTime() - 86400000).toISOString().slice(0, 10)
   }
-  const ventasPrev = D.ventas.filter(v => enRango(v.fecha_emision, rPrev) && !estaAnulado(v))
-    .reduce((s, v) => s + parseFloat(v.total || 0) * signoDocumento(v.tipo_comprobante), 0)
-  const variacion = ventasPrev > 0 ? ((totVentas - ventasPrev) / ventasPrev * 100) : null
+  const prev = _sumas(D.ventas.filter(v => enRango(v.fecha_emision, rPrev) && coincideMoneda(v.moneda) && !estaAnulado(v)), neto)
+  const variacion = Object.keys(totVentas).sort().filter(m => prev[m] > 0).map(m => {
+    const p = (totVentas[m] - prev[m]) / prev[m] * 100
+    return `${p >= 0 ? '▲' : '▼'} ${formatNumber(Math.abs(p), 1)}% ${SIMBOLO[m] || m}`
+  }).join(' · ')
 
-  _set('c-kpi-ventas', `S/ ${formatNumber(totVentas)}`)
-  _set('c-kpi-ventas-sub', `${ventasP.length} comprobante(s)` +
-    (variacion === null ? '' : ` · ${variacion >= 0 ? '▲' : '▼'} ${formatNumber(Math.abs(variacion), 1)}% vs período anterior`))
-  _set('c-kpi-compras', `S/ ${formatNumber(totCompras)}`)
+  _kpi('c-kpi-ventas', totVentas)
+  _set('c-kpi-ventas-sub', `${ventasP.length} comprobante(s)` + (variacion ? ` · ${variacion} vs período anterior` : ''))
+  _kpi('c-kpi-compras', totCompras)
   _set('c-kpi-compras-sub', `${comprasP.length} documento(s)`)
 
   // Valor del inventario: cantidad × costo unitario de cada lote.
@@ -377,58 +385,45 @@ function pintarComercial(r) {
   // Pendiente de despacho
   const pendientes = D.ventas.filter(v => !estaAnulado(v) && !esNota(v.tipo_comprobante) && v.estado_despacho && !['despachado', 'anulada_nc'].includes(v.estado_despacho))
   _set('c-kpi-despacho', String(pendientes.length))
-  _set('c-kpi-despacho-sub', `S/ ${formatNumber(pendientes.reduce((s, v) => s + parseFloat(v.total || 0), 0))} en ventas`)
+  _set('c-kpi-despacho-sub', `${_dinero(_sumas(pendientes, v => parseFloat(v.total || 0)))} en ventas`)
+
+  const porMesNeto = lista => lista.reduce((o, v) => { const k = (v.fecha_emision || '').slice(0, 7); if (k) o[k] = (o[k] || 0) + neto(v); return o }, {})
 
   // Ventas por mes
-  const vMes = {}
-  ventasP.forEach(v => {
-    const k = (v.fecha_emision || '').slice(0, 7); if (!k) return
-    vMes[k] = (vMes[k] || 0) + parseFloat(v.total || 0) * signoDocumento(v.tipo_comprobante)
-  })
-  _html('c-ventas-mes', _barras(
-    Object.entries(vMes).sort().slice(-12).map(([k, v]) => ({ label: nombreMes(k), valor: v })),
+  _html('c-ventas-mes', _porMoneda([ventasP], lista => _barras(
+    Object.entries(porMesNeto(lista)).sort().slice(-12).map(([k, v]) => ({ label: nombreMes(k), valor: v })), ''),
     'Sin ventas en el período seleccionado.'))
 
   // Compras vs Ventas
-  const cvMes = {}
-  ventasP.forEach(v => {
-    const k = (v.fecha_emision || '').slice(0, 7); if (!k) return
-    cvMes[k] = cvMes[k] || { a: 0, b: 0 }; cvMes[k].a += parseFloat(v.total || 0) * signoDocumento(v.tipo_comprobante)
-  })
-  comprasP.forEach(c => {
-    const k = (c.fecha_emision || '').slice(0, 7); if (!k) return
-    cvMes[k] = cvMes[k] || { a: 0, b: 0 }; cvMes[k].b += parseFloat(c.total || 0) * signoDocumento(c.tipo_comprobante)
-  })
-  _html('c-compras-ventas', _barrasDobles(
-    Object.entries(cvMes).sort().slice(-6).map(([k, v]) => ({ label: nombreMes(k), a: v.a, b: v.b })),
-    'Ventas', 'Compras', 'Sin movimientos en el período.'))
+  _html('c-compras-ventas', _porMoneda([ventasP, comprasP], (vs, cs) => {
+    const v = porMesNeto(vs), c = porMesNeto(cs)
+    return _barrasDobles([...new Set([...Object.keys(v), ...Object.keys(c)])].sort().slice(-6)
+      .map(k => ({ label: nombreMes(k), a: v[k] || 0, b: c[k] || 0 })), 'Ventas', 'Compras', '')
+  }, 'Sin movimientos en el período.'))
 
   // Top clientes
-  const porCliente = {}
-  ventasP.forEach(v => {
-    const n = _nombre(v.contact_id)
-    porCliente[n] = (porCliente[n] || 0) + parseFloat(v.total || 0) * signoDocumento(v.tipo_comprobante)
-  })
-  _html('c-top-clientes', _tabla(
-    ['Cliente', 'Vendido', '% del total'],
-    Object.entries(porCliente).sort((a, b) => b[1] - a[1]).slice(0, 8)
-      .map(([n, v]) => [_esc(n), formatNumber(v), totVentas ? formatNumber(v / totVentas * 100, 1) + '%' : '—']),
-    'Sin ventas en el período.'))
+  _html('c-top-clientes', _porMoneda([ventasP], lista => {
+    const porCliente = {}
+    lista.forEach(v => { const n = _nombre(v.contact_id); porCliente[n] = (porCliente[n] || 0) + neto(v) })
+    const total = lista.reduce((s, v) => s + neto(v), 0)
+    return _tabla(['Cliente', 'Vendido', '% del total'], Object.entries(porCliente).sort((a, b) => b[1] - a[1]).slice(0, 8)
+      .map(([n, v]) => [_esc(n), formatNumber(v), total ? formatNumber(v / total * 100, 1) + '%' : '—']), '')
+  }, 'Sin ventas en el período.'))
 
   // Top productos (a partir del detalle de las ventas del período)
-  const idsVentas = new Set(ventasP.map(v => v.id))
-  const porItem = {}
-  D.detalleVentas.filter(d => idsVentas.has(d.venta_id)).forEach(d => {
-    const nombre = _itemMap[d.item_id]?.nombre || d.descripcion || `Item ${d.item_id}`
-    porItem[nombre] = porItem[nombre] || { cantidad: 0, monto: 0 }
-    porItem[nombre].cantidad += parseFloat(d.cantidad || 0)
-    porItem[nombre].monto    += parseFloat(d.total_linea || d.subtotal || 0)
-  })
-  _html('c-top-productos', _tabla(
-    ['Producto', 'Cantidad', 'Monto'],
-    Object.entries(porItem).sort((a, b) => b[1].monto - a[1].monto).slice(0, 8)
-      .map(([n, v]) => [_esc(n), formatNumber(v.cantidad), formatNumber(v.monto)]),
-    'Sin líneas de venta en el período.'))
+  const monedaDeVenta = new Map(ventasP.map(v => [v.id, _mon(v)]))
+  const lineas = D.detalleVentas.filter(d => monedaDeVenta.has(d.venta_id)).map(d => ({ ...d, moneda: monedaDeVenta.get(d.venta_id), currency: null }))
+  _html('c-top-productos', _porMoneda([lineas], lista => {
+    const porItem = {}
+    lista.forEach(d => {
+      const nombre = _itemMap[d.item_id]?.nombre || d.descripcion || `Item ${d.item_id}`
+      porItem[nombre] = porItem[nombre] || { cantidad: 0, monto: 0 }
+      porItem[nombre].cantidad += parseFloat(d.cantidad || 0)
+      porItem[nombre].monto    += parseFloat(d.total_linea || d.subtotal || 0)
+    })
+    return _tabla(['Producto', 'Cantidad', 'Monto'], Object.entries(porItem).sort((a, b) => b[1].monto - a[1].monto).slice(0, 8)
+      .map(([n, v]) => [_esc(n), formatNumber(v.cantidad), formatNumber(v.monto)]), '')
+  }, 'Sin líneas de venta en el período.'))
 
   // Stock crítico (usa el umbral configurado en Inventario)
   const umbral = parseFloat(getModuloConfig('inventario').stockCritico) || 5

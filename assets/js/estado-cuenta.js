@@ -13,9 +13,9 @@
 // Analogía: el cuadro 1 es lo que el cliente compró; el 2, cómo lo está pagando.
 // ============================================================================
 
-import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=42'
-import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=42'
-import { getModuloConfig } from './config-modulo.js?v=42'
+import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=48'
+import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=48'
+import { getModuloConfig } from './config-modulo.js?v=48'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const _n = v => Math.round((parseFloat(v) || 0) * 100) / 100

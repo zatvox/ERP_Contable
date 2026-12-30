@@ -99,3 +99,7 @@
 }
 @media (prefers-reduced-motion:reduce){#gkPanel,.gk-msg,.gk-ojos,.gk-puntos i{animation:none}#gkFab .gk-peek,#gkPanel{transition:none}}
 @media print{#gkFab,#gkPanel{display:none!important}}
+.gk-fila{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-weight:700}
+.gk-fila span:last-child,.gk-fila b:last-child{white-space:nowrap}
+.gk-fila.gk-sub{font-weight:400;padding:4px 0 0 8px;border-top:1px solid var(--gk-linea);margin-top:4px}
+.gk-fila.gk-sub small{font-size:11px}

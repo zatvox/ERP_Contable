@@ -1,7 +1,7 @@
 // Datos reales para la oficina. Solo el desarrollador (RLS + users.es_desarrollador).
-import { supabase } from '../supabase-client.js?v=42'
-import { getCurrentUser } from '../auth-supabase.js?v=42'
-import { montarOficina } from './oficina.js?v=42'
+import { supabase } from '../supabase-client.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { montarOficina } from './oficina.js?v=48'
 
 const api = {
   async datos() {

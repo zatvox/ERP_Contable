@@ -19,7 +19,8 @@
 // que un usuario la sufra.
 // ============================================================================
 
-import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=42'
+import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=48'
+import { diagnosticarTcCompraVenta, aplicarTcCompraVenta } from './comandos/corregir-tc-compra-venta.js?v=48'
 
 const PAGINAS = [
   'dashboard.html',
@@ -215,6 +216,14 @@ export const COMANDOS = [
     aplicar: aplicarCorreccionUnidades,
     // Lo que hay que tipear para la 2da confirmación (no un "¿seguro?"):
     claveConfirmacion: (prop) => prop.guia
+  },
+  {
+    id: 'corregir-tc-compra-venta',
+    nombre: '💱 Corregir T.C. de compras: compra → venta',
+    descripcion: 'Para adquisiciones la norma manda el T.C. de VENTA de la fecha de la factura; usar el de compra subvalúa el costo de inventario. Busca las compras en USD registradas con el T.C. equivocado y recostea todo lo que arrastran: la compra, las entradas del kardex, el costo del lote y las salidas que ya consumieron ese lote. Primero muestra el diagnóstico completo de solo lectura — cuántas compras, cuántos lotes, cuántas ventas y cuánto se mueve el costo — y nada se escribe hasta que confirmes dos veces. No toca precios de venta ni facturas: solo el costo. Las compras cuyo T.C. no coincide ni con la compra ni con la venta de ese día quedan fuera y se listan para revisar a mano.',
+    ejecutar: () => diagnosticarTcCompraVenta(),
+    aplicar: aplicarTcCompraVenta,
+    claveConfirmacion: () => 'CORREGIR TC'
   }
 ]
 
