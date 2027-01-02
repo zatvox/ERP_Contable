@@ -9,9 +9,9 @@
 //
 // La tabla auditoria_cambios puede crecer mucho: NO se baja entera. Se
 // consulta con filtros y límite en el servidor, y se pagina.
-import { supabase } from './supabase-client.js?v=48'
-import { registrarColumnas, colStyle } from './col-menu.js?v=48'
-import { showToast } from './helpers.js?v=48'
+import { supabase } from './supabase-client.js?v=67'
+import { registrarColumnas, colStyle } from './col-menu.js?v=67'
+import { showToast } from './helpers.js?v=67'
 
 const POR_PAGINA = 100
 let _pagina = 1

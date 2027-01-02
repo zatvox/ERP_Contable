@@ -14,8 +14,8 @@
 // catálogo no se llena de "37/64/83 días" negociados una única vez.
 // ============================================================================
 
-import { hoyLima } from './shared/fecha-lima.js?v=48'
-import { getTerminosPago, getTerminosPagoCuotas, addTerminoPago, addTerminoPagoCuota } from './supabase-data.js?v=48'
+import { hoyLima } from './shared/fecha-lima.js?v=67'
+import { getTerminosPago, getTerminosPagoCuotas, addTerminoPago, addTerminoPagoCuota } from './supabase-data.js?v=67'
 
 let _terminosCache = null
 let _cuotasTerminoCache = null

@@ -15,9 +15,9 @@
 //   o mostrará una NC como si hubieras vendido más.
 // ============================================================================
 
-import { hoyLima } from './shared/fecha-lima.js?v=48'
-import { supabase } from './supabase-client.js?v=48'
-import { getCurrentUser } from './auth-supabase.js?v=48'
+import { hoyLima } from './shared/fecha-lima.js?v=67'
+import { supabase } from './supabase-client.js?v=67'
+import { getCurrentUser } from './auth-supabase.js?v=67'
 
 export const TIPO_NC = '07'
 export const TIPO_ND = '08'

@@ -8,10 +8,10 @@
 //
 // Lo ve cualquier usuario. El panel de triaje (soporte.html) sólo el
 // desarrollador (users.es_desarrollador, SQL 221).
-import { supabase } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { subirAdjuntos } from '../supabase-data.js?v=48'
-import { iniciarGenko } from '../genko/conexion.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { subirAdjuntos } from '../supabase-data.js?v=67'
+import { iniciarGenko } from '../genko/conexion.js?v=67'
 
 const MODULOS = {
   dashboard: 'Dashboard', inventario: 'Inventario', compras: 'Compras', ventas: 'Ventas',

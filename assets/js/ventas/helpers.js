@@ -2,17 +2,17 @@
 // ventas/helpers.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=48'
-import { S } from './state.js?v=48'
-import { getContactById, getLotes, getStockUbicaciones } from '../supabase-data.js?v=48'
-import { formatQty, pintarDocumentoContacto } from '../helpers.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { aplicarTiposPorCliente } from '../series.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { leerCronograma } from '../cronograma.js?v=48'
-import { _almacenes, _esc, _zonas } from './init.js?v=48'
-import { _cargarAnticiposDisponiblesCliente } from './venta-anticipo.js?v=48'
-import { _avisarCreditoCliente, _cronogramaVentaListo, _prepararCronogramaVenta } from './venta-nueva.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { S } from './state.js?v=67'
+import { getContactById, getLotes, getStockUbicaciones } from '../supabase-data.js?v=67'
+import { formatQty, pintarDocumentoContacto } from '../helpers.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { aplicarTiposPorCliente } from '../series.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { leerCronograma } from '../cronograma.js?v=67'
+import { _almacenes, _esc, _zonas } from './init.js?v=67'
+import { _cargarAnticiposDisponiblesCliente } from './venta-anticipo.js?v=67'
+import { _avisarCreditoCliente, _cronogramaVentaListo, _prepararCronogramaVenta } from './venta-nueva.js?v=67'
 
 // ============================================================================
 // HELPERS

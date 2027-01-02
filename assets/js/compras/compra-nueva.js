@@ -2,21 +2,21 @@
 // compras/compra-nueva.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=48'
-import { vincularTCEnVivo } from '../tc-en-vivo.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getCompraById, getCompras, getOrderCompraById, getOrderCompraDetalles, getItemById, updateOrderCompra, addCompra, addCompraDetalle, getSuppliers, getContactById, generarAsientoCompra, subirAdjuntoCompra, getUrlAdjuntoCompra, eliminarAdjuntoCompra } from '../supabase-data.js?v=48'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO } from '../config-asientos-auto.js?v=48'
-import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=48'
-import { getModuloConfig } from '../config-modulo.js?v=48'
-import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=48'
-import { _invalidarCacheCompras } from './anulacion.js?v=48'
-import { _aplicarAnticiposSeleccionados, _cargarAnticiposDisponiblesProveedor } from './compra-servicio-anticipo.js?v=48'
-import { renderCompras } from './compras-lista.js?v=48'
-import { _crearCuentaPagarSiFactura, cargarItemsSelectDetalle, renderOrdenes } from './ordenes-compra.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { poblarTodosIGV } from '../shared/igv-tipos.js?v=48'
-import { poblarSelectComprobante } from '../shared/tipos-comprobante.js?v=48'
+import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=67'
+import { vincularTCEnVivo } from '../tc-en-vivo.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getCompraById, getCompras, getOrderCompraById, getOrderCompraDetalles, getItemById, updateOrderCompra, addCompra, addCompraDetalle, getSuppliers, getContactById, generarAsientoCompra, subirAdjuntoCompra, getUrlAdjuntoCompra, eliminarAdjuntoCompra } from '../supabase-data.js?v=67'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO } from '../config-asientos-auto.js?v=67'
+import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=67'
+import { getModuloConfig } from '../config-modulo.js?v=67'
+import { renderEditorCronograma, actualizarCronograma, leerCronograma } from '../cronograma.js?v=67'
+import { _invalidarCacheCompras } from './anulacion.js?v=67'
+import { _aplicarAnticiposSeleccionados, _cargarAnticiposDisponiblesProveedor } from './compra-servicio-anticipo.js?v=67'
+import { renderCompras } from './compras-lista.js?v=67'
+import { _crearCuentaPagarSiFactura, cargarItemsSelectDetalle, renderOrdenes } from './ordenes-compra.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { poblarTodosIGV } from '../shared/igv-tipos.js?v=67'
+import { poblarSelectComprobante } from '../shared/tipos-comprobante.js?v=67'
 
 // ============================================================================
 // ADJUNTO DE COMPRA — 1 documento (PDF/JPEG/PNG) por compra. Pensado para
@@ -101,6 +101,66 @@ window.eliminarAdjuntoCompraActual = async function () {
 // ============================================================================
 
 export let _detallesCompraEnCreacion = []
+
+// Familias comerciales para enlazar la línea de compra (SQL 250, 2027-01-01).
+// La familia se elige AQUÍ y el lote se engancha solo al registrar la guía de
+// ingreso: así un contenedor nuevo entra a su familia sin editarla a mano.
+const _escFam = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+let _famCompraCache = null
+async function _familiasCompra() {
+  if (_famCompraCache) return _famCompraCache
+  try {
+    const { getFamilias } = await import('../supabase-data.js?v=67')
+    _famCompraCache = (await getFamilias() || []).filter(f => f.activo !== false)
+      .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'))
+  } catch (_) { _famCompraCache = [] }
+  return _famCompraCache
+}
+/**
+ * Al elegir familia, el selector de producto se acota a los items que YA
+ * pertenecen a esa familia (pedido de Luis, 2027-01-01): en una compra de
+ * 30/1 Spun Crudo no tiene sentido ver los 400 items del catálogo.
+ * Sin familia elegida vuelve la lista completa. Si la familia todavía no tiene
+ * items (recién creada), tampoco se filtra: no dejaría elegir nada.
+ */
+window._famCompraFiltrarItems = async function () {
+  const selFam = document.getElementById('newDetalleCompraFamilia')
+  const selIt  = document.getElementById('newDetalleCompraProducto')
+  if (!selIt) return
+  const famId = Number(selFam?.value) || null
+  try {
+    if (!_itemsTodosCache) _itemsTodosCache = [...selIt.options].map(o => ({ v: o.value, t: o.textContent, sub: o.dataset.sub || '' }))
+    let permitidos = null
+    if (famId) {
+      const { getFamiliaLotes, getLotes } = await import('../supabase-data.js?v=67')
+      const [fl] = await Promise.all([getFamiliaLotes()])
+      permitidos = new Set((fl || []).filter(x => Number(x.familia_id) === famId).map(x => String(x.item_id)))
+      if (!permitidos.size) permitidos = null     // familia nueva: no acotar
+    }
+    selIt.innerHTML = _itemsTodosCache
+      .filter(o => !o.v || !permitidos || permitidos.has(String(o.v)))
+      .map(o => `<option value="${o.v}"${o.sub ? ` data-sub="${_escFam(o.sub)}"` : ''}>${_escFam(o.t)}</option>`).join('')
+    const { refrescarBuscador } = await import('../buscador-select.js?v=67')
+    refrescarBuscador('newDetalleCompraProducto')
+    if (permitidos) showToast(`Productos acotados a los ${permitidos.size} de esa familia`, 'info', 4000)
+  } catch (e) { console.warn('filtrar items por familia:', e.message) }
+}
+let _itemsTodosCache = null
+
+/** Llena el select de familia del formulario de línea. */
+async function _llenarSelectFamiliaLinea() {
+  const sel = document.getElementById('newDetalleCompraFamilia')
+  if (!sel) return
+  const fams = await _familiasCompra()
+  sel.innerHTML = '<option value="">— sin familia —</option>' +
+    fams.map(f => `<option value="${f.id}">${_escFam(f.nombre)}</option>`).join('')
+}
+
+window._setFamiliaDetalleCompra = function (idx, valor) {
+  if (_detallesCompraEnCreacion[idx]) {
+    _detallesCompraEnCreacion[idx].familia_id = valor ? Number(valor) : null
+  }
+}
 
 // Tipo actualmente seleccionado en el modal unificado: 'mercaderia' | 'servicio' | 'anticipo'.
 export let _tipoCompraActual = 'mercaderia'
@@ -197,7 +257,7 @@ window.abrirNuevaCompraDesdeOC = async function (ocId, seleccion = null) {
   const oc = await getOrderCompraById(ocId)
   if (!oc) { showToast('Orden no encontrada', 'warning'); return }
   if (oc.es_importacion) { showToast('Las OC de importación se confirman con "Confirmar Proforma"', 'warning'); return }
-  if (!seleccion) { await import('./oc-facturacion.js?v=48'); return window.facturarOC(ocId) }
+  if (!seleccion) { await import('./oc-facturacion.js?v=67'); return window.facturarOC(ocId) }
 
   const detalles = seleccion.map(s => ({ ...s.linea, cantidad: s.cantidad, cantidad_unidades: s.unidades, _detalle_oc_id: s.detalle_oc_id }))
   if (!detalles.length) { showToast('No elegiste líneas para facturar', 'warning'); return }
@@ -310,7 +370,7 @@ async function _prepararCronogramaCompra(forzarRender = false) {
     _cronogramaCompraListo = true
     window.onCambiarVencimientoCompra = async () => {
       const fv = document.getElementById('nqFechaVencimiento')
-      const { fijarVencimientoUltimaCuota } = await import('../cronograma.js?v=48')
+      const { fijarVencimientoUltimaCuota } = await import('../cronograma.js?v=67')
       const r = fijarVencimientoUltimaCuota('compra-cronograma', fv?.value)
       if (!r.ok) {
         if (r.motivo) showToast('Fecha de vencimiento: ' + r.motivo, 'warning')
@@ -334,6 +394,8 @@ window.abrirModalDetalleCompraMercaderia = async function () {
     if (!proveedorId) { showToast('Primero selecciona un proveedor', 'warning'); return }
 
     await cargarItemsSelectDetalle('newDetalleCompraProducto')
+    _itemsTodosCache = null               // la lista base se recaptura por modal
+    await _llenarSelectFamiliaLinea()
 
     const form = document.getElementById('formNewDetalleCompra')
     if (form) form.reset()
@@ -418,8 +480,10 @@ window.crearDetalleCompraMercaderia = function () {
 
     const { subtotal, igvMonto, total, igvPct, precioNeto } = _calcularMontosDetalleCompra(cantidad, precio, descuento, igvValor)
 
+    const _famLinea = Number(document.getElementById('newDetalleCompraFamilia')?.value) || null
     _detallesCompraEnCreacion.push({
       item_id:         itemId,
+      familia_id:      _famLinea,
       nombre:          sel?.selectedOptions[0]?.text || '',
       glosa,           // vacío = usa el nombre del ítem; se escribe aquí o se edita después en la tabla (ej. "incluye flete")
       cantidad,
@@ -467,7 +531,8 @@ function _renderTablaDetalleCompra() {
             <th>Producto</th><th>Glosa</th><th>Cantidad</th><th>Unidad</th>
             <th style="text-align:right;">P. Unitario</th>
             <th style="text-align:right;">Total</th>
-            <th>N° Unidades</th><th></th>
+            <th>N° Unidades</th>
+            <th title="Los lotes que nazcan de esta línea entrarán solos a esta familia al registrar la guía de ingreso">Familia</th><th></th>
           </tr>
         </thead>
         <tbody>`
@@ -480,11 +545,22 @@ function _renderTablaDetalleCompra() {
           <td style="text-align:right;">${parseFloat(d.precio_unitario).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</td>
           <td style="text-align:right; font-weight:bold;">${parseFloat(d.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           <td>${d.unidades ? parseFloat(d.unidades).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '-'}</td>
+          <td><select data-fam-linea="${idx}" onchange="window._setFamiliaDetalleCompra(${idx}, this.value)" style="min-width:150px;"><option value="">— sin familia —</option></select></td>
           <td><button type="button" class="btn btn-small btn-danger" onclick="window.quitarDetalleCompraMercaderia(${idx})">✕</button></td>
         </tr>`
       })
       html += '</tbody></table>'
       container.innerHTML = html
+      // Los <select> se llenan después de pintar: getFamilias es async y la
+      // tabla se repinta en cada cambio de línea.
+      _familiasCompra().then(fams => {
+        container.querySelectorAll('[data-fam-linea]').forEach(sel => {
+          const i = Number(sel.dataset.famLinea)
+          const actual = _detallesCompraEnCreacion[i]?.familia_id || ''
+          sel.innerHTML = '<option value="">— sin familia —</option>' +
+            fams.map(f => `<option value="${f.id}" ${String(f.id) === String(actual) ? 'selected' : ''}>${_escFam(f.nombre)}</option>`).join('')
+        })
+      })
     }
   }
 
@@ -671,7 +747,7 @@ window.guardarCompraMercaderia = async function () {
     // Motor C1: una sola llamada, no lanza nunca y respeta el interruptor.
     // Sustituye a generarAsientoCompra (motor de plantillas, retirado).
     {
-      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=48')
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=67')
       const r = await contabilizarDocumento({
         origenTipo: 'compra', origenId: compra.id, userId: user?.db_id,
         activo: ASIENTOS_AUTO_COMPRAS_ACTIVO
@@ -689,6 +765,7 @@ window.guardarCompraMercaderia = async function () {
       const _fila = {
         compra_id:       compra.id,
         item_id:         d.item_id,
+        familia_id:      d.familia_id || null,
         descripcion:     (d.glosa || '').trim() || d.nombre || `Item #${d.item_id}`,
         unidad_medida:   d.unidad_medida,
         cantidad:        d.cantidad,
@@ -716,7 +793,7 @@ window.guardarCompraMercaderia = async function () {
     if (_ocOrigen) {
       // Estado de la OC según lo facturado (parcial / facturada) y ajuste a cantidad real si se facturó de más
       try {
-        const { ajustarOCtrasCompra } = await import('./oc-facturacion.js?v=48')
+        const { ajustarOCtrasCompra } = await import('./oc-facturacion.js?v=67')
         const aj = await ajustarOCtrasCompra(_ocOrigen.id)
         if (aj) showToast(`${_ocOrigen.numero}: ${aj} línea(s) ajustada(s) a la cantidad real facturada`, 'info', 6000)
       } catch (e) { showToast(`Compra registrada, pero no se pudo actualizar ${_ocOrigen.numero}: ${e.message}`, 'warning', 8000) }

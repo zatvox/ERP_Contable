@@ -12,10 +12,10 @@
 //
 // Agregar un modal = una línea en MODALES.
 
-import { getAdjuntos, subirAdjuntos, validarArchivoAdjunto, eliminarAdjunto } from '../supabase-data.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { showToast, formatNumber } from '../helpers.js?v=48'
-import { comprimirAdjunto } from './adjuntos-carpeta.js?v=48'
+import { getAdjuntos, subirAdjuntos, validarArchivoAdjunto, eliminarAdjunto } from '../supabase-data.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { showToast, formatNumber } from '../helpers.js?v=67'
+import { comprimirAdjunto } from './adjuntos-carpeta.js?v=67'
 
 const MODALES = {
   'modal-registrar-ci':       { concepto: 'invoice',  titulo: 'Commercial Invoice (PDF / foto)', diferido: true },

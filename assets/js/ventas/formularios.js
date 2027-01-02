@@ -2,13 +2,13 @@
 // ventas/formularios.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { hoyLima } from '../shared/fecha-lima.js?v=48'
-import { S } from './state.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getLotes, addLote, getItems, addItem } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { _resolverCategoriaId } from '../shared/catalogo.js?v=48'
-import { _poblarSelectItems, _poblarSelectLotes } from './helpers.js?v=48'
+import { hoyLima } from '../shared/fecha-lima.js?v=67'
+import { S } from './state.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getLotes, addLote, getItems, addItem } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { _resolverCategoriaId } from '../shared/catalogo.js?v=67'
+import { _poblarSelectItems, _poblarSelectLotes } from './helpers.js?v=67'
 
 // ============================================================================
 // MODALES RÁPIDOS: PRODUCTO Y LOTE (accesibles desde el formulario de Cotización)
@@ -28,13 +28,13 @@ window.guardarProducto = async function() {
     const categoria   = document.getElementById('prodCategoria')?.value?.trim()
     const activo      = document.getElementById('prodActivo')?.value === 'true'
 
-    if (!nombre || !sku) { showToast('Complete los campos requeridos (Nombre y SKU)', 'warning'); return }
+    if (!nombre) { showToast('Complete el nombre del producto (el SKU se genera solo si lo dejas vacío)', 'warning'); return }
 
     const categoriaId = await _resolverCategoriaId(categoria)
 
     await addItem({
       nombre,
-      sku,
+      sku: sku || null,   // vacío → lo arma el trigger de la BD (categoría+marca-correlativo, SQL 239)
       descripcion:  descripcion || null,
       categoria_id: categoriaId,
       tipo_item:    'mercaderia',

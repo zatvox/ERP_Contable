@@ -22,11 +22,11 @@
 //   4. EL ÁRBOL SE ARMA POR codigo_padre, no por el largo del código. Es lo que
 //      permite que la clase 9 (correlativo de 2 y 3 dígitos) cuelgue bien.
 // ============================================================================
-import { supabase, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=48'
-import { empresasDisponibles } from '../empresa.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=48'
-import { mapearColumnas, abrirImportadorPlanCuentas } from './importar-plan.js?v=48'
+import { supabase, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=67'
+import { empresasDisponibles } from '../empresa.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=67'
+import { mapearColumnas, abrirImportadorPlanCuentas } from './importar-plan.js?v=67'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const norm = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -58,8 +58,97 @@ export const ELEMENTOS_PCGE = {
   '9': 'GASTOS POR CATEGORÍA'
 }
 
+/**
+ * Las clases de dos dígitos del PCGE. Solo se usan para rotular las carpetas
+ * que el árbol crea cuando el plan no trae la cuenta de agrupación — el plan
+ * viejo tiene la 10411 pero no la 10, así que sin esto se leería "grupo 10".
+ */
+export const CLASES_PCGE = {
+  '10': 'EFECTIVO Y EQUIVALENTES DE EFECTIVO',
+  '11': 'INVERSIONES FINANCIERAS',
+  '12': 'CUENTAS POR COBRAR COMERCIALES - TERCEROS',
+  '13': 'CUENTAS POR COBRAR COMERCIALES - RELACIONADAS',
+  '14': 'CUENTAS POR COBRAR AL PERSONAL, A LOS ACCIONISTAS (SOCIOS) Y DIRECTORES',
+  '16': 'CUENTAS POR COBRAR DIVERSAS - TERCEROS',
+  '17': 'CUENTAS POR COBRAR DIVERSAS - RELACIONADAS',
+  '18': 'SERVICIOS Y OTROS CONTRATADOS POR ANTICIPADO',
+  '19': 'ESTIMACIÓN DE CUENTAS DE COBRANZA DUDOSA',
+  '20': 'MERCADERÍAS',
+  '21': 'PRODUCTOS TERMINADOS',
+  '22': 'SUBPRODUCTOS, DESECHOS Y DESPERDICIOS',
+  '23': 'PRODUCTOS EN PROCESO',
+  '24': 'MATERIAS PRIMAS',
+  '25': 'MATERIALES AUXILIARES, SUMINISTROS Y REPUESTOS',
+  '26': 'ENVASES Y EMBALAJES',
+  '27': 'ACTIVOS NO CORRIENTES MANTENIDOS PARA LA VENTA',
+  '28': 'EXISTENCIAS POR RECIBIR',
+  '29': 'DESVALORIZACIÓN DE EXISTENCIAS',
+  '30': 'INVERSIONES MOBILIARIAS',
+  '31': 'INVERSIONES INMOBILIARIAS',
+  '32': 'ACTIVOS ADQUIRIDOS EN ARRENDAMIENTO FINANCIERO',
+  '33': 'PROPIEDAD, PLANTA Y EQUIPO',
+  '34': 'INTANGIBLES',
+  '35': 'ACTIVOS BIOLÓGICOS',
+  '36': 'DESVALORIZACIÓN DE ACTIVO INMOVILIZADO',
+  '37': 'ACTIVO DIFERIDO',
+  '38': 'OTROS ACTIVOS',
+  '39': 'DEPRECIACIÓN, AMORTIZACIÓN Y AGOTAMIENTO ACUMULADOS',
+  '40': 'TRIBUTOS, CONTRAPRESTACIONES Y APORTES AL SISTEMA DE PENSIONES Y DE SALUD POR PAGAR',
+  '41': 'REMUNERACIONES Y PARTICIPACIONES POR PAGAR',
+  '42': 'CUENTAS POR PAGAR COMERCIALES - TERCEROS',
+  '43': 'CUENTAS POR PAGAR COMERCIALES - RELACIONADAS',
+  '44': 'CUENTAS POR PAGAR A LOS ACCIONISTAS (SOCIOS), DIRECTORES Y GERENTES',
+  '45': 'OBLIGACIONES FINANCIERAS',
+  '46': 'CUENTAS POR PAGAR DIVERSAS - TERCEROS',
+  '47': 'CUENTAS POR PAGAR DIVERSAS - RELACIONADAS',
+  '48': 'PROVISIONES',
+  '49': 'PASIVO DIFERIDO',
+  '50': 'CAPITAL',
+  '51': 'ACCIONES DE INVERSIÓN',
+  '52': 'CAPITAL ADICIONAL',
+  '56': 'RESULTADOS NO REALIZADOS',
+  '57': 'EXCEDENTE DE REVALUACIÓN',
+  '58': 'RESERVAS',
+  '59': 'RESULTADOS ACUMULADOS',
+  '60': 'COMPRAS',
+  '61': 'VARIACIÓN DE INVENTARIOS',
+  '62': 'GASTOS DE PERSONAL, DIRECTORES Y GERENTES',
+  '63': 'GASTOS DE SERVICIOS PRESTADOS POR TERCEROS',
+  '64': 'GASTOS POR TRIBUTOS',
+  '65': 'OTROS GASTOS DE GESTIÓN',
+  '66': 'PÉRDIDA POR MEDICIÓN DE ACTIVOS NO FINANCIEROS AL VALOR RAZONABLE',
+  '67': 'GASTOS FINANCIEROS',
+  '68': 'VALUACIÓN Y DETERIORO DE ACTIVOS Y PROVISIONES',
+  '69': 'COSTO DE VENTAS',
+  '70': 'VENTAS',
+  '71': 'VARIACIÓN DE LA PRODUCCIÓN ALMACENADA',
+  '72': 'PRODUCCIÓN DE ACTIVO INMOVILIZADO',
+  '73': 'DESCUENTOS, REBAJAS Y BONIFICACIONES OBTENIDOS',
+  '74': 'DESCUENTOS, REBAJAS Y BONIFICACIONES CONCEDIDOS',
+  '75': 'OTROS INGRESOS DE GESTIÓN',
+  '76': 'GANANCIA POR MEDICIÓN DE ACTIVOS NO FINANCIEROS AL VALOR RAZONABLE',
+  '77': 'INGRESOS FINANCIEROS',
+  '78': 'CARGAS CUBIERTAS POR PROVISIONES',
+  '79': 'CARGAS IMPUTABLES A CUENTAS DE COSTOS Y GASTOS',
+  '80': 'MARGEN COMERCIAL',
+  '81': 'PRODUCCIÓN DEL EJERCICIO',
+  '82': 'VALOR AGREGADO',
+  '83': 'EXCEDENTE BRUTO (INSUFICIENCIA BRUTA) DE EXPLOTACIÓN',
+  '84': 'RESULTADO DE EXPLOTACIÓN',
+  '85': 'RESULTADO ANTES DE PARTICIPACIONES E IMPUESTOS',
+  '87': 'PARTICIPACIONES DE LOS TRABAJADORES',
+  '88': 'IMPUESTO A LA RENTA',
+  '89': 'DETERMINACIÓN DEL RESULTADO DEL EJERCICIO'
+}
+
 let _colapsados = new Set()
 let _abiertos = new Set()
+// Filtro por ELEMENTO del PCGE (el primer dígito del código): vacío = todos.
+// Oculta ramas enteras — marcar 1 y 2 deja el árbol completo del activo
+// disponible y del realizable, y esconde del 3 al 9 con todas sus cuentas.
+// No confundir con el chip "mostrar hasta el nivel N" de la barra, que regula
+// la profundidad a la que se abre el árbol, no qué ramas existen.
+let _elemFiltro = new Set()
 let _ro = false          // modo solo lectura: el plan oficial
 
 /** ¿Esta cuenta muestra a sus hijos? */
@@ -387,16 +476,56 @@ export function armarArbol(filas) {
   const porCodigo = new Map()
   for (const n of nodos.values()) if (!porCodigo.has(n.f.codigo)) porCodigo.set(n.f.codigo, n)
 
+  // Una carpeta, no una cuenta: existe solo para agrupar. El plan viejo tiene
+  // la 10411 pero no la 1041, la 104 ni la 10, así que sin esto el árbol sale
+  // plano y los chips de nivel no agrupan nada. No se edita, no se borra, no
+  // se exporta y no suma al conteo de cuentas.
+  const virtual = (codigo) => {
+    if (porCodigo.has(codigo)) return porCodigo.get(codigo)
+    const n = {
+      f: { id: 'v:' + codigo, codigo, nivel: codigo.length, virtual: true,
+           nombre: ELEMENTOS_PCGE[codigo] || CLASES_PCGE[codigo] || '' },
+      hijos: [], cuentas: 0, obs: 0
+    }
+    nodos.set(n.f.id, n); porCodigo.set(codigo, n)
+    return n
+  }
+
+  // El padre declarado manda. Si no viene, el ancestro más cercano que exista
+  // de verdad. Si tampoco hay, el prefijo inmediato como carpeta.
+  const padreDe = (f) => {
+    const c = String(f.codigo || '')
+    if (f.codigo_padre) {
+      const d = porCodigo.get(f.codigo_padre)
+      if (d) return d
+    }
+    for (let k = c.length - 1; k >= 1; k--) {
+      const a = porCodigo.get(c.slice(0, k))
+      if (a) return a
+    }
+    return c.length > 1 ? virtual(c.slice(0, c.length - 1)) : null
+  }
+
+  // Se recorre por cola porque enlazar un nodo puede crear carpetas nuevas,
+  // que a su vez necesitan la suya. Termina solo: cada carpeta es más corta
+  // que su hijo y el código más corto tiene un dígito.
+  const cola = [...nodos.values()]
   const raices = []
-  for (const n of nodos.values()) {
-    const p = n.f.codigo_padre ? porCodigo.get(n.f.codigo_padre) : null
+  while (cola.length) {
+    const n = cola.shift()
+    if (n.enlazado) continue
+    n.enlazado = true
+    const antes = nodos.size
+    const p = padreDe(n.f)
+    if (nodos.size > antes) cola.push(...[...nodos.values()].filter(x => !x.enlazado))
     if (p && p !== n) p.hijos.push(n); else raices.push(n)
   }
+
   const orden = (a, b) => a.f.codigo.localeCompare(b.f.codigo, 'es', { numeric: true })
   const contar = n => {
     n.hijos.sort(orden)
-    n.cuentas = n.hijos.length
-    for (const h of n.hijos) { contar(h); n.cuentas += h.cuentas }
+    n.cuentas = 0
+    for (const h of n.hijos) { contar(h); n.cuentas += h.cuentas + (h.f.virtual ? 0 : 1) }
     return n
   }
   raices.sort(orden); raices.forEach(contar)
@@ -840,7 +969,32 @@ const _CSS = `
 /* La tabla toma todo el ancho de la card: el margen lateral se lo quedaba el
    contenedor, no la tabla. */
 .pc-revision #pc-salida{padding:0 !important}
-.pr-wrap{max-height:66vh;overflow:auto;border:1px solid var(--border-color,#2a3344);border-radius:9px}
+.pr-wrap{max-height:66vh;overflow:auto;border:1px solid var(--border-color,#2a3344);border-radius:9px;
+  display:flex;align-items:flex-start;gap:0}
+.pr-wrap > .pr-tabla{flex:1;min-width:0}
+
+/* Franja de filtro por elemento PCGE, pegada al borde izquierdo. Se queda
+   fija al hacer scroll: con 3.800 cuentas, tener que volver arriba para
+   cambiar de rama sería peor que no tener el filtro. */
+.pr-lado{position:sticky;top:0;left:0;z-index:3;display:flex;flex-direction:column;gap:3px;
+  padding:7px 5px;background:var(--bg-tertiary,#1b2232);
+  border-right:1px solid var(--border-color,#2a3344);align-self:stretch}
+.pr-lado-tit{font-size:calc(8.5px * var(--font-scale,1));letter-spacing:.09em;text-align:center;
+  color:var(--text-secondary,#7d89a1);margin-bottom:2px;font-weight:700}
+.pr-lado button{width:30px;height:25px;border-radius:7px;border:1px solid transparent;
+  background:var(--bg-secondary,#232b3d);color:var(--text-secondary,#9aa6bd);cursor:pointer;
+  font-size:calc(12px * var(--font-scale,1));font-weight:700;line-height:1;
+  transition:background .12s,color .12s,border-color .12s}
+.pr-lado button:hover{color:var(--text-primary,#e6ebf5);border-color:var(--border-color,#3a4558)}
+.pr-lado button.on{background:var(--primary-color,#3b82f6);color:#fff;border-color:transparent;
+  box-shadow:0 1px 5px rgba(59,130,246,.42)}
+.pr-lado .pr-lado-x{margin-top:4px;height:23px;font-size:calc(10.5px * var(--font-scale,1));
+  color:var(--text-secondary,#7d89a1)}
+.pr-lado .pr-lado-x:hover{color:#e8897e;border-color:rgba(232,137,126,.4)}
+.pr-lado .pr-lado-x.activo{color:#e8897e;border-color:rgba(232,137,126,.55)}
+/* Cuando hay filtro, el contador dice "856 de 3.952": se resalta para que no
+   parezca que el plan encogió. */
+.pr-cuenta.filtrado{color:var(--primary-color,#3b82f6);font-weight:700}
 .pr-tabla{width:100%;border-collapse:collapse;font-size:calc(11.5px * var(--font-scale,1))}
 /* El ERP fija la altura de fila con body.densidad-normal th/td (0,2,1). El
    árbol necesita más filas a la vista que una tabla operativa, así que le gana
@@ -858,6 +1012,8 @@ body .pr-tabla tbody td{padding:3px 7px;border-bottom:1px solid rgba(255,255,255
 .pr-tabla tr:hover{background:rgba(255,255,255,.045)}
 .pr-cod{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
 .pr-tog{cursor:pointer;user-select:none;display:inline-block;width:13px;opacity:.5}
+.pr-tabla tbody tr.pr-virtual td{opacity:.62}
+.pr-vlbl{font-style:italic;opacity:.75}
 .pr-tog:hover{opacity:1}
 .pr-sub{opacity:.55;font-size:calc(10.5px * var(--font-scale,1));white-space:nowrap}
 .pr-edit{cursor:text;border-bottom:1px dashed transparent;padding:0 3px;border-radius:3px}
@@ -906,20 +1062,21 @@ function _filaHTML(n, obsPorId, nivelVisible, abierto) {
     ? `<span class="pr-chip ${bloquea ? '' : 'avisa'}" title="${esc(o.map(x => x.msg).join(' · '))}">${o.length}</span>` : ''
   // En solo lectura la celda es texto: sin data-ed no hay dónde hacer clic, así
   // que no depende de que el handler se porte bien — no existe el gancho.
-  const ed = (campo, val) => _ro
+  // Una carpeta virtual no tiene nada que editar: no existe en la base.
+  const ed = (campo, val) => (_ro || f.virtual)
     ? esc(val || '—')
     : `<span class="pr-edit" data-ed="${f.id}" data-campo="${campo}">${esc(val || '—')}</span>`
 
-  return `<tr data-id="${f.id}" data-nivel="${f.nivel || f.codigo.length}" class="${clase} pr-n${f.nivel || f.codigo.length}"
+  return `<tr data-id="${f.id}" data-nivel="${f.nivel || f.codigo.length}" class="${clase} pr-n${f.nivel || f.codigo.length}${f.virtual ? ' pr-virtual' : ''}"
             style="${nivelVisible ? '' : 'display:none'}">
     <td style="padding-left:${7 + sangria}px" class="pr-cod">${tog} ${ed('codigo', f.codigo)}${chips}</td>
-    <td>${ed('nombre', f.nombre)}</td>
+    <td>${f.virtual && !f.nombre ? '<span class="pr-vlbl">grupo ' + esc(f.codigo) + '</span>' : ed('nombre', f.nombre)}</td>
     <td class="pr-cod">${ed('codigo_padre', f.codigo_padre)}</td>
     <td>${ed('moneda', f.moneda)}</td>
     <td class="pr-cod">${ed('cuenta_destino_debe', f.cuenta_destino_debe)}</td>
     <td class="pr-cod">${ed('cuenta_destino_haber', f.cuenta_destino_haber)}</td>
     <td class="pr-sub">${n.cuentas ? n.cuentas + ' ctas' : ''}${n.obs ? ' · ' + n.obs + ' obs' : ''}</td>
-    <td style="width:28px">${_ro ? '' : `<span class="pr-del" data-del="${f.id}" title="Quitar ${esc(f.codigo)} de la revisión">✕</span>`}</td>
+    <td style="width:28px">${(_ro || f.virtual) ? '' : `<span class="pr-del" data-del="${f.id}" title="Quitar ${esc(f.codigo)} de la revisión">✕</span>`}</td>
   </tr>`
 }
 
@@ -931,16 +1088,22 @@ function _pintar(cont, raices, obs, nivelApertura) {
     obsPorId.get(o.id).push(o)
   }
   const out = []
-  const rec = (n, visible) => {
+  const filtrando = _elemFiltro.size > 0
+  const rec = (n, visible, enRama) => {
     const niv = n.f.nivel || n.f.codigo.length
     const abierto = _expandido(n.f.id, niv, nivelApertura)
-    // Una fila se ve si su padre está abierto. El nivel ya no la oculta por su
-    // cuenta: decide el estado inicial de las flechas, nada más.
-    out.push(_filaHTML(n, obsPorId, visible, abierto))
-    for (const h of n.hijos) rec(h, visible && abierto)
+    // El elemento se hereda de la raíz de la rama: así una cuenta cuelga o no
+    // según el elemento al que pertenece, sin volver a mirar su código.
+    const elem = enRama ?? String(n.f.codigo || '').charAt(0)
+    const pasa = !filtrando || _elemFiltro.has(elem)
+    out.push(_filaHTML(n, obsPorId, visible && pasa, abierto))
+    for (const h of n.hijos) rec(h, visible && abierto && pasa, elem)
   }
-  raices.forEach(r => rec(r, true))
+  raices.forEach(r => rec(r, true, null))
   cont.innerHTML = out.join('')
+  // Cuántas cuentas reales quedaron a la vista (las carpetas virtuales no
+  // cuentan: no existen en el plan).
+  return out.filter(h => !h.includes('display:none') && !h.includes('pr-virtual')).length
 }
 
 function _panelObs(cont, obs) {
@@ -1012,7 +1175,7 @@ function _confirmar({ fila, campo, antes, despues, aviso, reapuntar }) {
  * No son dos pantallas parecidas: es la misma, con las acciones apagadas. Así
  * no hay forma de que una mejore y la otra se quede atrás.
  */
-export async function renderRevisionPlan(host, cabecera = null, { soloLectura = false } = {}) {
+export async function renderRevisionPlan(host, cabecera = null, { soloLectura = false, extras = [] } = {}) {
   if (!document.getElementById('pr-css')) {
     const st = document.createElement('style'); st.id = 'pr-css'; st.textContent = _CSS; document.head.appendChild(st)
   }
@@ -1039,6 +1202,7 @@ export async function renderRevisionPlan(host, cabecera = null, { soloLectura = 
       <div class="col-menu-dropdown" id="pr-menu-dd">
         ${_ro ? '' : `<label id="pr-cargar" style="cursor:pointer">📥 Cargar Excel a revisión</label>`}
         <label id="pr-exportar" style="cursor:pointer">📊 Descargar Excel del plan</label>
+        ${extras.map(x => `<label data-extra="${x.id}" style="cursor:pointer">${x.label}</label>`).join('')}
         <label id="pr-recargar" style="cursor:pointer">↻ ${_ro ? 'Recargar' : 'Revalidar'}</label>
       </div>
     </div>`
@@ -1046,6 +1210,12 @@ export async function renderRevisionPlan(host, cabecera = null, { soloLectura = 
   host.innerHTML = `
     <div id="pr-confirm"></div>
     <div class="pr-wrap">
+      <div class="pr-lado" id="pr-lado">
+        <span class="pr-lado-tit">ELEM</span>
+        ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-ef="${n}"
+            title="${esc(ELEMENTOS_PCGE[String(n)] || ('Elemento ' + n))}">${n}</button>`).join('')}
+        <button type="button" class="pr-lado-x" id="pr-lado-limpiar" title="Mostrar todos los elementos">✕</button>
+      </div>
       <table class="pr-tabla">
         <thead><tr>
           <th style="min-width:170px">Código</th><th style="width:100%">Nombre</th>
@@ -1093,16 +1263,20 @@ export async function renderRevisionPlan(host, cabecera = null, { soloLectura = 
     // sería señalar un problema sin dar la herramienta para arreglarlo.
     _obs = soloLectura ? [] : detectarObservaciones(_filas)
     const raices = marcarObs(armarArbol(_filas), _obs)
-    _pintar(body, raices, _obs, nivelApertura)
+    const visibles = _pintar(body, raices, _obs, nivelApertura)
+    const filtrado = _elemFiltro.size > 0
+    const cuenta = filtrado
+      ? `${visibles.toLocaleString('es-PE')} de ${_filas.length.toLocaleString('es-PE')} cuentas`
+      : `${_filas.length.toLocaleString('es-PE')} cuentas`
     if (!soloLectura) _panelObs(obsp, _obs)
 
     const inactivas = soloLectura ? _filas.filter(f => f.activo === false).length : 0
     const b = bloqueantes(_obs).length
     estado.innerHTML = soloLectura
-      ? `<span class="pr-cuenta">${_filas.length.toLocaleString('es-PE')} cuentas${
+      ? `<span class="pr-cuenta${filtrado ? ' filtrado' : ''}">${cuenta}${
             inactivas ? ' · ' + inactivas + ' inactivas' : ''}</span>
          <span class="pr-pill ok">Solo lectura</span>`
-      : `<span class="pr-cuenta">${_filas.length.toLocaleString('es-PE')} cuentas</span>${_pill(_obs)}
+      : `<span class="pr-cuenta${filtrado ? ' filtrado' : ''}">${cuenta}</span>${_pill(_obs)}
       <button class="btn btn-small ${b ? '' : 'btn-primary'}" id="pr-conciliar" ${b ? 'disabled' : ''}
         title="${b ? 'Quedan ' + b + ' observación(es) que bloquean' : 'Aplicar el plan al sistema'}">
         ${b ? '🔒 Bloqueado' : '✓ Conciliar y aplicar'}</button>`
@@ -1114,6 +1288,24 @@ export async function renderRevisionPlan(host, cabecera = null, { soloLectura = 
   })
 
   // ── nivel máximo visible ─────────────────────────────────────────────────
+  // Filtro por elemento PCGE (franja izquierda). Multiselect: cada botón
+  // alterna su rama completa.
+  const lado = host.querySelector('#pr-lado')
+  const pintarLado = () => {
+    lado?.querySelectorAll('[data-ef]').forEach(b =>
+      b.classList.toggle('on', _elemFiltro.has(b.dataset.ef)))
+    lado?.querySelector('#pr-lado-limpiar')?.classList.toggle('activo', _elemFiltro.size > 0)
+  }
+  lado?.querySelectorAll('[data-ef]').forEach(b => b.addEventListener('click', () => {
+    const e = b.dataset.ef
+    if (_elemFiltro.has(e)) _elemFiltro.delete(e); else _elemFiltro.add(e)
+    pintarLado(); refrescar(false)
+  }))
+  lado?.querySelector('#pr-lado-limpiar')?.addEventListener('click', () => {
+    _elemFiltro.clear(); pintarLado(); refrescar(false)
+  })
+  pintarLado()
+
   cab.querySelectorAll('#pr-niv button').forEach(b => b.addEventListener('click', () => {
     cab.querySelectorAll('#pr-niv button').forEach(x => x.classList.remove('on'))
     b.classList.add('on'); nivelApertura = Number(b.dataset.n)
@@ -1139,6 +1331,11 @@ export async function renderRevisionPlan(host, cabecera = null, { soloLectura = 
 
   // ── cargar el Excel ──────────────────────────────────────────────────────
   const file = host.querySelector('#pr-file')
+  for (const x of extras) {
+    cab.querySelector(`[data-extra="${x.id}"]`)?.addEventListener('click', () => {
+      menu.classList.remove('open'); x.accion()
+    })
+  }
   cab.querySelector('#pr-cargar')?.addEventListener('click', () => { menu.classList.remove('open'); file.click() })
   file.addEventListener('change', async ev => {
     const f = ev.target.files?.[0]; if (!f) return

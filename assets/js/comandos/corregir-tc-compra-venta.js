@@ -34,9 +34,9 @@
 //     aparte para revisar a mano y NO entran en la propuesta.
 // ============================================================================
 
-import { supabase } from '../supabase-client.js?v=48'
-import { getKardex, getCompras, getTiposCambio, getLotes, getKardexByLote } from '../supabase-data.js?v=48'
-import { recalcularSaldosLote } from '../inventario/saldos-kardex.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { getKardex, getCompras, getTiposCambio, getLotes, getKardexByLote } from '../supabase-data.js?v=67'
+import { recalcularSaldosLote } from '../inventario/saldos-kardex.js?v=67'
 
 const r2 = n => parseFloat((n || 0).toFixed(2))
 const r6 = n => parseFloat((n || 0).toFixed(6))

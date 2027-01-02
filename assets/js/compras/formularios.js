@@ -2,13 +2,13 @@
 // compras/formularios.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { _resolverCategoriaId } from '../shared/catalogo.js?v=48'
-import { _escCompras } from './buscadores.js?v=48'
-import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getLotes, addLote, getItems, addItem, getSuppliers, getCuentasGasto } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { _resolverCategoriaId } from '../shared/catalogo.js?v=67'
+import { _escCompras } from './buscadores.js?v=67'
+import { cargarItemsSelectDetalle } from './ordenes-compra.js?v=67'
 
 // ============================================================================
 // SELECT LOADERS
@@ -148,7 +148,7 @@ window.abrirFormularioProveedor = function() {
 window.abrirFormularioProducto = async function(selectId) {
   const id = typeof selectId === 'string' ? selectId : 'newDetalleCompraProducto'
   const idUni = id === 'newDetalleOCProducto' ? 'newDetalleOCUnidad' : 'newDetalleCompraUnidad'
-  const { abrirProductoRapido } = await import('../shared/producto-rapido.js?v=48')
+  const { abrirProductoRapido } = await import('../shared/producto-rapido.js?v=67')
   abrirProductoRapido({
     unidad: document.getElementById(idUni)?.value || 'UNIDAD',
     onCreado: async (it) => {
@@ -183,13 +183,13 @@ window.guardarProductoDesdeCompras = async function () {
     const categoria   = document.getElementById('prodCategoria')?.value?.trim()
     const activo      = document.getElementById('prodActivo')?.value === 'true'
 
-    if (!nombre || !sku) { showToast('Complete los campos requeridos (Nombre y SKU)', 'warning'); return }
+    if (!nombre) { showToast('Complete el nombre del producto (el SKU se genera solo si lo dejas vacío)', 'warning'); return }
 
     const categoriaId = await _resolverCategoriaId(categoria)
 
     await addItem({
       nombre,
-      sku,
+      sku: sku || null,   // vacío → lo arma el trigger de la BD (categoría+marca-correlativo, SQL 239)
       descripcion:  descripcion || null,
       categoria_id: categoriaId,
       tipo_item:    'mercaderia',

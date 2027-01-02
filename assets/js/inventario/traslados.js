@@ -2,11 +2,11 @@
 // inventario/traslados.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=48'
-import { getItems, getItemById, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicaciones, addStockUbicacion, updateStockUbicacion, deleteStockUbicacion, getLoteBultosDisponiblesZona, getKardexById, deleteKardexMovimiento, ultimoErrorDelete } from '../supabase-data.js?v=48'
-import { showToast, formatQty } from '../helpers.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { _fechaDDMMAAAA } from './kardex.js?v=48'
+import { S } from './state.js?v=67'
+import { getItems, getItemById, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicaciones, addStockUbicacion, updateStockUbicacion, deleteStockUbicacion, getLoteBultosDisponiblesZona, getKardexById, deleteKardexMovimiento, ultimoErrorDelete } from '../supabase-data.js?v=67'
+import { showToast, formatQty } from '../helpers.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { _fechaDDMMAAAA } from './kardex.js?v=67'
 
 // ============================================================================
 // TRASLADO INTERNO — MULTI-LÍNEA

@@ -9,8 +9,8 @@
 // RLS rechaza, el buscador NO debe romperse. Cae a localStorage y sigue.
 // Un favorito perdido es una molestia; una tabla que no carga es un día parado.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
 
 const TABLA = 'buscador_favoritos'
 const LS  = id => `zv_buscador_fav_${id}`

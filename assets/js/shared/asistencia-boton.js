@@ -6,8 +6,8 @@
 // de Lima, confirma quién marca (nombre – documento) y preselecciona el siguiente paso.
 // Requiere SQL 158 (marcas de almuerzo / otro).
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=48'
-import { showToast } from '../helpers.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { showToast } from '../helpers.js?v=67'
 
 let _estado = null
 let _btn = null

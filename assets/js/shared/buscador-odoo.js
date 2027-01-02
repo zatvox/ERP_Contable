@@ -19,7 +19,7 @@ import {
   cargarFavoritos, favoritosEnCache, favoritosEnBD, guardarFavorito,
   actualizarFavorito, borrarFavorito, marcarPorDefecto, favoritoPorDefecto,
   favoritoParecido
-} from './buscador-favoritos.js?v=48'
+} from './buscador-favoritos.js?v=67'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 

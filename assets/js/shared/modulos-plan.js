@@ -12,7 +12,7 @@
 // OJO: esto es filtro de interfaz. El aislamiento de datos sigue siendo RLS por tenant.
 // Expone window.zvTieneModulo(codigo) y el evento 'zv-modulos' para filtros dentro de pantallas.
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
 
 // data-page del menú → código en modulos_catalogo. Lo que no figure aquí (perfil, soporte) siempre se ve.
 const PAGINA_MODULO = {

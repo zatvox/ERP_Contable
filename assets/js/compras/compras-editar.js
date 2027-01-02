@@ -2,17 +2,17 @@
 // compras/compras-editar.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=48'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { updateCompra, getCompraDetalles, updateCompraDetalle, getLoteById, deleteLote, getGuiasIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, updateCuentaPagar, getLoteBultosByLote } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=48'
-import { renderCompras } from './compras-lista.js?v=48'
-import { renderEditorCronograma, actualizarCronograma, leerCronograma, cargarCuotasExistentes } from '../cronograma.js?v=48'
-import { addCuotaPagar, deleteCuotaPagar } from '../supabase-data.js?v=48'
-import { _aplicarReversionGuiaIngreso, _planRevertirGuiaIngreso } from './guias-ingreso-lista.js?v=48'
-import { _aplicarRecepcionesAGuiaIngreso } from './guias-ingreso-nueva.js?v=48'
+import { S } from './state.js?v=67'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { updateCompra, getCompraDetalles, updateCompraDetalle, getLoteById, deleteLote, getGuiasIngresoCompra, getDetalleGuiasIngresoCompra, deleteDetalleGuiaIngresoCompra, updateCuentaPagar, getLoteBultosByLote } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { _calcularMontosDetalleCompra } from './compra-nueva.js?v=67'
+import { renderCompras } from './compras-lista.js?v=67'
+import { renderEditorCronograma, actualizarCronograma, leerCronograma, cargarCuotasExistentes } from '../cronograma.js?v=67'
+import { addCuotaPagar, deleteCuotaPagar } from '../supabase-data.js?v=67'
+import { _aplicarReversionGuiaIngreso, _planRevertirGuiaIngreso } from './guias-ingreso-lista.js?v=67'
+import { _aplicarRecepcionesAGuiaIngreso } from './guias-ingreso-nueva.js?v=67'
 
 // ── Patrón Ver Detalle / Editar (toggle) ───────────────────────────────────
 // El modal abre SIEMPRE en modo lectura (Ver Detalle): título dinámico,
@@ -309,7 +309,7 @@ async function _regenerarCuotasCxP(c, crono) {
   for (const q of (c.cuotas || [])) {
     const r = await deleteCuotaPagar(q.id)
     if (r === null) {
-      const { ultimoErrorDelete } = await import('../supabase-data.js?v=48')
+      const { ultimoErrorDelete } = await import('../supabase-data.js?v=67')
       const e = ultimoErrorDelete?.()
       return { ok: false, motivo: `no se pudo borrar la cuota ${q.numero_cuota}${e?.mensaje ? ': ' + e.mensaje : ''}` }
     }

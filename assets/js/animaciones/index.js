@@ -7,7 +7,7 @@
 // adentro. Así, si mañana el overlay se parte en más archivos o cambia de
 // nombre, no hay que tocar los 6 importadores:
 //
-//   import { conCarga, actualizarCarga } from '../animaciones/index.js?v=48'
+//   import { conCarga, actualizarCarga } from '../animaciones/index.js?v=67'
 
 export {
   mostrarCarga,
@@ -16,9 +16,9 @@ export {
   ocultarCarga,
   conCarga,
   cargaActiva
-} from './cargador.js?v=48'
+} from './cargador.js?v=67'
 
-export { conCargaAuto, PROCESOS, UMBRAL_MS, estimadoMs } from './auto-carga.js?v=48'
+export { conCargaAuto, PROCESOS, UMBRAL_MS, estimadoMs } from './auto-carga.js?v=67'
 
 export {
   ESTILOS_CARGA,
@@ -26,4 +26,4 @@ export {
   estiloActual,
   estiloPorId,
   guardarEstilo
-} from './catalogo-animaciones.js?v=48'
+} from './catalogo-animaciones.js?v=67'

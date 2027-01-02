@@ -1,16 +1,16 @@
-import { ultimoErrorInsert, query, update } from './supabase-client.js?v=48'
-import { llenarSelectorLote, leerSelectorLote, validarLoteCI, esAviso } from './shared/lote-selector.js?v=48'
-import { renderResumenFinal } from './importaciones/resumen-analisis.js?v=48'
-import { renderConsolidado } from './importaciones/consolidado.js?v=48'
-import { renderCostosLedger } from './importaciones/costos-ledger.js?v=48'
-import { fechaDMY } from './helpers.js?v=48'
-import { initModuleNavDropdowns } from './main.js?v=48'
-import { incluyeFlete } from './importaciones/carpeta-nueva.js?v=48'
+import { ultimoErrorInsert, query, update } from './supabase-client.js?v=67'
+import { llenarSelectorLote, leerSelectorLote, validarLoteCI, esAviso } from './shared/lote-selector.js?v=67'
+import { renderResumenFinal } from './importaciones/resumen-analisis.js?v=67'
+import { renderConsolidado } from './importaciones/consolidado.js?v=67'
+import { renderCostosLedger } from './importaciones/costos-ledger.js?v=67'
+import { fechaDMY } from './helpers.js?v=67'
+import { initModuleNavDropdowns } from './main.js?v=67'
+import { incluyeFlete } from './importaciones/carpeta-nueva.js?v=67'
 // ============================================================================
 // COSTEO-IMPORTACIONES.JS - Módulo Costeo de Importaciones (Async/Await)
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=48'
+import { getCurrentUser } from './auth-supabase.js?v=67'
 import { getLotes, getItems,
   /*Comercial Invoice*/addComercialInvoice, getComercialInvoiceById, updateComercialInvoice, getComercialInvoices, deleteComercialInvoice,
   /*Bill Of Lading*/getBillOfLadings, getBillOfLadingById, addBillOfLading, updateBillOfLading, deleteBillOfLading, 
@@ -23,11 +23,11 @@ import { getLotes, getItems,
   /*Asientos contables*/generarAsientoFacturaImportacion, generarAsientoLiquidacionDAM,
   generarAsientoGuiaRemision, getJournalEntryByReferencia, eliminarAsientoContable,
   /*Ordenes de Compra y detalles*/getOrderCompras, getOrderCompraById, getOrderCompraDetalles, getOrderCompraDetalleById
-} from './supabase-data.js?v=48'
-import { getTCCompra, getTCVenta, textoAvisoTC } from './sunat-api.js?v=48'
-import { showToast, formatNumber, formatQty } from './helpers.js?v=48'
-import { convertirEnBuscador } from './shared/buscador-vivo.js?v=48'
-import { abrirModalContacto } from './shared/contacto-modal.js?v=48'
+} from './supabase-data.js?v=67'
+import { getTCCompra, getTCVenta, textoAvisoTC } from './sunat-api.js?v=67'
+import { showToast, formatNumber, formatQty } from './helpers.js?v=67'
+import { convertirEnBuscador } from './shared/buscador-vivo.js?v=67'
+import { abrirModalContacto } from './shared/contacto-modal.js?v=67'
 
 // ─── TC COMPRA automático para DAM ───────────────────────────────────────────
 
@@ -899,7 +899,7 @@ window.guardarCambiosImportacion = async function () {
     window.costeoActual = resultado
  
     // Actualizar UI
-    try { const m = await import('./importaciones/ci-compra.js?v=48'); await m.sincronizarCompraCI(window.costeoActual.id, { silencioso: false }) } catch (e) { console.warn('CI→Compras', e) }
+    try { const m = await import('./importaciones/ci-compra.js?v=67'); await m.sincronizarCompraCI(window.costeoActual.id, { silencioso: false }) } catch (e) { console.warn('CI→Compras', e) }
     await cargarCabecera()
     await cargarImportacionesList()
  

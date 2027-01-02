@@ -1,8 +1,8 @@
 // Adaptador real de Genko: Supabase (tickets, chat) y Edge Function `genko-soporte`.
-import { supabase } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { montarGenko } from './widget.js?v=48'
-import * as consultas from './consultas.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { montarGenko } from './widget.js?v=67'
+import * as consultas from './consultas.js?v=67'
 
 export const api = {
   usuario: () => getCurrentUser()?.nombre || '',

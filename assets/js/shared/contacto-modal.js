@@ -12,12 +12,12 @@
 //   'cliente-creado'    contacto             (compat. Nuevo PK: nuevo + rol cliente)
 // Requiere SQL 76 (contacts.ubicacion_maps).
 // ============================================================================
-import { getContacts, getContactById, addContact, updateContact, tiposDeContacto, errorDocumentoContacto } from '../supabase-data.js?v=48'
-import { attachConsultaDocumento, pintarBadgeSunat } from '../sunat-api.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { ultimoErrorInsert, ultimoErrorUpdate } from '../supabase-client.js?v=48'
-import { catalogoDetraccion, tasaDe } from './detraccion.js?v=48'
-import { crearBuscador } from './buscador-vivo.js?v=48'
+import { getContacts, getContactById, addContact, updateContact, tiposDeContacto, errorDocumentoContacto } from '../supabase-data.js?v=67'
+import { attachConsultaDocumento, pintarBadgeSunat } from '../sunat-api.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { ultimoErrorInsert, ultimoErrorUpdate } from '../supabase-client.js?v=67'
+import { catalogoDetraccion, tasaDe } from './detraccion.js?v=67'
+import { crearBuscador } from './buscador-vivo.js?v=67'
 
 /** Sección Detracción del perfil: llena el selector con el catálogo SUNAT y carga los valores del contacto. */
 async function _poblarDetraccion(c) {

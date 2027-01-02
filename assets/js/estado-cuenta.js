@@ -13,9 +13,10 @@
 // Analogía: el cuadro 1 es lo que el cliente compró; el 2, cómo lo está pagando.
 // ============================================================================
 
-import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=48'
-import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=48'
-import { getModuloConfig } from './config-modulo.js?v=48'
+import { asociadoDe } from './shared/contacto-asociado.js?v=67'
+import { supabase, fromSinFiltro, empresasActivasCtx, empresaTrabajoCtx } from './supabase-client.js?v=67'
+import { formatNumber, fechaDMY, showToast, docComp } from './helpers.js?v=67'
+import { getModuloConfig } from './config-modulo.js?v=67'
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const _n = v => Math.round((parseFloat(v) || 0) * 100) / 100
@@ -24,7 +25,7 @@ const _dias = (desde, hasta) => (desde && hasta) ? Math.round((new Date(hasta + 
 const _SIMB = m => (m === 'USD' ? 'US$' : 'S/')
 const _ABIERTAS = ['cartera', 'banco', 'cobranza', 'parcial', 'protestada']
 
-const _st = { sel: new Set(), corte: _hoy(), moneda: '', contactos: [], datos: null, cont: null, opts: {} }
+const _st = { sel: new Set(), corte: _hoy(), vencDesde: '', moneda: '', contactos: [], datos: null, cont: null, opts: {} }
 
 function _empresa() {
   const c = (() => { try { return getModuloConfig('cobranzas') || {} } catch (_) { return {} } })()
@@ -106,6 +107,31 @@ async function _cargarContactos() {
   _st.contactos = cts.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'))
 }
 
+/**
+ * «Saldo al» = saldo RETROACTIVO: los abonos posteriores a esa fecha no se
+ * descuentan, así el reporte dice cuánto debía el cliente ESE día aunque hoy
+ * ya esté pagado. Los abonos sin fecha (importados) cuentan siempre.
+ * Con el corte en hoy —el caso normal— no cambia nada (2026-12-31).
+ *
+ * Se recalcula desde los valores base en CADA refresco, porque cambiar la
+ * fecha no vuelve a consultar la BD.
+ */
+function _aplicarCorte(d) {
+  const corte = _st.corte
+  if (!d) return
+  const ajustar = (fila, campoPagado, baseSaldo, basePagado, umbral) => {
+    const futuros = (fila.abonos || []).filter(a => a.fecha && String(a.fecha) > corte)
+    futuros.forEach(a => { a.futuro = true })
+    ;(fila.abonos || []).filter(a => !a.fecha || String(a.fecha) <= corte).forEach(a => { a.futuro = false })
+    const monto = futuros.reduce((t, a) => t + a.monto, 0)
+    fila.saldo = _n(fila[baseSaldo] + monto)
+    fila[campoPagado] = _n(fila[basePagado] - monto)
+    fila.cancelada = fila.saldo <= umbral
+  }
+  ;(d.filasF || []).forEach(f => ajustar(f, 'cobrado', '_saldoBase', '_cobradoBase', 0.009))
+  ;(d.filasL || []).forEach(l => ajustar(l, 'pagado', '_saldoBase', '_pagadoBase', 0.005))
+}
+
 async function _cargarDatos() {
   const ids = [..._st.sel]
   if (!ids.length) return null
@@ -115,6 +141,8 @@ async function _cargarDatos() {
     _q('bancos', 'id, nombre, moneda')
   ])
   const letrasE = letras.filter(l => l.tipo === 'emitida')
+  // "vivas" manda en qué facturas se arrastran; el historial de letras pagadas
+  // se resuelve aparte para no alterar esa lógica (2026-12-31).
   const vivas = letrasE.filter(l => _saldoLetra(l) > 0.005)
   // Origen de cada letra viva → factura (sigue renovaciones/unificaciones)
   let origen = []
@@ -132,7 +160,23 @@ async function _cargarDatos() {
   const faltanCxc = vivas.flatMap(l => cxcDeLetra(l)).filter(id => !cxcMap.has(id))
   if (faltanCxc.length) (await _enLotes('cuentas_cobrar', '*', 'id', faltanCxc)).forEach(c => cxcMap.set(c.id, c))
   const conLetras = new Set(vivas.flatMap(l => cxcDeLetra(l)))
-  const facturas = [...cxcMap.values()].filter(c => c.estado !== 'anulado' && (_saldoCxC(c) > 0.009 || conLetras.has(c.id)))
+  // El vencimiento puede vivir en la venta y no en la CxC, y hace falta ANTES
+  // de filtrar para saber si una pagada entra en el rango (2026-12-31).
+  const ventaMapVenc = new Map()
+  if (_st.vencDesde) {
+    const cands = [...cxcMap.values()].filter(c => c.estado !== 'anulado' && !c.fecha_vencimiento && c.venta_id)
+    if (cands.length) {
+      const vs = await _enLotes('ventas', 'id, fecha_vencimiento', 'id', cands.map(c => c.venta_id))
+      vs.forEach(v => ventaMapVenc.set(v.id, v.fecha_vencimiento))
+    }
+  }
+  // Con «Vencimiento desde» entran también las YA PAGADAS que vencieron a
+  // partir de esa fecha: el reporte pasa a ser un historial (2026-12-31).
+  // Sin el filtro, se comporta igual que siempre (solo lo que tiene saldo).
+  const _vd = _st.vencDesde || ''
+  const _vencCxC = c => String(c.fecha_vencimiento || ventaMapVenc.get(c.venta_id) || '')
+  const facturas = [...cxcMap.values()].filter(c => c.estado !== 'anulado' && (
+      _saldoCxC(c) > 0.009 || conLetras.has(c.id) || (_vd && _vencCxC(c) >= _vd)))
     .filter(c => !_st.moneda || (c.moneda || 'PEN') === _st.moneda)
     .sort((a, b) => String(a.fecha_emision).localeCompare(String(b.fecha_emision)) || String(a.numero_comprobante).localeCompare(String(b.numero_comprobante)))
 
@@ -221,11 +265,32 @@ async function _cargarDatos() {
       // de ND sin detalle (importadas o de otra ruta).
       bruto: _n(parseFloat(c.monto_total || 0) + ndSuelto),
       total, cobrado: _n(parseFloat(c.monto_cobrado || 0) + parseFloat(c.monto_retenido || 0) + parseFloat(c.monto_anticipo_aplicado || 0)),
-      canjeado: _n(c.monto_canjeado), saldo: _saldoCxC(c)
+      canjeado: _n(c.monto_canjeado), saldo: _saldoCxC(c),
+      cancelada: _saldoCxC(c) <= 0.009
     }
   })
+  // Los valores BASE (saldo real de hoy) se guardan aparte: el ajuste por
+  // «Saldo al» se recalcula SIEMPRE desde ellos, nunca sobre el resultado
+  // anterior, o cambiar la fecha dos veces acumularía el descuento.
+  filasF.forEach(f => { f._saldoBase = f.saldo; f._cobradoBase = f.cobrado })
   const docPorCxc = new Map(facturas.map(c => [c.id, docTxt(c)]))
-  const filasL = vivas.filter(l => !_st.moneda || (l.moneda || 'PEN') === _st.moneda)
+  // Las pagadas que vencieron dentro del rango se suman a las vivas; al ordenar
+  // por vencimiento quedan arriba, que es la secuencia natural (2026-12-31).
+  const _letrasMostrar = _st.vencDesde
+    ? [...new Set([...vivas, ...letrasE.filter(l => l.estado !== 'anulada' && _saldoLetra(l) <= 0.005 && String(l.fecha_vencimiento || '') >= _st.vencDesde)])]
+    : vivas
+  // Abonos de cada letra, para pintarlos debajo igual que los de las facturas.
+  let abonosL = []
+  try { abonosL = await _enLotes('letras_abonos', 'letra_id, fecha, monto_neto, monto_amortizado, numero_recibo', 'letra_id', _letrasMostrar.map(l => l.id)) } catch (_) { abonosL = [] }
+  const abonosPorLetra = new Map()
+  abonosL.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+    .forEach(a => {
+      const m = _n(a.monto_amortizado ?? a.monto_neto)
+      if (m <= 0.009) return
+      if (!abonosPorLetra.has(a.letra_id)) abonosPorLetra.set(a.letra_id, [])
+      abonosPorLetra.get(a.letra_id).push({ fecha: a.fecha, txt: a.numero_recibo ? `REC-${a.numero_recibo}` : 'Abono', monto: m })
+    })
+  const filasL = _letrasMostrar.filter(l => !_st.moneda || (l.moneda || 'PEN') === _st.moneda)
     .sort((a, b) => String(a.fecha_vencimiento).localeCompare(String(b.fecha_vencimiento)))
     .map(l => {
       const dias = _dias(l.fecha_vencimiento, _st.corte)
@@ -235,9 +300,11 @@ async function _cargarDatos() {
         emision: l.fecha_emision, venc: l.fecha_vencimiento,
         factura: [...new Set(cxcDeLetra(l).map(id => docPorCxc.get(id) || (cxcMap.get(id) ? docTxt(cxcMap.get(id)) : '')))].filter(Boolean).join(', ') || '—',
         importe: _n(l.monto), pagado: _n(l.monto_pagado), saldo: _saldoLetra(l), unico: l.numero_operacion || '',
-        ubicacion: ['banco', 'cobranza'].includes(l.estado) ? (bancos.find(b => b.id === l.banco_id)?.nombre || 'Banco') : 'Cartera', estado: est
+        ubicacion: ['banco', 'cobranza'].includes(l.estado) ? (bancos.find(b => b.id === l.banco_id)?.nombre || 'Banco') : 'Cartera', estado: est,
+        abonos: abonosPorLetra.get(l.id) || [], cancelada: _saldoLetra(l) <= 0.005
       }
     })
+  filasL.forEach(l => { l._saldoBase = l.saldo; l._pagadoBase = l.pagado })
   const clientes = ids.map(id => contMap.get(id)).filter(Boolean)
   return { filasF, filasL, clientes, multiCliente: clientes.length > 1 }
 }
@@ -396,7 +463,12 @@ function _htmlPaper(d) {
       <td><b>${_esc(l.numero)}</b>${cli ? `<br><small style="color:#6b7280;">${_esc(l.cliente)}</small>` : ''}</td>
       <td>${fechaDMY(l.emision)}</td><td>${fechaDMY(l.venc)}</td><td>${_esc(l.factura)}</td><td class="c">${l.moneda}</td>
       <td class="r">${fm(l.importe)}</td><td class="r">${l.pagado ? fm(l.pagado) : '—'}</td><td class="r"><b>${fm(l.saldo)}</b></td>
-      <td>${_esc(l.unico || '')}</td><td>${_esc(l.ubicacion)}</td><td>${_esc(l.estado)}</td></tr>`).join('')
+      <td>${_esc(l.unico || '')}</td><td>${_esc(l.ubicacion)}</td><td>${l.cancelada ? '<b style="color:#15803d;">Cancelada</b>' : _esc(l.estado)}</td></tr>` +
+    // Igual que en los comprobantes: cada pago como renglón propio en rojo.
+    (l.abonos || []).map(a => `<tr class="ecc-abono">
+      <td></td><td colspan="4" style="padding-left:18px; color:#b91c1c;${a.futuro ? ' opacity:.45;' : ''}">↳ ${fechaDMY(a.fecha)} · ${_esc(a.txt)}${a.futuro ? ' <i>(posterior al corte)</i>' : ''}</td>
+      <td class="c">${l.moneda}</td><td></td><td class="r" style="color:#b91c1c;${a.futuro ? ' opacity:.45;' : ''}">${fm(a.monto)}</td>
+      <td colspan="4"></td></tr>`).join('')).join('')
   const pieL = Object.entries(totL).map(([m, t]) => `<tr><td colspan="5">Subtotal letras ${m}</td><td class="c">${m}</td><td class="r">${fm(t.importe)}</td><td class="r">${fm(t.pagado)}</td><td class="r">${_SIMB(m)} ${fm(t.saldo)}</td><td colspan="3"></td></tr>`).join('')
   const saldos = _saldoFinal(d)
   return `<div class="ecc-paper" id="ecc-paper">
@@ -435,10 +507,15 @@ function _htmlSelector() {
   return `<div class="rp-ms" id="ecc-ms" style="min-width:300px;">
     <button type="button" class="rp-ms-btn ${sel.size ? 'activo' : ''}"><span class="rp-ms-txt">${_esc(txt)}</span> <span>▾</span></button>
     <div class="rp-ms-panel" hidden style="min-width:340px;">
-      <input type="text" class="rp-ms-buscar" placeholder="Buscar cliente o RUC...">
+      <input type="text" class="rp-ms-buscar" placeholder="Buscar cliente, RUC o persona de contacto...">
       <div class="rp-ms-acc"><a href="#" data-ecc-limpiar>Limpiar</a></div>
-      <div class="rp-ms-lista">${_st.contactos.map(c => `<label class="rp-ms-op" data-txt="${_esc((c.nombre + ' ' + (c.nro_documento || '')).toLowerCase())}">
-        <input type="checkbox" value="${c.id}" ${sel.has(c.id) ? 'checked' : ''}> <span>${_esc(c.nombre)} <small style="color:var(--text-secondary);">${_esc(c.nro_documento || '')}</small></span></label>`).join('')}</div>
+      <div class="rp-ms-lista">${_st.contactos.map(c => {
+        // La oficina dice "lo de David", no la razón social: la persona de
+        // contacto entra al texto buscable y se muestra debajo (2026-12-31).
+        const asoc = asociadoDe(c.id)
+        return `<label class="rp-ms-op" data-txt="${_esc((c.nombre + ' ' + (c.nro_documento || '') + ' ' + asoc).toLowerCase())}">
+        <input type="checkbox" value="${c.id}" ${sel.has(c.id) ? 'checked' : ''}> <span>${_esc(c.nombre)} <small style="color:var(--text-secondary);">${_esc(c.nro_documento || '')}</small>${asoc ? `<br><small style="color:var(--text-secondary); font-size:0.72rem;">Contacto: ${_esc(asoc)}</small>` : ''}</span></label>`
+      }).join('')}</div>
     </div></div>`
 }
 
@@ -450,7 +527,7 @@ export async function renderEstadoCuentaCliente(cont, opts = {}) {
     <div class="card reporte-card">
       <div class="card-header">
         <div><h3 class="card-title">Estado de cuenta del cliente</h3>
-          <div class="reporte-desc">Comprobantes pendientes con sus recibos de cobro (US$ y S/ en columnas separadas) y letras por cobrar de uno o varios clientes. Descárgalo en PDF (A4) o PNG para enviarlo.</div></div>
+          <div class="reporte-desc">Comprobantes y letras pendientes con sus recibos de cobro (US$ y S/ en columnas separadas). «Vencimiento desde» suma al historial los documentos ya pagados; «Saldo al» calcula el saldo retroactivo a esa fecha.</div></div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           ${opts.onMovimientos ? '<button class="btn btn-secondary btn-small" id="ecc-mov" title="Tabla dinámica de todos los movimientos (cargos y abonos)">📊 Movimientos</button>' : ''}
           <button class="btn btn-secondary btn-small" id="ecc-png">⬇ PNG</button>
@@ -459,7 +536,8 @@ export async function renderEstadoCuentaCliente(cont, opts = {}) {
       </div>
       <div class="reporte-filtros">
         <div class="reporte-filtro"><label>Cliente(s)</label><div id="ecc-sel">${_htmlSelector()}</div></div>
-        <div class="reporte-filtro"><label>Saldo al</label><input type="date" id="ecc-corte" value="${_st.corte}"></div>
+        <div class="reporte-filtro"><label title="Trae también los documentos YA PAGADOS que vencieron desde esta fecha, con sus pagos debajo. Vacío = solo lo pendiente.">Vencimiento desde</label><input type="date" id="ecc-vdesde" value="${_st.vencDesde}"></div>
+        <div class="reporte-filtro"><label title="Saldo retroactivo: los pagos hechos DESPUÉS de esta fecha no se descuentan, así ves cuánto debía el cliente ese día.">Saldo al</label><input type="date" id="ecc-corte" value="${_st.corte}"></div>
         <div class="reporte-filtro"><label>Moneda</label><select id="ecc-moneda"><option value="">Todas</option><option value="USD" ${_st.moneda === 'USD' ? 'selected' : ''}>USD</option><option value="PEN" ${_st.moneda === 'PEN' ? 'selected' : ''}>PEN</option></select></div>
       </div>
       <div id="ecc-prev" style="padding:14px; background:var(--bg-tertiary, rgba(127,127,127,.12)); border-radius:var(--radius-md); overflow-x:auto;"></div>
@@ -489,7 +567,16 @@ function _bind() {
     actualizarBtn(); _refrescar()
   })
   box.querySelector('[data-ecc-limpiar]').onclick = ev => { ev.preventDefault(); _st.sel.clear(); box.querySelectorAll('.rp-ms-op input').forEach(i => { i.checked = false }); actualizarBtn(); _refrescar() }
-  c.querySelector('#ecc-corte').onchange = ev => { _st.corte = ev.target.value || _hoy(); _refrescar(false) }
+  // `oninput` además de `onchange`: el <input type=date> solo dispara change al
+  // perder el foco, y Luis quiere que se vea al instante (2026-12-31).
+  const corteEl = c.querySelector('#ecc-corte')
+  const aplicarCorte = ev => { _st.corte = ev.target.value || _hoy(); _refrescar(false) }
+  corteEl.onchange = aplicarCorte; corteEl.oninput = aplicarCorte
+  // Cambiar el rango sí obliga a volver a consultar: trae documentos que antes
+  // no se habían descargado.
+  const vdEl = c.querySelector('#ecc-vdesde')
+  const aplicarVD = ev => { _st.vencDesde = ev.target.value || ''; _refrescar(true) }
+  vdEl.onchange = aplicarVD; vdEl.oninput = aplicarVD
   c.querySelector('#ecc-moneda').onchange = ev => { _st.moneda = ev.target.value; _refrescar() }
   c.querySelector('#ecc-pdf').onclick = () => _pdf()
   c.querySelector('#ecc-png').onclick = () => _png()
@@ -509,6 +596,9 @@ async function _refrescar(recargar = true) {
     // solo cambió la fecha de corte: recalcula días de letras
     _st.datos.filasL.forEach(l => { l.dias = _dias(l.venc, _st.corte) })
   }
+  // Días y saldo retroactivo se recalculan siempre, haya recargado o no.
+  _st.datos.filasL.forEach(l => { l.dias = _dias(l.venc, _st.corte) })
+  _aplicarCorte(_st.datos)
   // La cabecera sigue al switch de empresas, no a una config fija (2026-12-12).
   _st.datos.empresas = await _empresasCabecera()
   prev.innerHTML = _htmlPaper(_st.datos)
@@ -617,10 +707,22 @@ async function _pdf() {
       const totL = _porMoneda(d.filasL, ['importe', 'pagado', 'saldo'])
       doc.autoTable({ ...comun, startY: y,
         head: [['Días', 'N° Letra', 'Emisión', 'Vencimiento', 'Factura', 'Mon.', 'Importe', 'Pagado', 'Saldo', 'N° único', 'Banco', 'Estado']],
-        body: d.filasL.map(l => [l.dias === null ? '—' : (l.dias > 0 ? '+' : '') + l.dias, d.multiCliente ? `${l.numero}\n${l.cliente}` : l.numero, fechaDMY(l.emision), fechaDMY(l.venc), l.factura, l.moneda, fm(l.importe), l.pagado ? fm(l.pagado) : '—', fm(l.saldo), l.unico || '', l.ubicacion, l.estado]),
+        // Cada letra, y debajo sus abonos como renglón propio — igual que en
+        // pantalla, o el PDF que se le manda al cliente no cuadraría con lo
+        // que ve en el sistema (2026-12-31).
+        body: d.filasL.flatMap(l => [
+          [l.dias === null ? '—' : (l.dias > 0 ? '+' : '') + l.dias, d.multiCliente ? `${l.numero}\n${l.cliente}` : l.numero, fechaDMY(l.emision), fechaDMY(l.venc), l.factura, l.moneda, fm(l.importe), l.pagado ? fm(l.pagado) : '—', fm(l.saldo), l.unico || '', l.ubicacion, l.cancelada ? 'Cancelada' : l.estado],
+          ...(l.abonos || []).map(a => ({ _abono: true, fila: ['', `   ↳ ${fechaDMY(a.fecha)} · ${a.txt}${a.futuro ? ' (post. corte)' : ''}`, '', '', '', l.moneda, '', fm(a.monto), '', '', '', ''] }))
+        ]).map(x => x._abono ? x.fila : x),
         foot: Object.entries(totL).map(([m, t]) => [{ content: `Subtotal letras ${m}`, colSpan: 5 }, m, fm(t.importe), fm(t.pagado), `${_SIMB(m)} ${fm(t.saldo)}`, '', '', '']),
         columnStyles: { 0: { halign: 'right' }, 5: { halign: 'center' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right', fontStyle: 'bold' } },
-        didParseCell: (c) => { if (c.section === 'body' && c.column.index === 0) c.cell.styles.textColor = String(c.cell.raw).startsWith('+') ? [185, 28, 28] : [4, 120, 87] }
+        didParseCell: (c) => {
+          if (c.section !== 'body') return
+          // Renglón de abono: se reconoce por la flecha en la 2ª columna.
+          const esAbono = String(c.row.raw?.[1] || '').trim().startsWith('↳')
+          if (esAbono) { c.cell.styles.textColor = [185, 28, 28]; c.cell.styles.fontStyle = 'normal'; return }
+          if (c.column.index === 0) c.cell.styles.textColor = String(c.cell.raw).startsWith('+') ? [185, 28, 28] : [4, 120, 87]
+        }
       })
       y = doc.lastAutoTable.finalY + 5
       const saldos = _saldoFinal(d)

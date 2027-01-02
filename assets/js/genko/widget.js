@@ -3,9 +3,9 @@
 // ============================================================================
 // No habla con Supabase directamente: recibe un `api` (conexion.js en el ERP,
 // datos falsos en demo-genko/). Así se prueba sin login ni base de datos.
-import { geckoAsomado, geckoEntero } from './gecko.js?v=48'
-import { buscar, limpiar } from './buscar.js?v=48'
-import { formato, articulo } from './formato.js?v=48'
+import { geckoAsomado, geckoEntero } from './gecko.js?v=67'
+import { buscar, limpiar } from './buscar.js?v=67'
+import { formato, articulo } from './formato.js?v=67'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const ESTADOS = { nueva: 'Recibido', analisis: 'En análisis', desarrollo: 'En desarrollo', resuelta: 'Resuelto: confirma', verificada: 'Cerrado', descartada: 'Descartado' }
@@ -18,7 +18,7 @@ const CORTESIA = /^(hola|buen[oa]s( d[ií]as| tardes| noches)?|gracias|ok|listo|
 export async function montarGenko(adaptador, { pagina = 'otro' } = {}) {
   if (document.getElementById('gkFab')) return
   api = adaptador; api.pagina = pagina
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../../css/genko.css?v=48', import.meta.url).href
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../../css/genko.css?v=67', import.meta.url).href
   document.head.appendChild(css)
   manual = await fetch(new URL('../../data/genko-manual.json' + new URL(import.meta.url).search, import.meta.url)).then(r => r.json()).catch(() => [])
 

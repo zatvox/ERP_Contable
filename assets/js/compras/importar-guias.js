@@ -2,17 +2,17 @@
 // compras/importar-guias.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { costoNetoLineaCompra } from './compra-nueva.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getCompras, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, updateStockUbicacion, getStockUbicacionesByLote } from '../supabase-data.js?v=48'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=48'
-import { showToast, formatQty } from '../helpers.js?v=48'
-import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=48'
-import { _invalidarCacheCompras } from './anulacion.js?v=48'
-import { _escCompras } from './buscadores.js?v=48'
-import { renderCompras } from './compras-lista.js?v=48'
-import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=48'
-import { _leerArchivoImportGenerico, _parseFechaImportGenerico } from './importar-compras.js?v=48'
+import { costoNetoLineaCompra } from './compra-nueva.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getCompras, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, updateStockUbicacion, getStockUbicacionesByLote } from '../supabase-data.js?v=67'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=67'
+import { showToast, formatQty } from '../helpers.js?v=67'
+import { mostrarCarga, actualizarCarga, tituloCarga, ocultarCarga } from '../animaciones/index.js?v=67'
+import { _invalidarCacheCompras } from './anulacion.js?v=67'
+import { _escCompras } from './buscadores.js?v=67'
+import { renderCompras } from './compras-lista.js?v=67'
+import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=67'
+import { _leerArchivoImportGenerico, _parseFechaImportGenerico } from './importar-compras.js?v=67'
 
 // ============================================================================
 // IMPORTACIÓN MASIVA DE GUÍAS DE INGRESO
@@ -38,7 +38,7 @@ window.abrirModalImportarGuias = function () {
 }
 
 window.descargarPlantillaGuiasCompra = async function () {
-  const { descargarCSV } = await import('../reportes.js?v=48')
+  const { descargarCSV } = await import('../reportes.js?v=67')
   descargarCSV('plantilla_guias_ingreso.csv', [
     ['numero_guia', 'fecha_guia', 'compra_numero', 'sku', 'cantidad', 'numero_unidades',
      'numero_lote', 'marca', 'codigo_partida', 'almacen', 'zona', 'observaciones'],

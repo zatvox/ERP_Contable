@@ -17,16 +17,16 @@
 //          documentos_importacion.compra_id → compras (Registro de Compras)
 // ============================================================================
 
-import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=48'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=48'
+import { supabase, insert, update, deleteRecord, query, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { showToast, formatNumber, fechaDMY, pintarDocumentoContacto } from '../helpers.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=67'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=67'
 import { getSuppliers, addCuentaPagar, subirAdjuntos, getAdjuntos, getUrlAdjunto,
-         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=48'
-import { getTipoCambioDia } from '../sunat-api.js?v=48'
-import { columnasAuto } from '../col-menu.js?v=48'
-import { menuAccionesFila } from '../main.js?v=48'
+         eliminarAdjuntosDe, validarArchivoAdjunto, getConteoAdjuntos } from '../supabase-data.js?v=67'
+import { getTipoCambioDia } from '../sunat-api.js?v=67'
+import { columnasAuto } from '../col-menu.js?v=67'
+import { menuAccionesFila } from '../main.js?v=67'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CATÁLOGO DE CONCEPTOS
@@ -893,7 +893,7 @@ async function _llenarSelectoresModal() {
     prov.value = previo
     if (!prov.dataset.bus) {
       prov.dataset.bus = '1'
-      convertirEnBuscador(prov, { placeholder: 'Escribe el nombre o RUC del proveedor...', sinResultados: 'Ningún proveedor coincide',
+      convertirEnBuscador(prov, { contactos: true, placeholder: 'Escribe el nombre o RUC del proveedor...', sinResultados: 'Ningún proveedor coincide',
         alCrearNuevo: { label: 'Registrar proveedor nuevo (con búsqueda por RUC)', onClick: () => { _pendienteProv = true; abrirModalContacto({ roles: ['proveedor'] }) } } })
       prov.addEventListener('change', _syncProveedor)
     }

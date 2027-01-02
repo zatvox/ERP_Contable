@@ -2,8 +2,8 @@
 // compras/buscadores.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { convertirVarios } from '../buscador-select.js?v=48'
-import { crearItemRapido, etiquetaItem } from '../shared/producto-rapido.js?v=48'
+import { convertirVarios } from '../buscador-select.js?v=67'
+import { crearItemRapido, etiquetaItem } from '../shared/producto-rapido.js?v=67'
 
 // «＋ Crear "texto" y usar» para productos: crea el item con lo escrito (categoría General, SKU
 // automático, unidad = la que ya está elegida en el modal) y lo deja seleccionado.
@@ -46,7 +46,7 @@ export function _activarBuscadoresCompras() {
           return { value: it.id, label: it.nombre }
         } } },
     { id: 'csCuentaGasto',            placeholder: 'Escribe la cuenta contable...',            sinResultados: 'Sin cuentas',
-      alCrearNuevo: { label: 'Nueva cuenta de gasto', onClick: () => import('./cuenta-gasto-nueva.js?v=48').then(() => window.abrirModalCuentaGasto?.()) } }
+      alCrearNuevo: { label: 'Nueva cuenta de gasto', onClick: () => import('./cuenta-gasto-nueva.js?v=67').then(() => window.abrirModalCuentaGasto?.()) } }
   ])
 }
 

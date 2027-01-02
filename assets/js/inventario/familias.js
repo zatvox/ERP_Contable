@@ -9,12 +9,12 @@
 // Solo es una capa de vista: no toca kardex, costeo ni contabilidad.
 // En Resumen de Stock › Por Ubicación el checkbox "Agrupar por familia"
 // junta los lotes de cada familia en una sola fila (stock-zona.js).
-import { getCurrentUser } from '../auth-supabase.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
 import {
   getItems, getLotes, getMarcas, getCategorias, getStockUbicaciones,
   getFamilias, getFamiliaLotes, addFamilia, updateFamilia, deleteFamilia, setLotesFamilia
-} from '../supabase-data.js?v=48'
-import { showToast, hacerTablaOrdenable } from '../helpers.js?v=48'
+} from '../supabase-data.js?v=67'
+import { showToast, hacerTablaOrdenable } from '../helpers.js?v=67'
 
 const _fmt = (n, d = 2) => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 const _clave = (itemId, numeroLote) => `${itemId}|${String(numeroLote || '').trim().toLowerCase()}`
@@ -74,6 +74,15 @@ async function _cargarDatos() {
       const l = (lotes || []).find(x => x.item_id === fl.item_id && _clave(x.item_id, x.numero_lote) === _clave(fl.item_id, fl.numero_lote))
       asegurar(fl.item_id, fl.numero_lote, l?.marca_id)
     }
+  }
+  // TODOS los lotes, incluso agotados y sin familia (2027-01-01). Una familia
+  // es un agrupador de catálogo (10/1 Spun Crudo), no una foto del stock: si
+  // el 10/1 crudo se acabó, igual tiene que poder entrar a su familia, o la
+  // lista de precios no lo puede mostrar como "stock limitado".
+  // Quedan con cantidad 0 y el filtro «Mostrar» decide si se ven.
+  for (const l of (lotes || [])) {
+    if (!l?.item_id) continue
+    asegurar(l.item_id, l.numero_lote || '-', l.marca_id)
   }
   return { lotes: mapa, famDeClave, familiaMap, famLotes: famLotes || [], categorias: categorias || [] }
 }
@@ -205,7 +214,9 @@ window._famPintarLotes = function () {
     const famOtra = _famDatos.famDeClave[e.clave] && _famDatos.famDeClave[e.clave] !== idActual
     if (mostrar === 'seleccionados' && !sel) return false
     if (mostrar === 'disponibles' && !sel && (famOtra || e.cantidad <= 0)) return false
-    if (mostrar === 'todos' && !sel && e.cantidad <= 0) return false
+    // «todos» ahora sí es todos: antes filtraba los agotados y la opción no
+    // servía para armar familias de productos que se acabaron (2027-01-01).
+    if (mostrar === 'sin_stock' && !sel && e.cantidad > 0) return false
     if (fCat && String(e.categoria_id) !== fCat) return false
     if (fBus && !`${e.sku} ${e.producto} ${e.numero_lote} ${e.marca}`.toLowerCase().includes(fBus)) return false
     return true
@@ -222,7 +233,7 @@ window._famPintarLotes = function () {
     ${th('Kg', 'right')}${th('Unid.', 'right')}${th('Peso/Unid.', 'right')}${th('Costo S/.', 'right')}${th('Familia actual')}
   </tr></thead><tbody>`
   if (filas.length === 0) {
-    html += `<tr><td colspan="10" style="text-align:center; padding:16px; color:var(--text-secondary);">${lectura ? 'Esta familia no tiene lotes.' : 'Sin lotes con stock para ese filtro.'}</td></tr>`
+    html += `<tr><td colspan="10" style="text-align:center; padding:16px; color:var(--text-secondary);">${lectura ? 'Esta familia no tiene lotes.' : 'Ningún lote coincide con ese filtro.'}</td></tr>`
   }
   for (const e of filas) {
     const sel = _famSel.has(e.clave)
@@ -231,10 +242,13 @@ window._famPintarLotes = function () {
     const costo = e.cantidad > 0 ? e.valor / e.cantidad : 0
     const prom = e.costos.size > 1
     const td = (v, al = 'left', extra = '') => `<td style="text-align:${al}; padding:6px 10px; font-size:0.85rem;"${extra}>${v}</td>`
+    // Agotado: se puede elegir igual (la familia es de catálogo, no de stock),
+    // pero se marca para que no se confunda con uno disponible (2027-01-01).
+    const agotado = e.cantidad <= 0
     html += `<tr style="${sel ? 'background:rgba(59,130,246,0.08);' : ''}${famOtra ? 'opacity:0.55;' : ''}">
       ${td(lectura ? '' : `<input type="checkbox" class="fam-chk" data-clave="${_esc(e.clave)}" style="width:auto;" ${sel ? 'checked' : ''} ${famOtra ? 'disabled title="Ya pertenece a otra familia — quítalo de allá primero"' : ''} onchange="window._famToggle(this.dataset.clave, this.checked)">`)}
-      ${td(_esc(e.sku))}${td(_esc(e.producto))}${td(`<strong>${_esc(e.numero_lote)}</strong>`)}${td(_esc(e.marca))}
-      ${td(_fmt(e.cantidad), 'right')}${td(e.unidades > 0 ? _fmt(e.unidades, 0) : '-', 'right')}
+      ${td(_esc(e.sku))}${td(_esc(e.producto) + (agotado ? ' <span class="badge badge-warning" style="font-size:0.66rem;" title="Sin stock hoy — igual puede formar parte de la familia">agotado</span>' : ''))}${td(`<strong>${_esc(e.numero_lote)}</strong>`)}${td(_esc(e.marca))}
+      ${td(agotado ? '<span style="color:var(--text-secondary);">0.00</span>' : _fmt(e.cantidad), 'right')}${td(e.unidades > 0 ? _fmt(e.unidades, 0) : '-', 'right')}
       ${td(e.unidades > 0 ? _fmt(e.cantidad / e.unidades, 4) : '-', 'right')}
       ${td('S/. ' + _fmt(costo), 'right', prom ? ' class="costo-promedio" title="Promedio de varios ingresos"' : '')}
       ${td(famId ? _esc(_famDatos.familiaMap[famId]?.nombre || '') : '<span style="color:var(--text-secondary);">—</span>')}

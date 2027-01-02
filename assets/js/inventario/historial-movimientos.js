@@ -1,15 +1,15 @@
-import { fechaDMY } from '../helpers.js?v=48'
+import { fechaDMY } from '../helpers.js?v=67'
 // ============================================================================
 // inventario/historial-movimientos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { colStyle, colMenuHtml } from '../col-menu.js?v=48'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
-import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicaciones, addStockUbicacion, updateStockUbicacion, deleteStockUbicacion, updateLoteBulto, getKardex, addKardexMovimiento, obtenerSiguienteNumeroSecuencia, getVentas, getCompras, getContacts } from '../supabase-data.js?v=48'
-import { showToast, formatQty } from '../helpers.js?v=48'
-import { _aplicarOrdenFilas } from './resumen-stock.js?v=48'
+import { S } from './state.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { colStyle, colMenuHtml } from '../col-menu.js?v=67'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=67'
+import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicaciones, addStockUbicacion, updateStockUbicacion, deleteStockUbicacion, updateLoteBulto, getKardex, addKardexMovimiento, obtenerSiguienteNumeroSecuencia, getVentas, getCompras, getContacts } from '../supabase-data.js?v=67'
+import { showToast, formatQty } from '../helpers.js?v=67'
+import { _aplicarOrdenFilas } from './resumen-stock.js?v=67'
 
 // ============================================================================
 // HISTORIAL DE MOVIMIENTOS — vista global estilo Odoo (Inventario > Operaciones):

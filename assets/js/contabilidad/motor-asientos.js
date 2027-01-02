@@ -21,10 +21,10 @@
 // Todo importe se contabiliza en SOLES. Una línea en USD guarda además su
 // importe original y el T.C. usado (importe_original / moneda_original / tipo_cambio).
 // ============================================================================
-import { supabase, empresaTrabajoCtx } from '../supabase-client.js?v=48'
-import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js?v=48'
-import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js?v=48'
-import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js?v=48'
+import { supabase, empresaTrabajoCtx, fromSinFiltro } from '../supabase-client.js?v=67'
+import { crearAsientoContable, reversarAsiento, getJournalEntryLines } from '../supabase-data.js?v=67'
+import { cuentasDe, cuentaDeSerieVenta, configContableLista } from './cuentas-config.js?v=67'
+import { validarDocumento, validarLineas, resumirHallazgos, ERROR, AVISO } from './validaciones.js?v=67'
 
 const n  = x => { const v = parseFloat(String(x ?? '').replace(/,/g, '')); return isNaN(v) ? 0 : v }
 const r2 = x => Math.round((n(x) + Number.EPSILON) * 100) / 100
@@ -76,7 +76,12 @@ export async function asegurarPeriodoAbierto(fecha, empresaId = null) {
 /** Convierte un importe de la moneda del documento a soles. */
 function _linea(cuenta, debe, haber, desc, doc, extra = {}) {
   const tc  = n(doc.tipo_cambio) || 1
-  const usd = String(doc.moneda || 'PEN').toUpperCase() === 'USD'
+  // extra.enSoles: el importe YA viene en soles y no debe reconvertirse.
+  // Necesario en cobros/pagos de documentos en moneda extranjera, donde NO
+  // todas las líneas usan el mismo T.C.: el banco entra al T.C. del cobro, la
+  // cuenta por cobrar se cancela al T.C. de emisión, y la brecha entre ambos
+  // es precisamente la diferencia de cambio (NIC 21 p.28).
+  const usd = !extra.enSoles && String(doc.moneda || 'PEN').toUpperCase() === 'USD'
   return {
     cuenta_codigo: cuenta,
     debe:  r2(usd ? n(debe)  * tc : n(debe)),
@@ -218,15 +223,66 @@ function lineasCobro(doc, C) {
   if (!C.cxc_cliente) avisos.push('Falta configurar la cuenta por cobrar.')
 
   const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
-  push(ctaBanco, 'debe', monto, `Cobro ${_ref(doc)}`)
+
+  // El residuo al liquidar: (recibido x T.C. real) - aplicado. Positivo = entró
+  // de más (ganancia), negativo = entró de menos (pérdida). OJO: el banco NO
+  // recibe 'monto' sino lo que realmente entró (monto + dif); 'monto' es lo que
+  // se aplica a la factura. Ponerlos iguales y sumar la diferencia aparte
+  // descuadraba el asiento por el importe de la diferencia.
+  const esME    = String(doc.moneda || 'PEN').toUpperCase() !== 'PEN'
+  const tcCobro = n(doc.tipo_cambio) || 1
+  const tcEmis  = n(doc.tc_emision) || tcCobro
+
+  const pushSoles = (cta, lado, imp, txt) => {
+    if (cta && Math.abs(n(imp)) > 0.004) {
+      L.push(_linea(cta, lado === 'debe' ? Math.abs(imp) : 0, lado === 'haber' ? Math.abs(imp) : 0,
+                    txt, doc, { enSoles: true }))
+    }
+  }
+
+  if (esME) {
+    // FACTURA EN MONEDA EXTRANJERA — dos T.C. en el mismo asiento.
+    // La CxC nació a tcEmis; se liquida con dinero valorizado a tcCobro.
+    // La brecha es diferencia de cambio real (NIC 21 p.28 / art. 61 LIR).
+    const bancoPEN = r2(monto * tcCobro)
+    const cxcPEN   = r2((monto + ret) * tcEmis)
+    const retPEN   = r2(ret * tcCobro)
+    const difPEN   = r2(bancoPEN + retPEN - cxcPEN)   // + ganancia / - pérdida
+
+    pushSoles(ctaBanco, 'debe', bancoPEN, `Cobro ${_ref(doc)}`)
+    pushSoles(C.retencion_igv_cliente, 'debe', retPEN, 'Retención de IGV del cliente')
+    pushSoles(C.cxc_cliente, 'haber', cxcPEN, 'Cancelación de cuenta por cobrar')
+    if (difPEN !== 0) {
+      // El signo lo decide el T.C. de emisión, que el modal no conoce al
+      // guardar: por eso aquí NO se respeta cuenta_ajuste, se deriva del signo.
+      const cta = difPEN > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida
+      pushSoles(cta, difPEN > 0 ? 'haber' : 'debe', difPEN, 'Diferencia de cambio')
+      if (!cta) avisos.push('Hay diferencia de cambio pero falta la cuenta destino: el asiento no cuadraría.')
+    }
+    if (!n(doc.tc_emision)) {
+      avisos.push('No se pudo leer el T.C. de emisión de la factura: se usó el del cobro, así que no se reconoció diferencia de cambio.')
+    }
+    if (ret > 0 && !C.retencion_igv_cliente) avisos.push('Falta la cuenta de retenciones de IGV: el asiento no cuadraría contra la CxC.')
+    return { lineas: L, avisos }
+  }
+
+  // FACTURA EN SOLES — la partida está en la moneda funcional, así que no hay
+  // exposición cambiaria. Si el cliente pagó en otra moneda, el residuo es
+  // redondeo de conversión (759911 / 659311), no diferencia de cambio.
+  const dif  = n(doc.diferencia_cambio)
+  const real = r2(monto + dif)
+
+  push(ctaBanco, 'debe', real, `Cobro ${_ref(doc)}`)
   push(C.retencion_igv_cliente, 'debe', ret, 'Retención de IGV del cliente')
   push(C.cxc_cliente, 'haber', r2(monto + ret), 'Cancelación de cuenta por cobrar')
   if (ret > 0 && !C.retencion_igv_cliente) avisos.push('Falta la cuenta de retenciones de IGV: el asiento no cuadraría contra la CxC.')
 
-  const dif = n(doc.diferencia_cambio)
   if (dif !== 0) {
-    const cta = dif > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida
-    push(cta, dif > 0 ? 'haber' : 'debe', Math.abs(dif), 'Diferencia de cambio')
+    const cta = doc.cuenta_ajuste || (dif > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida)
+    const esRedondeo = String(doc.cuenta_ajuste || '').startsWith('75') || String(doc.cuenta_ajuste || '').startsWith('65')
+    push(cta, dif > 0 ? 'haber' : 'debe', Math.abs(dif),
+         esRedondeo ? 'Redondeo de conversión' : 'Diferencia de cambio')
+    if (!cta) avisos.push('Hay diferencia al liquidar pero falta la cuenta destino: el asiento no cuadraría.')
   }
   return { lineas: L, avisos }
 }
@@ -239,10 +295,55 @@ function lineasPago(doc, C) {
   const ctaBanco = doc.cuenta_banco || (String(doc.medio_pago || '').toLowerCase() === 'efectivo' ? C.caja : C.banco_default)
   if (!ctaBanco) avisos.push('Falta configurar el banco / caja por defecto.')
   const push = (cta, lado, imp, txt) => { if (cta && n(imp) > 0) L.push(_linea(cta, lado === 'debe' ? imp : 0, lado === 'haber' ? imp : 0, txt, doc)) }
+  // Espejo de lineasCobro, PERO el signo se invierte: aquí el dinero SALE.
+  // Convención única en todo el motor: diferencia_cambio > 0 = GANANCIA.
+  // En un cobro ganar es recibir de más (monto + dif); en un pago ganar es
+  // entregar de menos (monto - dif).
+  const esME    = String(doc.moneda || 'PEN').toUpperCase() !== 'PEN'
+  const tcPago  = n(doc.tipo_cambio) || 1
+  const tcEmis  = n(doc.tc_emision) || tcPago
+
+  const pushSoles = (cta, lado, imp, txt) => {
+    if (cta && Math.abs(n(imp)) > 0.004) {
+      L.push(_linea(cta, lado === 'debe' ? Math.abs(imp) : 0, lado === 'haber' ? Math.abs(imp) : 0,
+                    txt, doc, { enSoles: true }))
+    }
+  }
+
+  if (esME) {
+    // FACTURA DE COMPRA EN MONEDA EXTRANJERA — dos T.C. en el mismo asiento.
+    // La CxP nació a tcEmis; se cancela con dinero valorizado a tcPago.
+    // Si el dólar subió, se entregan más soles por la misma deuda → PÉRDIDA.
+    const bancoPEN = r2(monto * tcPago)
+    const cxpPEN   = r2(monto * tcEmis)
+    const difPEN   = r2(cxpPEN - bancoPEN)   // + ganancia (salió menos) / - pérdida
+
+    pushSoles(C.cxp_proveedor, 'debe', cxpPEN, `Pago ${_ref(doc)}`)
+    pushSoles(ctaBanco, 'haber', bancoPEN, 'Salida de banco / caja')
+    if (difPEN !== 0) {
+      const cta = difPEN > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida
+      pushSoles(cta, difPEN > 0 ? 'haber' : 'debe', difPEN, 'Diferencia de cambio')
+      if (!cta) avisos.push('Hay diferencia de cambio pero falta la cuenta destino: el asiento no cuadraría.')
+    }
+    if (!n(doc.tc_emision)) {
+      avisos.push('No se pudo leer el T.C. de emisión de la factura: se usó el del pago, así que no se reconoció diferencia de cambio.')
+    }
+    if (String(doc.medio_pago || '').toLowerCase() === 'detraccion') avisos.push('Pago de detracción: sale de tu banco a la cuenta de detracciones del proveedor.')
+    return { lineas: L, avisos }
+  }
+
+  // FACTURA EN SOLES — sin exposición cambiaria; el residuo es redondeo.
+  const dif  = n(doc.diferencia_cambio)
+  const real = r2(monto - dif)
   push(C.cxp_proveedor, 'debe', monto, `Pago ${_ref(doc)}`)
-  push(ctaBanco, 'haber', monto, 'Salida de banco / caja')
-  const dif = n(doc.diferencia_cambio)
-  if (dif !== 0) push(dif > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida, dif > 0 ? 'haber' : 'debe', Math.abs(dif), 'Diferencia de cambio')
+  push(ctaBanco, 'haber', real, 'Salida de banco / caja')
+  if (dif !== 0) {
+    const cta = doc.cuenta_ajuste || (dif > 0 ? C.dif_cambio_ganancia : C.dif_cambio_perdida)
+    const esRedondeo = String(doc.cuenta_ajuste || '').startsWith('75') || String(doc.cuenta_ajuste || '').startsWith('65')
+    push(cta, dif > 0 ? 'haber' : 'debe', Math.abs(dif),
+         esRedondeo ? 'Redondeo de conversión' : 'Diferencia de cambio')
+    if (!cta) avisos.push('Hay diferencia al liquidar pero falta la cuenta destino: el asiento no cuadraría.')
+  }
   if (String(doc.medio_pago || '').toLowerCase() === 'detraccion') avisos.push('Pago de detracción: sale de tu banco a la cuenta de detracciones del proveedor.')
   return { lineas: L, avisos }
 }
@@ -251,6 +352,7 @@ function lineasPago(doc, C) {
 function lineasGuiaDespacho(doc, C) {
   const avisos = []
   const costo = n(doc.costo_total)
+  if (doc._costo_provisional) avisos.push('Algún lote tiene costo provisional: al cerrarse el costeo habrá que regenerar este asiento.')
   const L = []
   if (costo <= 0) avisos.push('La guía no tiene costo valorizado: no genera asiento de costo de ventas.')
   if (costo > 0 && (!C.costo_ventas || !C.salida_existencias)) avisos.push('Faltan las cuentas de costo de ventas / existencias.')
@@ -264,6 +366,7 @@ function lineasGuiaDespacho(doc, C) {
 /** GUÍA DE INGRESO — la mercadería entra al almacén */
 function lineasGuiaIngreso(doc, C) {
   const avisos = []
+  if (doc._costo_provisional) avisos.push('Algún lote tiene costo provisional: al cerrarse el costeo habrá que regenerar este asiento.')
   const valor = n(doc.valor_total ?? doc.costo_total)
   const L = []
   if (valor > 0 && (!C.existencias || !C.variacion_existencias)) avisos.push('Faltan las cuentas de existencias / variación de existencias.')
@@ -330,17 +433,74 @@ async function _cuentasPara(origenTipo, doc, empresaId) {
 }
 
 /** Plan de cuentas de la empresa como Map(codigo → fila), con marca de padre. */
-async function _mapaCuentas(empresaId) {
-  const emp = empresaId ?? empresaTrabajoCtx()
+// El plan NO se trae entero: solo las cuentas que las líneas usan.
+//
+// El motor valida las líneas que él mismo generó, y esas salen de
+// config_cuentas: ~45 códigos contando las variantes en dólares. Traer las
+// 3.800 del plan para validar 3 líneas era el 99% de trabajo desperdiciado —
+// y con 11 documentos colgaba el navegador.
+//
+// Filtrar por longitud de código (6-7 dígitos = hoja) parecía la alternativa,
+// pero ahorra poco (en el PCGE la mayoría del plan ya son hojas) y se rompe en
+// silencio el día que alguien cree una imputable de otra longitud: el motor
+// diría "la cuenta no existe" cuando sí existe.
+const _cacheMapa = new Map()
+export function invalidarMapaCuentas(empresaId = null) {
+  if (empresaId) _cacheMapa.delete(Number(empresaId)); else _cacheMapa.clear()
+}
+
+async function _mapaCuentas(empresaId, codigos = null) {
+  const emp = Number(empresaId ?? empresaTrabajoCtx())
   if (!emp) return new Map()
-  const { data } = await supabase.from('plan_cuentas')
-    .select('codigo,nombre,moneda,activo,nivel,codigo_padre,naturaleza_saldo,grupo_reporte')
-    .eq('empresa_id', emp)
-  const filas = data || []
-  const padres = new Set(filas.map(f => f.codigo_padre).filter(Boolean))
-  const m = new Map()
-  for (const f of filas) m.set(String(f.codigo), { ...f, es_padre: padres.has(f.codigo) })
-  return m
+
+  const cache = _cacheMapa.get(emp) || new Map()
+  const pedidos = [...new Set((codigos || []).map(c => String(c)).filter(Boolean))]
+  const faltan = pedidos.filter(c => !cache.has(c))
+
+  // Sin lista de códigos no hay nada que acotar: se trae el plan entero,
+  // paginado (PostgREST corta en 1.000).
+  if (!codigos) {
+    const filas = []
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await fromSinFiltro('plan_cuentas')
+        .select('codigo,nombre,moneda,activo,nivel,codigo_padre,naturaleza_saldo,grupo_reporte')
+        .eq('empresa_id', emp).order('id').range(desde, desde + 999)
+      if (error) break
+      filas.push(...(data || []))
+      if (!data || data.length < 1000) break
+      if (desde > 100000) break
+    }
+    const padres = new Set(filas.map(f => f.codigo_padre).filter(Boolean))
+    const m = new Map()
+    for (const f of filas) m.set(String(f.codigo), { ...f, es_padre: padres.has(f.codigo) })
+    _cacheMapa.set(emp, m)
+    return m
+  }
+
+  if (faltan.length) {
+    const { data } = await fromSinFiltro('plan_cuentas')
+      .select('codigo,nombre,moneda,activo,nivel,codigo_padre,naturaleza_saldo,grupo_reporte')
+      .eq('empresa_id', emp).in('codigo', faltan)
+
+    // es_padre sin leer el plan entero: se pregunta cuáles de estos códigos
+    // aparecen como padre de alguien. Una consulta, y solo devuelve los que sí.
+    const { data: hijos } = await fromSinFiltro('plan_cuentas')
+      .select('codigo_padre').eq('empresa_id', emp).in('codigo_padre', faltan)
+    const padres = new Set((hijos || []).map(h => h.codigo_padre))
+
+    for (const f of (data || [])) {
+      cache.set(String(f.codigo), { ...f, es_padre: padres.has(f.codigo) })
+    }
+    // Los que no volvieron no existen: se marcan para no repreguntar por cada
+    // documento de la corrida.
+    for (const c of faltan) if (!cache.has(c)) cache.set(c, null)
+    _cacheMapa.set(emp, cache)
+  }
+
+  // validarLineas espera un Map donde "no está" significa "no existe".
+  const out = new Map()
+  for (const c of pedidos) { const v = cache.get(c); if (v) out.set(c, v) }
+  return out
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -351,15 +511,38 @@ export async function previsualizarAsiento({ origenTipo, doc, empresaId = null }
   const m = MODELOS[origenTipo]
   if (!m) return { lineas: [], avisos: [`Este tipo de documento (${origenTipo}) todavía no tiene modelo contable.`], totalDebe: 0, totalHaber: 0, cuadra: false, soportado: false }
 
+  doc = await _enriquecerDoc(origenTipo, doc, emp)
   const C = await _cuentasPara(origenTipo, doc, emp)
   const { lineas, avisos } = m.fn(doc || {}, C)
+
+  // ── AJUSTE DE CÉNTIMOS POR REDONDEO (2027-01-02) ────────────────────────
+  // Convertir base e IGV por separado y redondear cada uno a 2 decimales deja
+  // a veces 1 céntimo de descuadre frente al total: 1,760.00 × 3.388 más
+  // 316.80 × 3.388 no siempre da (1,760.00 + 316.80) × 3.388. El asiento era
+  // rechazado entero por [V49] y el documento quedaba sin contabilizar.
+  // Hasta 5 céntimos se cierra contra la cuenta de redondeo ya configurada
+  // (759911 ingreso / 659311 gasto). Más que eso NO es redondeo: es un error
+  // real y debe seguir rechazándose.
+  const _difCent = r2(r2(lineas.reduce((a, l) => a + n(l.debe), 0)) -
+                      r2(lineas.reduce((a, l) => a + n(l.haber), 0)))
+  if (_difCent !== 0 && Math.abs(_difCent) <= 0.05) {
+    // Sobra debe → se compensa con un haber (ingreso), y al revés.
+    const ctaRed = _difCent > 0 ? (C.redondeo_ingreso || '759911') : (C.redondeo_gasto || '659311')
+    lineas.push(_linea(ctaRed,
+      _difCent > 0 ? 0 : Math.abs(_difCent),
+      _difCent > 0 ? Math.abs(_difCent) : 0,
+      'Ajuste por redondeo de conversión', doc, { enSoles: true }))
+    avisos.push(`Se ajustaron ${Math.abs(_difCent).toFixed(2)} de redondeo contra la cuenta ${ctaRed}.`)
+  }
+
   const totalDebe  = r2(lineas.reduce((a, l) => a + n(l.debe), 0))
   const totalHaber = r2(lineas.reduce((a, l) => a + n(l.haber), 0))
 
   const est = doc?.fecha ? await estadoPeriodo(doc.fecha, emp) : 'inexistente'
 
   // ── El portero: documento primero, líneas después ──────────────────────
-  const mapa = await _mapaCuentas(emp)
+  // Solo las cuentas que estas líneas tocan, no el plan entero.
+  const mapa = await _mapaCuentas(emp, lineas.map(l => l.cuenta_codigo))
   const hallazgos = [
     ...validarDocumento(origenTipo, doc || {}, { estadoPeriodo: est, empresaId: emp }),
     ...validarLineas(lineas, { cuentas: mapa, doc: doc || {}, empresaId: emp }),
@@ -512,6 +695,91 @@ const FUENTES = {
 // un solo lenguaje contable, siete dialectos de base de datos.
 //   fecha · serie · numero_comprobante · tipo_documento · contact_id · moneda
 //   tipo_cambio · base_imponible · igv · total · anulado
+/**
+ * El costo de una guía no está en su cabecera: las tablas guias_despacho_venta
+ * y guias_ingreso_compra no tienen columna de importe. Vive en el lote, y hay
+ * que armarlo sumando cantidad × costo_unitario de cada línea.
+ *
+ * Por eso el motor omitía TODAS las guías con "no genera movimiento contable":
+ * leía doc.costo_total, un campo que nunca existió. Sin este asiento la
+ * mercadería sale del almacén pero el costo de ventas nunca se reconoce, así
+ * que el margen no se puede medir.
+ *
+ * Se usa el costo que haya, provisional o definitivo: la mercadería ya salió y
+ * el costo pertenece a ese período. Si después el costeo cambia, se regenera
+ * el asiento — el motor ya reversa y rehace por documento.
+ */
+// Caché de la cuenta contable de cada banco (bancos.cuenta_contable_codigo).
+// Sin esto todo cobro/pago caía en banco_default y las cuentas 104x por banco
+// nunca se movían: el Mayor no distinguía BCP soles de BCP dólares.
+const _ctaBancoCache = new Map()
+export function invalidarCacheBancos() { _ctaBancoCache.clear() }
+
+async function _cuentaDeBanco(bancoId) {
+  if (!bancoId) return null
+  const k = String(bancoId)
+  if (_ctaBancoCache.has(k)) return _ctaBancoCache.get(k)
+  const { data } = await fromSinFiltro('bancos')
+    .select('cuenta_contable_codigo').eq('id', bancoId).maybeSingle()
+  const cta = data?.cuenta_contable_codigo || null
+  _ctaBancoCache.set(k, cta)
+  return cta
+}
+
+async function _enriquecerDoc(origenTipo, doc, empresaId) {
+  if (!doc) return doc
+
+  // Cobros y pagos: la cuenta del banco elegido manda sobre banco_default.
+  // EXCEPTO en efectivo: el modal deja el último banco seleccionado en
+  // banco_id aunque el dinero no pase por el banco, y sin este filtro el
+  // asiento cargaba 104x en vez de la caja (detectado 2027-01-02, cobro #903).
+  const _efectivo = String(doc.medio_pago || '').toLowerCase() === 'efectivo'
+  if ((origenTipo === 'cobro' || origenTipo === 'pago_proveedor') &&
+      !doc.cuenta_banco && doc.banco_id && !_efectivo) {
+    const cta = await _cuentaDeBanco(doc.banco_id)
+    if (cta) doc = { ...doc, cuenta_banco: cta }
+  }
+
+  // T.C. con el que nació la cuenta por cobrar / pagar. Sin este dato el
+  // asiento cancelaría la partida al T.C. del cobro y la diferencia de cambio
+  // nunca aparecería. Solo hace falta cuando el documento está en ME.
+  if ((origenTipo === 'cobro' || origenTipo === 'pago_proveedor') &&
+      !doc.tc_emision && String(doc.moneda || 'PEN').toUpperCase() !== 'PEN') {
+    const tabla = origenTipo === 'cobro' ? 'cuentas_cobrar' : 'cuentas_pagar'
+    const fk    = origenTipo === 'cobro' ? doc.cxc_id : doc.cxp_id
+    if (fk) {
+      const { data } = await fromSinFiltro(tabla)
+        .select('tipo_cambio').eq('id', fk).maybeSingle()
+      if (n(data?.tipo_cambio) > 0) doc = { ...doc, tc_emision: n(data.tipo_cambio) }
+    }
+  }
+
+  if (origenTipo !== 'guia_despacho' && origenTipo !== 'guia_ingreso') return doc
+  if (n(doc.costo_total) > 0 || n(doc.valor_total) > 0) return doc   // ya viene
+
+  const tabla = origenTipo === 'guia_despacho'
+    ? 'detalle_guias_despacho_venta' : 'detalle_guias_ingreso_compra'
+  const { data: det } = await fromSinFiltro(tabla)
+    .select('cantidad, lote_id').eq('guia_id', doc.id)
+  if (!det?.length) return doc
+
+  const ids = [...new Set(det.map(d => d.lote_id).filter(Boolean))]
+  if (!ids.length) return doc
+  const { data: lotes } = await fromSinFiltro('lotes')
+    .select('id, costo_unitario, costo_estado').in('id', ids)
+  const porId = new Map((lotes || []).map(l => [l.id, l]))
+
+  let costo = 0, provisional = false
+  for (const d of det) {
+    const l = porId.get(d.lote_id)
+    if (!l) continue
+    costo += n(d.cantidad) * n(l.costo_unitario)
+    if (String(l.costo_estado || '').toLowerCase() !== 'definitivo') provisional = true
+  }
+  costo = r2(costo)
+  return { ...doc, costo_total: costo, valor_total: costo, _costo_provisional: provisional }
+}
+
 export function normalizarDoc(origenTipo, f) {
   if (!f) return null
   const base = { ...f, _tabla: FUENTES[origenTipo]?.tabla }

@@ -16,7 +16,7 @@
 //     Solo se deja un aviso LEVE para que quede constancia en las notas.
 // ============================================================================
 
-import { getCompras, getCuentasPagarByCompra, getPagosProveedores } from '../supabase-data.js?v=48'
+import { getCompras, getCuentasPagarByCompra, getPagosProveedores } from '../supabase-data.js?v=67'
 
 /**
  * @returns {{bloqueos: Array<{motivo, comoResolver}>, avisos: Array<string>, ci: object|null}}

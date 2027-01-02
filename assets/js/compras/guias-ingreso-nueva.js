@@ -1,22 +1,69 @@
-import { fechaDMY } from '../helpers.js?v=48'
-import { query as _qImp, insert as _insImp } from '../supabase-client.js?v=48'
+import { fechaDMY } from '../helpers.js?v=67'
+import { supabase, query as _qImp, insert as _insImp } from '../supabase-client.js?v=67'
 // ============================================================================
 // compras/guias-ingreso-nueva.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { costoNetoLineaCompra } from './compra-nueva.js?v=48'
-import { S } from './state.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getComprasPage, getCompraById, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleCompras, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, ultimoErrorInsert, updateStockUbicacion, getStockUbicacionesByLote, generarAsientoGuiaRemision, addLoteBulto, recalcularLoteDesdeBultos, numeroDocKardex } from '../supabase-data.js?v=48'
-import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js?v=48'
-import { showToast, formatQty } from '../helpers.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=48'
-import { buscadorContacto } from '../shared/buscador-vivo.js?v=48'
-import { _invalidarCacheCompras } from './anulacion.js?v=48'
-import { _escCompras } from './buscadores.js?v=48'
-import { renderCompras } from './compras-lista.js?v=48'
-import { _guardarEdicionGuiaIngreso } from './guias-ingreso-detalle.js?v=48'
-import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=48'
+import { costoNetoLineaCompra } from './compra-nueva.js?v=67'
+import { S } from './state.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getComprasPage, getCompraById, getCompraDetalles, getLoteById, getLotes, addLote, updateLote, getItems, getMarcas, getGuiasIngresoCompra, addGuiaIngresoCompra, addDetalleGuiaIngresoCompra, getTodosDetalleCompras, getTodosDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, addStockUbicacion, getUbicacionVendors, addKardexMovimiento, ultimoErrorInsert, updateStockUbicacion, getStockUbicacionesByLote, generarAsientoGuiaRemision, addLoteBulto, recalcularLoteDesdeBultos, numeroDocKardex } from '../supabase-data.js?v=67'
+import { ASIENTOS_AUTO_COMPRAS_ACTIVO, ASIENTOS_AUTO_ALMACEN_ACTIVO } from '../config-asientos-auto.js?v=67'
+import { showToast, formatQty } from '../helpers.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=67'
+import { buscadorContacto } from '../shared/buscador-vivo.js?v=67'
+import { _invalidarCacheCompras } from './anulacion.js?v=67'
+import { _escCompras } from './buscadores.js?v=67'
+import { renderCompras } from './compras-lista.js?v=67'
+import { _guardarEdicionGuiaIngreso } from './guias-ingreso-detalle.js?v=67'
+import { _cargarComprasConGuia, renderGuias } from './guias-ingreso-lista.js?v=67'
+
+// ── Familia desde la compra (SQL 250, 2027-01-01) ───────────────────────────
+// La línea de compra dice a qué familia comercial va el item. El N° de lote
+// recién existe aquí, en la guía, así que el enlace se hace al guardar.
+const _famPorItem = new Map()      // item_id → familia_id
+const _famNombre  = new Map()      // item_id → nombre, para el aviso en pantalla
+let   _avisosFamilia = []
+
+/** Carga las familias que eligió la compra. Silencioso si el SQL 250 no está. */
+async function _cargarFamiliasDeCompra(compraId) {
+  _famPorItem.clear(); _famNombre.clear(); _avisosFamilia = []
+  if (!compraId) return
+  try {
+    const { data, error } = await supabase.rpc('fn_compra_familias', { p_compra: compraId })
+    if (error) return                       // 250 sin correr: el flujo sigue igual que antes
+    for (const r of (data || [])) {
+      if (r.familia_id) { _famPorItem.set(Number(r.item_id), Number(r.familia_id)); _famNombre.set(Number(r.item_id), r.familia) }
+    }
+  } catch (_) { /* opcional: nunca debe impedir registrar la guía */ }
+}
+
+async function _vincularLoteFamilia(familiaId, itemId, numeroLote) {
+  const { data, error } = await supabase.rpc('fn_familia_vincular_lote', {
+    p_familia: familiaId, p_item_id: itemId, p_numero_lote: String(numeroLote || '').trim()
+  })
+  if (error) throw new Error(error.message)
+  return data
+}
+
+/** Aviso en el modal: qué lote se va a enlazar y a qué familia. */
+function _pintarAvisoFamilias(cont) {
+  if (!cont) return
+  let box = document.getElementById('giAvisoFamilias')
+  if (!_famPorItem.size) { box?.remove(); return }
+  if (!box) {
+    box = document.createElement('div')
+    box.id = 'giAvisoFamilias'
+    box.style.cssText = 'margin:0 0 10px; padding:9px 12px; border-radius:var(--radius-md); background:rgba(59,130,246,.10); border-left:3px solid var(--color-info); font-size:0.84rem; line-height:1.5;'
+    cont.prepend(box)
+  }
+  const lista = [..._famNombre.entries()].map(([, nom]) => nom)
+  const unicas = [...new Set(lista)]
+  box.innerHTML = `🏷️ <b>Familias de esta compra:</b> ${unicas.map(_escCompras).join(' · ')}.
+    Los N° de lote que escribas abajo se asociarán solos a la familia de su producto, y heredarán su precio de lista.`
+}
+
+
 
 window.abrirModalNuevaGuia = async function () {
   try {
@@ -126,8 +173,11 @@ window.onSeleccionarCompraGuia = async function () {
       infoDiv.style.display = 'none'
       tablaDiv.innerHTML = '<p style="text-align:center; color:var(--text-secondary); padding:20px;">Selecciona una compra para ver sus productos.</p>'
       S._guiaLineas = []
+      document.getElementById('giAvisoFamilias')?.remove()
       return
     }
+    // Qué familia eligió la compra para cada item (SQL 250).
+    await _cargarFamiliasDeCompra(compraId)
 
     const [compra, detalles, marcas, itemsList, almacenes, zonas] = await Promise.all([
       getCompraById(compraId),
@@ -362,6 +412,7 @@ export function _renderTablaDetalleGuia() {
     container.innerHTML = '<p style="text-align:center; color:var(--text-secondary); padding:20px;">Esta compra no tiene productos en su detalle.</p>'
     return
   }
+  // El aviso se pinta después del innerHTML de abajo (ver final de la función).
 
   const marcaOptions = (S._guiaMarcasCache || []).map(m => `<option value="${m.id}">${m.nombre}</option>`).join('')
   const zonaOptions = (S._guiaZonasCache || [])
@@ -578,6 +629,9 @@ export function _renderTablaDetalleGuia() {
       }
     })
   })
+
+  // Aviso de familias: qué lote se enlazará y a dónde (2027-01-01).
+  _pintarAvisoFamilias(container)
 }
 
 /**
@@ -787,6 +841,23 @@ export async function _aplicarRecepcionesAGuiaIngreso(guia, compra, compraId, re
         )
       }
     }
+
+    // ── Familia (SQL 250, 2027-01-01) ──────────────────────────────────────
+    // La compra dijo a qué familia va este item; aquí recién existe el N° de
+    // lote, así que este es el momento de enlazarlo. El lote hereda el precio
+    // de lista de la familia, que es lo que evita tener que volver a pulsar
+    // «Aplicar» en la publicidad con cada contenedor.
+    try {
+      const famId = _famPorItem.get(Number(l.item_id))
+      if (famId) {
+        const r = await _vincularLoteFamilia(famId, l.item_id, l.numeroLote)
+        if (r?.accion === 'vinculado') {
+          _avisosFamilia.push(`${l.numeroLote} → ${r.familia}${r.precio ? ` (hereda ${r.moneda || ''} ${r.precio})` : ' (la familia aún no tiene precio de lista)'}`)
+        } else if (r?.accion === 'otra_familia') {
+          _avisosFamilia.push(`⚠️ ${r.aviso}`)
+        }
+      }
+    } catch (e) { console.warn('familia del lote:', e.message) }
 
     if (lote?.id) {
       // stock_ubicaciones: si el lote ya tenía stock en ESA zona, se suma
@@ -1018,7 +1089,7 @@ window.guardarGuiaIngresoCompra = async function () {
     // Detrás del mismo candado de desarrollo que la factura de compra.
     if (true) {
       // Motor C1: el asiento de valuación lo arma el modelo 'guia_ingreso'.
-      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=48')
+      const { contabilizarDocumento } = await import('../contabilidad/motor-asientos.js?v=67')
       const r = await contabilizarDocumento({
         origenTipo: 'guia_ingreso', origenId: guia.id,
         doc: { ...guia, valor_total: totalValorGuia },
@@ -1030,6 +1101,12 @@ window.guardarGuiaIngresoCompra = async function () {
     }
 
     showToast('Guía registrada: stock actualizado en Inventario', 'success')
+    // Resultado del enlace a familias: lo que heredó precio y lo que no se movió.
+    if (_avisosFamilia.length) {
+      const hayPeros = _avisosFamilia.some(a => a.startsWith('⚠️'))
+      showToast('🏷️ Familias — ' + _avisosFamilia.join(' · '), hayPeros ? 'warning' : 'success', hayPeros ? 14000 : 9000)
+      _avisosFamilia = []
+    }
     // Cierre directo (no cerrarModalNuevaGuia): la guía ya se guardó, así
     // que preguntar "¿vas a perder los datos?" aquí sería un falso aviso
     // sobre datos que ya están en la base.

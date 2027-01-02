@@ -3,10 +3,10 @@
 // ============================================================================
 // Lee con la sesión del usuario (RLS): ningún dato del negocio viaja a la IA y
 // no gasta tokens. Pregunta hasta identificar el producto y el tipo de costo.
-import { supabase } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { esc } from './formato.js?v=48'
-import { receta, conectar, ejecutarPlan } from './gerencia.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { esc } from './formato.js?v=67'
+import { receta, conectar, ejecutarPlan } from './gerencia.js?v=67'
 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const SINONIMOS = [['rw', 'crudo'], ['black', 'negro'], ['white', 'blanco'], ['poliester', 'polyester'], ['algodon', 'cotton']]

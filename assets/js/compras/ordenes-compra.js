@@ -1,26 +1,26 @@
-import { espejoCxP } from '../shared/detraccion.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
-import { poblarSelectIGV } from '../shared/igv-tipos.js?v=48'
-import { ultimoErrorInsert, query, update as updateRecord } from '../supabase-client.js?v=48'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=48'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
-import { menuAccionesFila } from '../main.js?v=48'
-import { fechaDMY } from '../helpers.js?v=48'
-import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=48'
+import { espejoCxP } from '../shared/detraccion.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=67'
+import { poblarSelectIGV } from '../shared/igv-tipos.js?v=67'
+import { ultimoErrorInsert, query, update as updateRecord } from '../supabase-client.js?v=67'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=67'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=67'
+import { menuAccionesFila } from '../main.js?v=67'
+import { fechaDMY } from '../helpers.js?v=67'
+import { validarCamposPI } from '../importaciones/pi-validaciones.js?v=67'
 // ============================================================================
 // compras/ordenes-compra.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=48'
-import { validarEdicionLineasOC, textoValidacionOC } from './validar-edicion-oc.js?v=48'
-import { showToast, formatNumber, formatQty } from '../helpers.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { _escCompras } from './buscadores.js?v=48'
-import { renderCompras } from './compras-lista.js?v=48'
-import { _autoFetchTCCompra } from './init.js?v=48'
-import './oc-pdf.js?v=48'
-import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=48'   // facturas parciales (2026-12-04)
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getOrderCompras, getOrderComprasPage, getOrderCompraById, addOrderCompra, updateOrderCompra, getCompraById, getCompraDetalles, updateCompra, addCompra, addCompraDetalle, getOrderCompraDetalles, addOrderCompraDetalle, updateOrderCompraDetalle, deleteOrderCompraDetalle, addLote, getItems, getItemById, getSuppliers, getContactById, getCategorias, getMarcas, getPartidas, cargarSelectTipoDocumentos, addCuentaPagar, addCuotaPagar } from '../supabase-data.js?v=67'
+import { validarEdicionLineasOC, textoValidacionOC } from './validar-edicion-oc.js?v=67'
+import { showToast, formatNumber, formatQty } from '../helpers.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { _escCompras } from './buscadores.js?v=67'
+import { renderCompras } from './compras-lista.js?v=67'
+import { _autoFetchTCCompra } from './init.js?v=67'
+import './oc-pdf.js?v=67'
+import { resumenFacturacionOCs, facturacionOC, recalcularEstadoOC } from './oc-facturacion.js?v=67'   // facturas parciales (2026-12-04)
 
 // ============================================================================
 // ÓRDENES DE COMPRA

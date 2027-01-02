@@ -12,17 +12,17 @@
 //     IGV/IPM = crédito fiscal, intereses = gasto financiero).
 // Guarda con tolerancia: si el SQL 104 aún no se corrió, graba lo básico y avisa.
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=48'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=48'
-import { declararEmpresaModal } from '../empresa.js?v=48'
-import { getTipoCambioDia } from '../sunat-api.js?v=48'
-import { crearLineaCosto } from './costos-ledger.js?v=48'
-import { getContacts } from '../supabase-data.js?v=48'
-import { MONTOS_FIJOS_PERCEPCION, PERCEPCION_NORMA } from './percepcion-montos-fijos.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=48'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=48'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, esperarContextoEmpresa } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=67'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=67'
+import { declararEmpresaModal } from '../empresa.js?v=67'
+import { getTipoCambioDia } from '../sunat-api.js?v=67'
+import { crearLineaCosto } from './costos-ledger.js?v=67'
+import { getContacts } from '../supabase-data.js?v=67'
+import { MONTOS_FIJOS_PERCEPCION, PERCEPCION_NORMA } from './percepcion-montos-fijos.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=67'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=67'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -208,7 +208,7 @@ function _montarBuscadoresDAM() {
   }
   for (const [id, c] of Object.entries(cfg)) {
     const sel = $(id); if (!sel) continue
-    convertirEnBuscador(sel, { placeholder: c.placeholder, sinResultados: 'Ningún contacto coincide',
+    convertirEnBuscador(sel, { contactos: true, placeholder: c.placeholder, sinResultados: 'Ningún contacto coincide',
       alCrearNuevo: { label: c.label, onClick: () => { _pendienteContacto = id; abrirModalContacto({ roles: ['proveedor'] }) } } })
   }
 }

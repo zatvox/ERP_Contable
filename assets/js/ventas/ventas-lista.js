@@ -1,24 +1,25 @@
-import { hoyLima } from '../shared/fecha-lima.js?v=48'
-import { fechaDMY } from '../helpers.js?v=48'
+import { textoAsociado } from '../shared/contacto-asociado.js?v=67'
+import { hoyLima } from '../shared/fecha-lima.js?v=67'
+import { fechaDMY } from '../helpers.js?v=67'
 // ============================================================================
 // ventas/ventas-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { registrarColumnas, colStyle } from '../col-menu.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
-import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=48'
-import { showToast, formatNumber } from '../helpers.js?v=48'
-import { menuAccionesFila } from '../main.js?v=48'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=48'
-import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=48'
-import { revertirVinculosNota } from '../shared/notas-letras.js?v=48'
-import { _nombreCliente, _nombreVendedor } from './helpers.js?v=48'
-import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=48'
-import './despacho-nc.js?v=48'   // window.resolverDespachoNC (2026-11-28)
-import { getSeries } from '../series.js?v=48'
-import { supabase } from '../supabase-client.js?v=48'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
-import { _esc } from './init.js?v=48'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=67'
+import { getLoteById, updateLote, getVentas, getVentaById, deleteVenta, getDetalleVentas, getCuentasCobrarByVenta, deleteCuentaCobrar, getCobrosByCxC, deleteCobro, ultimoErrorDelete, getStockUbicacionesByLote, addStockUbicacion, updateStockUbicacion, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getTodosVentasAnticiposAplicados } from '../supabase-data.js?v=67'
+import { showToast, formatNumber } from '../helpers.js?v=67'
+import { menuAccionesFila } from '../main.js?v=67'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=67'
+import { esNota, signoDocumento, badgeTipoDocumento } from '../notas.js?v=67'
+import { revertirVinculosNota } from '../shared/notas-letras.js?v=67'
+import { _nombreCliente, _nombreVendedor } from './helpers.js?v=67'
+import { _ventaRevertidaPorNC, _guiaEstaVigente } from './ventas-editar.js?v=67'
+import './despacho-nc.js?v=67'   // window.resolverDespachoNC (2026-11-28)
+import { getSeries } from '../series.js?v=67'
+import { supabase } from '../supabase-client.js?v=67'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=67'
+import { _esc } from './init.js?v=67'
 
 // ============================================================================
 // TAB: VENTAS (Facturas / Boletas + NUBEFACT CPE)
@@ -290,7 +291,7 @@ export async function renderVentas(forzar = false) {
     _pintarFilasVentas()
     // Aviso de huecos en la numeración (2026-12-19). En segundo plano para no
     // demorar la tabla; si no hay faltantes no muestra nada.
-    import('./anular-correlativo.js?v=48')
+    import('./anular-correlativo.js?v=67')
       .then(m => m.avisarCorrelativosFaltantes())
       .catch(e => console.warn('aviso correlativos:', e.message))
   } catch (error) {
@@ -464,7 +465,7 @@ function _textoBusquedaVenta({ v, cliente, vendedor }) {
   const comprobante = `${v.serie || ''}-${String(v.correlativo || '').padStart(8, '0')}`
   const pk = _packingPorIdCache.get(v.packing_id)?.numero || v.packing_ref || ''
   const pago = _LBL_PAGO[_estadoPagoVenta(v)?.estado] || ''
-  return `${comprobante} ${textoEmpresa(v.empresa_id)} ${pk} ${pago} ${cliente || ''} ${vendedor || ''} ${v.moneda || ''} ${v.tipo_comprobante || ''}`.toLowerCase()
+  return `${comprobante} ${textoEmpresa(v.empresa_id)} ${pk} ${pago} ${cliente || ''}${textoAsociado(v.contact_id)} ${vendedor || ''} ${v.moneda || ''} ${v.tipo_comprobante || ''}`.toLowerCase()
 }
 
 /** Monta la barra. Se llama una vez, al construir la tabla. */
@@ -802,7 +803,7 @@ async function _eliminarVentaCore(id) {
   }
   // NC eliminada: el comprobante origen vuelve a deber despacho según sus guías
   if (efectosNota?.origenId) {
-    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=48'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
+    try { const { _recalcularEstadoDespachoVenta } = await import('./guias-despacho-lista.js?v=67'); await _recalcularEstadoDespachoVenta(efectosNota.origenId) }
     catch (e) { console.warn('Despacho del origen no recalculado:', e) }
   }
 
@@ -1013,7 +1014,7 @@ window.exportarVentasExcel = async function () {
   try {
     const { columnas, filas } = _modeloExportVentas()
     if (!filas.length) { showToast('No hay comprobantes que exportar con los filtros actuales', 'warning'); return }
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=48')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=67')
     await excelDesdeModelo({
       archivo: `Ventas_${hoyLima()}.xlsx`,
       hojas: [{ titulo: 'Comprobantes de venta', subtitulo: _subtituloExport(filas.length), columnas, filas, orientacion: 'landscape' }]
@@ -1025,8 +1026,8 @@ window.exportarVentasPDF = async function () {
   try {
     const { columnas, filas } = _modeloExportVentas()
     if (!filas.length) { showToast('No hay comprobantes que exportar con los filtros actuales', 'warning'); return }
-    const { descargarPDFDesdeHTML } = await import('../shared/pdf-documento.js?v=48')
-    const { temaPDF } = await import('../shared/reporte-estilo.js?v=48')
+    const { descargarPDFDesdeHTML } = await import('../shared/pdf-documento.js?v=67')
+    const { temaPDF } = await import('../shared/reporte-estilo.js?v=67')
     const esNum = i => ['money', 'number'].includes(columnas[i].fmt)
     const html = `${await temaPDF()}
       <h2 style="margin:0 0 2px;">Comprobantes de venta</h2>

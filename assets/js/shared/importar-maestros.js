@@ -15,14 +15,14 @@
 // compras.html o donde se llame, sin repetir el HTML en cada página.
 // ============================================================================
 import { getItems, addItem, getCategorias, addCategoria, getMarcas, addMarca,
-         getContacts, addContact } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
+         getContacts, addContact } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
 
 const CDN_XLSX = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm'
 
 // Columnas de cada plantilla. 'req' = obligatoria.
 const COLS_ITEMS = [
-  { k: 'sku',           req: true,  ej: 'HIL-001',        ayuda: 'Código único. Si ya existe, la fila se omite.' },
+  { k: 'sku',           req: false, ej: '',               ayuda: 'Opcional. Vacío = automático (categoría+marca-correlativo). Si lo escribes y ya existe, la fila se omite.' },
   { k: 'nombre',        req: true,  ej: 'Hilo poliéster 40/2', ayuda: 'Nombre comercial.' },
   { k: 'tipo_item',     req: false, ej: 'mercaderia',     ayuda: 'mercaderia | servicio | otro. Por defecto mercaderia.' },
   { k: 'categoria',     req: true,  ej: 'Hilos',          ayuda: 'Si no existe, se crea.' },
@@ -280,6 +280,7 @@ function linea (logEl, nro, estado, msg) {
 async function procesarItems (filas, simular, logEl) {
   const [items, categorias, marcas] = await Promise.all([getItems(true), getCategorias(), getMarcas(true)])
   const porSku = new Map(items.filter(i => i.sku).map(i => [txt(i.sku).toUpperCase(), i]))
+  const porNombre = new Set(items.map(i => 'n:' + txt(i.nombre).toLowerCase()))
   const catPorNombre = new Map(categorias.map(c => [txt(c.nombre).toLowerCase(), c]))
   const marPorNombre = new Map(marcas.map(m => [txt(m.nombre).toLowerCase(), m]))
 
@@ -298,18 +299,20 @@ async function procesarItems (filas, simular, logEl) {
     const nombre = txt(f.nombre)
 
     if (!sku && !nombre) continue                        // fila en blanco al final
-    if (!sku)    { r.errores++; linea(logEl, nro, 'error', 'sin SKU'); continue }
-    if (!nombre) { r.errores++; linea(logEl, nro, 'error', `${esc(sku)}: sin nombre`); continue }
-    if (porSku.has(sku)) { r.omitidos++; linea(logEl, nro, 'omitido', `${esc(sku)} ya existe en el catálogo`); continue }
-    if (vistos.has(sku)) { r.omitidos++; linea(logEl, nro, 'omitido', `${esc(sku)} repetido dentro del mismo archivo`); continue }
+    const etq = sku || nombre                              // cómo se nombra la fila en el log
+    if (!nombre) { r.errores++; linea(logEl, nro, 'error', `${esc(etq)}: sin nombre`); continue }
+    const claveNom = 'n:' + nombre.toLowerCase()
+    if (!sku && (porNombre.has(claveNom) || vistos.has(claveNom))) { r.omitidos++; linea(logEl, nro, 'omitido', `${esc(nombre)}: ya existe un producto con ese nombre (sin SKU se evita duplicar)`); continue }
+    if (sku && porSku.has(sku)) { r.omitidos++; linea(logEl, nro, 'omitido', `${esc(etq)} ya existe en el catálogo`); continue }
+    if (sku && vistos.has(sku)) { r.omitidos++; linea(logEl, nro, 'omitido', `${esc(etq)} repetido dentro del mismo archivo`); continue }
 
     const tipo = txt(f.tipo_item).toLowerCase() || 'mercaderia'
     if (!TIPOS_ITEM.includes(tipo)) {
-      r.errores++; linea(logEl, nro, 'error', `${esc(sku)}: tipo_item "${esc(f.tipo_item)}" no válido (${TIPOS_ITEM.join(' | ')})`); continue
+      r.errores++; linea(logEl, nro, 'error', `${esc(etq)}: tipo_item "${esc(f.tipo_item)}" no válido (${TIPOS_ITEM.join(' | ')})`); continue
     }
 
     const nomCat = txt(f.categoria)
-    if (!nomCat) { r.errores++; linea(logEl, nro, 'error', `${esc(sku)}: sin categoría`); continue }
+    if (!nomCat) { r.errores++; linea(logEl, nro, 'error', `${esc(etq)}: sin categoría`); continue }
 
     // Rubros: vacío = visible en todas las empresas, que es lo correcto para
     // fletes y servicios. Sólo se valida lo que sí viene escrito.
@@ -317,7 +320,7 @@ async function procesarItems (filas, simular, logEl) {
     if (rubros.length && hayRubros) {
       const malos = rubros.filter(x => !rubrosValidos.has(x))
       if (malos.length) {
-        r.errores++; linea(logEl, nro, 'error', `${esc(sku)}: rubro(s) inexistente(s): ${esc(malos.join(', '))}`); continue
+        r.errores++; linea(logEl, nro, 'error', `${esc(etq)}: rubro(s) inexistente(s): ${esc(malos.join(', '))}`); continue
       }
     } else if (rubros.length && !hayRubros) {
       rubros = []
@@ -327,8 +330,8 @@ async function procesarItems (filas, simular, logEl) {
     if (simular) {
       if (!catPorNombre.has(nomCat.toLowerCase())) nuevasCat.add(nomCat)
       const nm = txt(f.marca); if (nm && !marPorNombre.has(nm.toLowerCase())) nuevasMar.add(nm)
-      vistos.add(sku); r.ok++
-      linea(logEl, nro, 'ok', `${esc(sku)} — ${esc(nombre)}`)
+      vistos.add(sku || claveNom); r.ok++
+      linea(logEl, nro, 'ok', `${sku ? esc(sku) : '(SKU automático)'} — ${esc(nombre)}`)
       continue
     }
 
@@ -354,7 +357,7 @@ async function procesarItems (filas, simular, logEl) {
       }
 
       const payload = {
-        sku, nombre,
+        sku: sku || null, nombre,   // vacío → SKU automático por trigger (SQL 239)
         descripcion: txt(f.descripcion) || null,
         tipo_item: tipo,
         categoria_id: cat.id,
@@ -367,11 +370,13 @@ async function procesarItems (filas, simular, logEl) {
 
       const creado = await addItem(payload)
       if (!creado?.id) throw new Error('la base no devolvió el registro creado')
-      porSku.set(sku, creado); vistos.add(sku); r.ok++
-      linea(logEl, nro, 'ok', `${esc(sku)} — ${esc(nombre)}`)
+      const skuFinal = txt(creado.sku).toUpperCase() || sku
+      if (skuFinal) porSku.set(skuFinal, creado)
+      vistos.add(sku || claveNom); r.ok++
+      linea(logEl, nro, 'ok', `${esc(skuFinal || '(automático)')} — ${esc(nombre)}`)
     } catch (e) {
       r.errores++
-      linea(logEl, nro, 'error', `${esc(sku)}: ${esc(e.message || e)}`)
+      linea(logEl, nro, 'error', `${esc(etq)}: ${esc(e.message || e)}`)
     }
   }
 
@@ -382,7 +387,7 @@ async function procesarItems (filas, simular, logEl) {
 
 async function cargarRubros () {
   try {
-    const { supabase } = await import('../supabase-client.js?v=48')
+    const { supabase } = await import('../supabase-client.js?v=67')
     const { data, error } = await supabase.from('rubros').select('codigo').eq('activo', true)
     if (error) return { rubrosValidos: new Set(), hayRubros: false }
     return { rubrosValidos: new Set((data || []).map(x => txt(x.codigo).toLowerCase())), hayRubros: true }

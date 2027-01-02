@@ -1,4 +1,4 @@
-import { E } from '../shared/ayuda.js?v=48'
+import { E } from '../shared/ayuda.js?v=67'
 const T = t => `.module-nav .tab-btn[data-tab="${t}"]`
 export default [
   E('cob.cxc', T('cxc'), 'Cuentas por Cobrar', 'Lo que tus clientes te deben: una fila por comprobante, con saldo, vencimiento y estado.',

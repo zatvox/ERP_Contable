@@ -1,24 +1,24 @@
-import { fechaDMY } from '../helpers.js?v=48'
+import { fechaDMY } from '../helpers.js?v=67'
 // ============================================================================
 // compras/guias-ingreso-lista.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=48'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { colStyle } from '../col-menu.js?v=48'
-import { getCompraById, getLoteById, updateLote, deleteLote, getItems, getItemById, getMarcas, getGuiasIngresoCompra, getGuiaIngresoCompraById, updateGuiaIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, getUbicacionVendors, addKardexMovimiento, getKardexByCompra, deleteKardexMovimiento, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, recalcularLoteDesdeBultos, getLoteBultosByLote, deleteLoteBulto } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { menuAccionesFila } from '../main.js?v=48'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=48'
-import { _invalidarCacheCompras } from './anulacion.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
-import { _escCompras } from './buscadores.js?v=48'
-import { _compararValoresOrden, _thOrdenable, renderCompras } from './compras-lista.js?v=48'
-import { renderDevolucionesPendientes } from './devolucion-proveedor.js?v=48'
-import { conteoAdjuntosGuias, alCambiarAdjuntosGuia } from './adjuntos-guia.js?v=48'
-import { eliminarAdjuntosDe } from '../supabase-data.js?v=48'
-import { query } from '../supabase-client.js?v=48'
+import { S } from './state.js?v=67'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { colStyle } from '../col-menu.js?v=67'
+import { getCompraById, getLoteById, updateLote, deleteLote, getItems, getItemById, getMarcas, getGuiasIngresoCompra, getGuiaIngresoCompraById, updateGuiaIngresoCompra, deleteGuiaIngresoCompra, getDetalleGuiasIngresoCompra, getAlmacenes, getUbicaciones, getUbicacionVendors, addKardexMovimiento, getKardexByCompra, deleteKardexMovimiento, ultimoErrorDelete, updateStockUbicacion, getStockUbicacionesByLote, recalcularLoteDesdeBultos, getLoteBultosByLote, deleteLoteBulto } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { menuAccionesFila } from '../main.js?v=67'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=67'
+import { _invalidarCacheCompras } from './anulacion.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=67'
+import { _escCompras } from './buscadores.js?v=67'
+import { _compararValoresOrden, _thOrdenable, renderCompras } from './compras-lista.js?v=67'
+import { renderDevolucionesPendientes } from './devolucion-proveedor.js?v=67'
+import { conteoAdjuntosGuias, alCambiarAdjuntosGuia } from './adjuntos-guia.js?v=67'
+import { eliminarAdjuntosDe } from '../supabase-data.js?v=67'
+import { query } from '../supabase-client.js?v=67'
 
 // ============================================================================
 // GUÍA DE REMISIÓN (recepción de mercadería de una compra ya registrada)

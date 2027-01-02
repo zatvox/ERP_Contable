@@ -17,11 +17,11 @@
 //   · lo pagado en la CxP se refleja desde los pagos de la carpeta (anticipo + saldo), no se teclea
 // Sin SQL nuevo.
 // ============================================================================
-import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getTipoCambioDia } from '../sunat-api.js?v=48'
-import { getItems, getContactById, addCompra, addCompraDetalle, addCuentaPagar } from '../supabase-data.js?v=48'
-import { anticipoDeCI } from './ci-multi.js?v=48'
+import { query, update, esperarContextoEmpresa } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getTipoCambioDia } from '../sunat-api.js?v=67'
+import { getItems, getContactById, addCompra, addCompraDetalle, addCuentaPagar } from '../supabase-data.js?v=67'
+import { anticipoDeCI } from './ci-multi.js?v=67'
 
 const num = v => parseFloat(v) || 0
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100

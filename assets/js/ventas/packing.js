@@ -1,7 +1,8 @@
-import { fechaDMY } from '../helpers.js?v=48'
-import { declararEmpresaModal, empresaById, badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
-import { exigirEmpresaDeTrabajo } from '../empresa.js?v=48'
+import { textoAsociado } from '../shared/contacto-asociado.js?v=67'
+import { fechaDMY } from '../helpers.js?v=67'
+import { declararEmpresaModal, empresaById, badgeEmpresa, textoEmpresa } from '../empresa.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=67'
+import { exigirEmpresaDeTrabajo } from '../empresa.js?v=67'
 // ============================================================================
 // ventas/packing.js — TAB "Packing (PK)": cotización / orden de venta (2026-09-30)
 // ============================================================================
@@ -12,26 +13,26 @@ import { exigirEmpresaDeTrabajo } from '../empresa.js?v=48'
 // todo eso lo hace la factura (CxC, asiento) y su Guía de Despacho (kardex).
 // Serie/correlativo: tabla series_documentos (tipo 'PK', 6 dígitos, validez 15 días).
 // ============================================================================
-import { S } from './state.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { errorDocumentoContacto } from '../supabase-data.js?v=48'
-import { getTerminosPago, getContactById, subirAdjuntos, validarArchivoAdjunto, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjuntosDe } from '../supabase-data.js?v=48'
-import { supabase, insert, update, deleteRecord , empresaTrabajoCtx } from '../supabase-client.js?v=48'
-import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=48'
-import { serieDefault, siguienteCorrelativo, formatearNumero, registrarUsoSerie, getSerie } from '../series.js?v=48'
-import { _nombreCliente, _nombreVendedor, _stockTotalPorItem, _refrescarStockLoteEnVivo, calcLineaIGV, tipoIGVUI, precioUI, NOMBRE_TIPO_IGV } from './helpers.js?v=48'
-import { menuAccionesFila } from '../main.js?v=48'
-import { registrarPesaje, cargarPesaje, sugerirPesoPlaceholder, pintarPanelStock } from './linea-pesaje.js?v=48'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=48'
-import { getTCVenta, textoAvisoTC } from '../sunat-api.js?v=48'
-import { vincularTCEnVivo } from '../tc-en-vivo.js?v=48'
-import { estaAnulado } from '../anulacion.js?v=48'
-import { descargarPDFDesdeHTML as _descargarPDFDesdeHTML, cuentasDepositoPDF, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=48'   // PDF A4 con saltos de página limpios
+import { S } from './state.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { errorDocumentoContacto } from '../supabase-data.js?v=67'
+import { getTerminosPago, getContactById, subirAdjuntos, validarArchivoAdjunto, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjuntosDe } from '../supabase-data.js?v=67'
+import { supabase, insert, update, deleteRecord , empresaTrabajoCtx } from '../supabase-client.js?v=67'
+import { showToast, formatNumber, pintarDocumentoContacto } from '../helpers.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=67'
+import { serieDefault, siguienteCorrelativo, formatearNumero, registrarUsoSerie, getSerie } from '../series.js?v=67'
+import { _nombreCliente, _nombreVendedor, _stockTotalPorItem, _refrescarStockLoteEnVivo, calcLineaIGV, tipoIGVUI, precioUI, NOMBRE_TIPO_IGV } from './helpers.js?v=67'
+import { menuAccionesFila } from '../main.js?v=67'
+import { registrarPesaje, cargarPesaje, sugerirPesoPlaceholder, pintarPanelStock } from './linea-pesaje.js?v=67'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=67'
+import { getTCVenta, textoAvisoTC } from '../sunat-api.js?v=67'
+import { vincularTCEnVivo } from '../tc-en-vivo.js?v=67'
+import { estaAnulado } from '../anulacion.js?v=67'
+import { descargarPDFDesdeHTML as _descargarPDFDesdeHTML, cuentasDepositoPDF, cssCabeceraPDF, htmlCabeceraPDF } from '../shared/pdf-documento.js?v=67'   // PDF A4 con saltos de página limpios
 // Despacho + PV de lista + efecto de margen (SQL 136) y campanita de avisos (2026-11-05)
-import { htmlDespacho, ATR_PANEL_GAN, HTML_GAN_EXTRA, HTML_PV_HINT, iniciarDespacho, validarDespacho, pendientesDespacho, confirmarDireccionDespacho, leerDespacho, alCambiarLineas, pintarPistaPV, lineasBajoPV, pintarGanancia } from './packing-despacho.js?v=48'
-import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js?v=48'
-import { montarConexiones } from '../shared/detalle-conectado.js?v=48'
+import { htmlDespacho, ATR_PANEL_GAN, HTML_GAN_EXTRA, HTML_PV_HINT, iniciarDespacho, validarDespacho, pendientesDespacho, confirmarDireccionDespacho, leerDespacho, alCambiarLineas, pintarPistaPV, lineasBajoPV, pintarGanancia } from './packing-despacho.js?v=67'
+import { crearAviso, resolverAviso, urlConBusqueda } from '../shared/campanita.js?v=67'
+import { montarConexiones } from '../shared/detalle-conectado.js?v=67'
 
 // Datos del emisor para el PDF (mismos del PDF de Odoo). Logo: assets/img/logo-jhiro.png
 const EMPRESA = {
@@ -268,7 +269,7 @@ function _testFiltroPK(p, key) {
 }
 
 function _textoBusquedaPK(p) {
-  return `${p.numero} ${textoEmpresa(p.empresa_id)} ${p._cliente || ''} ${_nombreVendedor(p.vendedor_id) || ''} ${p.orden_compra_cliente || ''} ${p.moneda || ''} ${(p._facturas || []).map(f => f.numero).join(' ')} ${(ESTADOS[p.estado] || [''])[0]}`.toLowerCase()
+  return `${p.numero} ${textoEmpresa(p.empresa_id)} ${p._cliente || ''}${textoAsociado(p.contact_id)} ${_nombreVendedor(p.vendedor_id) || ''} ${p.orden_compra_cliente || ''} ${p.moneda || ''} ${(p._facturas || []).map(f => f.numero).join(' ')} ${(ESTADOS[p.estado] || [''])[0]}`.toLowerCase()
 }
 
 function _montarBuscadorPacking() {
@@ -2051,6 +2052,6 @@ window._pkPrevDescargar = async function () {
 
 /** Ventas → Orden de Servicio (estampado): carga la pantalla de Compras solo cuando se necesita. */
 window.crearOSdesdeCOT = async function (packingId) {
-  try { await import('../compras/ordenes-servicio.js?v=48'); await window.osNuevaDesdeCOT(packingId) }
+  try { await import('../compras/ordenes-servicio.js?v=67'); await window.osNuevaDesdeCOT(packingId) }
   catch (e) { console.error(e); showToast('No se pudo abrir la orden de servicio: ' + e.message, 'danger', 7000) }
 }

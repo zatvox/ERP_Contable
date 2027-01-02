@@ -3,12 +3,12 @@
 // ============================================================================
 // Mismas fuentes y fórmulas que el Dashboard. Diferencia a propósito: las
 // monedas NO se suman entre sí (S/ y US$ van separados).
-import { supabase } from '../supabase-client.js?v=48'
-import * as datos from '../supabase-data.js?v=48'
-import { estaAnulado } from '../anulacion.js?v=48'
-import { signoDocumento } from '../notas.js?v=48'
-import { getModuloConfig } from '../config-modulo.js?v=48'
-import { esc } from './formato.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import * as datos from '../supabase-data.js?v=67'
+import { estaAnulado } from '../anulacion.js?v=67'
+import { signoDocumento } from '../notas.js?v=67'
+import { getModuloConfig } from '../config-modulo.js?v=67'
+import { esc } from './formato.js?v=67'
 
 const n2 = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const f = v => parseFloat(v) || 0

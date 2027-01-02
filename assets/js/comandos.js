@@ -19,8 +19,8 @@
 // que un usuario la sufra.
 // ============================================================================
 
-import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=48'
-import { diagnosticarTcCompraVenta, aplicarTcCompraVenta } from './comandos/corregir-tc-compra-venta.js?v=48'
+import { diagnosticarUnidadesGuia, aplicarCorreccionUnidades } from './comandos/corregir-unidades.js?v=67'
+import { diagnosticarTcCompraVenta, aplicarTcCompraVenta } from './comandos/corregir-tc-compra-venta.js?v=67'
 
 const PAGINAS = [
   'dashboard.html',

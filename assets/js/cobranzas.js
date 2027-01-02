@@ -7,15 +7,16 @@
 // saldo de la cuenta).
 // ============================================================================
 
-import { hoyLima } from './shared/fecha-lima.js?v=48'
-import { getCurrentUser } from './auth-supabase.js?v=48'
-import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=48'
-import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=48'
-import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=48'
-import { montarConexiones } from './shared/detalle-conectado.js?v=48'
-import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=48'
-import { getTipoCambioDia } from './sunat-api.js?v=48'
-import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=48'
+import { textoAsociado } from './shared/contacto-asociado.js?v=67'
+import { hoyLima } from './shared/fecha-lima.js?v=67'
+import { getCurrentUser } from './auth-supabase.js?v=67'
+import { supabase, empresaTrabajoCtx } from './supabase-client.js?v=67'
+import { miniaturaArchivoHTML, pintarMiniaturaArchivo } from './shared/adj-preview.js?v=67'
+import { tabularDetalle, dtInsignia } from './shared/detalle-tabs.js?v=67'
+import { montarConexiones } from './shared/detalle-conectado.js?v=67'
+import { vincularTCaFecha, marcarTC } from './shared/tc-fecha.js?v=67'
+import { getTipoCambioDia } from './sunat-api.js?v=67'
+import { badgeDetraccion, abrirModalDetraccion } from './shared/detraccion.js?v=67'
 import {
   getCuentasCobrar, updateCuentaCobrar,
   getCuotasCobrar, updateCuotaCobrar, getAntiguedadCxC,
@@ -34,25 +35,25 @@ import {
   getSuppliers, getCuentasGasto, addCompra, addCompraDetalle, addCuentaPagar,
   generarAsientoCobroCliente, generarAsientoPagoProveedor, crearAsientoCancelacionME, crearAsientoMultiME, ctaCob,
   subirAdjuntos, getAdjuntos, getConteoAdjuntos, getUrlAdjunto, eliminarAdjunto, eliminarAdjuntosDe, ADJ_CONCEPTOS
-} from './supabase-data.js?v=48'
-import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=48'
-import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=48'
-import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=48'
-import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=48'
-import { cacheado, invalidarVarios } from './data-cache.js?v=48'
-import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=48'
-import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=48'
-import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=48'
-import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=48'
+} from './supabase-data.js?v=67'
+import { cuentasParaCobroPago } from './shared/cuentas-cobro-pago.js?v=67'
+import { showToast, formatNumber, fechaDMY, hacerTablaOrdenable, numComp } from './helpers.js?v=67'
+import { initModuleNavDropdowns, initSubtabs, menuAccionesFila } from './main.js?v=67'
+import { getModuloConfig, renderConfiguracionTab, aplicarPreferenciasVista } from './config-modulo.js?v=67'
+import { cacheado, invalidarVarios } from './data-cache.js?v=67'
+import { renderEstadoCuentaCliente } from './estado-cuenta.js?v=67'
+import { initCobroMasivo, htmlSeccionLote } from './cobro-masivo.js?v=67'
+import { pintarBotonVouchers, avisoVouchersEnCobro } from './vouchers-app.js?v=67'
+import { abrirPrevisualizarLetras } from './letras-imprimir.js?v=67'
 // ND ↔ refinanciación y NC → letras (SQL 192): que la misma deuda no quede en la CxC y en las letras
-import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=48'
-import { initRetencionCRE } from './retencion-cre.js?v=48'
-import { columnasAuto } from './col-menu.js?v=48'
-import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=48'
-import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=48'
-import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=48'
-import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=48'
+import { ndsLibres, vincularNDaRefin, desvincularND, marcarNoRequiereND } from './shared/notas-letras.js?v=67'
+import { initRetencionCRE } from './retencion-cre.js?v=67'
+import { columnasAuto } from './col-menu.js?v=67'
+import { badgeEmpresa, nombreEmpresa } from './empresa.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros, fijarFiltro } from './shared/buscador-odoo.js?v=67'
+import { crearReporte, diasVencidos, tramoAntiguedad, nombreMes, mesActual, descargarCSV } from './reportes.js?v=67'
+import { convertirVarios, refrescarBuscador } from './buscador-select.js?v=67'
+import { saldoCuota, estadoCuota, repartirEntreCuotas, getTerminosConCuotas, invalidarCacheTerminos } from './cronograma.js?v=67'
 
 const MODULO = 'cobranzas'
 
@@ -92,12 +93,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('cobroBanco')?.addEventListener('change', () => window._cpRecalc('cobro', 'banco'))
     document.getElementById('pagoBanco')?.addEventListener('change', () => window._cpRecalc('pago', 'banco'))
     convertirVarios([
-      { id: 'cobroSelectCxC',   placeholder: 'Escribe el cliente o el N° de comprobante...',   sinResultados: 'Sin cuentas por cobrar pendientes' },
-      { id: 'pagoSelectCompra', placeholder: 'Escribe el proveedor o el N° de comprobante...', sinResultados: 'Sin cuentas por pagar pendientes' },
+      { id: 'cobroSelectCxC',   contactos: true, placeholder: 'Escribe el cliente o el N° de comprobante...',   sinResultados: 'Sin cuentas por cobrar pendientes' },
+      { id: 'pagoSelectCompra', contactos: true, placeholder: 'Escribe el proveedor o el N° de comprobante...', sinResultados: 'Sin cuentas por pagar pendientes' },
       { id: 'cobroBanco',       placeholder: 'Escribe el banco o N° de cuenta...',             sinResultados: 'Sin cuentas bancarias' },
       { id: 'pagoBanco',        placeholder: 'Escribe el banco o N° de cuenta...',             sinResultados: 'Sin cuentas bancarias' },
       // Canje en letras: buscador en vivo por cliente/proveedor, comprobante o monto (2026-12-01)
-      { id: 'letCuota',         placeholder: 'Escribe el cliente, el N° de comprobante o el monto...', sinResultados: 'Sin documentos con saldo pendiente' }
+      { id: 'letCuota',         contactos: true, placeholder: 'Escribe el cliente, el N° de comprobante o el monto...', sinResultados: 'Sin documentos con saldo pendiente' }
     ])
 
     const [contactos, bancos] = await Promise.all([
@@ -489,7 +490,7 @@ function _testFiltroCxC(c, key) {
 }
 
 function _textoBusquedaCxC(c) {
-  return `${_nombreContacto(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)} ${_pkDeCxc(c) || ''}`.toLowerCase()
+  return `${_nombreContacto(c.contact_id)}${textoAsociado(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)} ${_pkDeCxc(c) || ''}`.toLowerCase()
 }
 
 /** Una fila <tr> de CxC. Separada para reusarla al agrupar (2026-12-24). */
@@ -1012,6 +1013,10 @@ window.registrarCobro = async function() {
       banco_id: bancoId ? parseInt(bancoId) : null,
       numero_operacion: referencia || null,
       monto_retencion: montoRetencion,
+      // Residuo al liquidar + su cuenta destino (SQL 248). 0 cuando no hay
+      // conversión de moneda o cuando el T.C. reproduce el importe exacto.
+      diferencia_cambio: _difCP('cobro').monto,
+      cuenta_ajuste: _difCP('cobro').cuenta,
       // Incluye la advertencia de duplicado si la hubo (editable antes de guardar)
       observaciones: document.getElementById('cobroObservaciones')?.value.trim() || null
     })
@@ -1182,7 +1187,7 @@ function _testFiltroCobro(c, key) {
 
 function _textoBusquedaCobro(c) {
   const d = _cxcList.find(x => x.id === c.cxc_id)
-  return `${c.numero_recibo || ''} ${_nombreContacto(c.contact_id)} ${c.referencia || ''} ${c.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${_pkDeCxc(d)} ${c.observaciones || ''}`.toLowerCase()
+  return `${c.numero_recibo || ''} ${_nombreContacto(c.contact_id)}${textoAsociado(c.contact_id)} ${c.referencia || ''} ${c.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${_pkDeCxc(d)} ${c.observaciones || ''}`.toLowerCase()
 }
 
 function _montarBuscadorCobros() {
@@ -1338,10 +1343,10 @@ window.filtrarCobrosRecientes = function() {
   window.actualizarSelCobros()   // el re-render borra las marcas: resetea el contador y el botón
 }
 
-import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=48'
-import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=48'
-import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=48'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=48'
+import { buscarDuplicados, pintarDuplicados, sincronizarObservacion, conRetardo } from './cobranzas/dup-check.js?v=67'
+import { esRefacturableSync, precargarRefacturables } from './cobranzas/refacturar.js?v=67'
+import { construirCarteraCxC } from './cobranzas/cartera-cxc.js?v=67'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from './animaciones/cargador.js?v=67'
 
 // ── Selección y borrado masivo de cobros (2026-12-11) ───────────────────────
 // "Eliminar" y "Deshacer" son lo MISMO: un cobro suelto se revierte y se
@@ -1590,7 +1595,7 @@ function _testFiltroCxP(c, key) {
 }
 
 function _textoBusquedaCxP(c) {
-  return `${_nombreContacto(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)} ${c.observaciones || ''}`.toLowerCase()
+  return `${_nombreContacto(c.contact_id)}${textoAsociado(c.contact_id)} ${c.tipo_comprobante || ''} ${c.serie || ''} ${numComp(c.numero_comprobante)} ${c.observaciones || ''}`.toLowerCase()
 }
 
 function _montarBuscadorCxP() {
@@ -1952,7 +1957,10 @@ window.registrarPagoProveedor = async function() {
       cxp_id: cxpId, compra_id: cxp.compra_id, contact_id: cxp.contact_id,
       fecha, monto, moneda, tipo_cambio: tipoCambio,
       medio_pago: medioPago, referencia: referencia || null,
-      banco_id: bancoId ? parseInt(bancoId) : null
+      banco_id: bancoId ? parseInt(bancoId) : null,
+      // Residuo al liquidar + cuenta destino (SQL 248), igual que en cobros.
+      diferencia_cambio: _difCP('pago').monto,
+      cuenta_ajuste: _difCP('pago').cuenta
     })
 
     if (pago?.id) {
@@ -2040,7 +2048,7 @@ function _testFiltroPago(p, key) {
 
 function _textoBusquedaPago(p) {
   const d = _cxpList.find(x => x.id === p.cxp_id)
-  return `${_nombreContacto(p.contact_id)} ${p.referencia || ''} ${p.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${p.observaciones || ''}`.toLowerCase()
+  return `${_nombreContacto(p.contact_id)}${textoAsociado(p.contact_id)} ${p.referencia || ''} ${p.medio_pago || ''} ${d ? _descDocCP(d) : ''} ${p.observaciones || ''}`.toLowerCase()
 }
 
 function _montarBuscadorPagos() {
@@ -3305,7 +3313,7 @@ function _testFiltroLetra(l, key) {
 }
 
 function _textoBusquedaLetra(l) {
-  return `${l.numero_letra || ''} ${_nombreContacto(l.contact_id)} ${_letComprobante(l)} ${l.banco_id ? (_bancosMap[l.banco_id]?.nombre || '') : ''} ${l.estado || ''} ${l.moneda || ''} ${l.monto ?? ''} ${l.numero_operacion || ''} ${l.observaciones || ''}`.toLowerCase()
+  return `${l.numero_letra || ''} ${_nombreContacto(l.contact_id)}${textoAsociado(l.contact_id)} ${_letComprobante(l)} ${l.banco_id ? (_bancosMap[l.banco_id]?.nombre || '') : ''} ${l.estado || ''} ${l.moneda || ''} ${l.monto ?? ''} ${l.numero_operacion || ''} ${l.observaciones || ''}`.toLowerCase()
 }
 
 function _montarBuscadorLetras() {
@@ -3572,11 +3580,13 @@ window.onCambiarTipoLetra = function () {
     const docs = [...porDoc.entries()].map(([docId, e]) => {
       const cab = tipo === 'emitida' ? _cxcList.find(c => c.id === docId) : _cxpList.find(c => c.id === docId)
       if (!cab || cab.estado === 'anulado') return null
-      const label = `${_nombreContacto(cab.contact_id)} — ${_descDocCP(cab)} — ${e.n} cuota(s) — Saldo ${formatNumber(e.saldo)} ${cab.moneda || 'PEN'}`
-      return { id: `doc:${docId}`, label, saldo: e.saldo, n: e.n, contactId: cab.contact_id || '', moneda: cab.moneda || 'PEN', tipoCambio: cab.tipo_cambio || 1 }
+      const titulo = _nombreContacto(cab.contact_id)
+      const sub = `${_descDocCP(cab)} · ${e.n} cuota(s) · Saldo ${formatNumber(e.saldo)} ${cab.moneda || 'PEN'}`
+      return { id: `doc:${docId}`, titulo, sub, label: `${titulo} — ${sub}`, saldo: e.saldo, n: e.n,
+               contactId: cab.contact_id || '', moneda: cab.moneda || 'PEN', tipoCambio: cab.tipo_cambio || 1 }
     }).filter(Boolean).sort((a, b) => a.label.localeCompare(b.label))
     sel.innerHTML = '<option value="">-- Selecciona --</option>' + docs.map(o =>
-      `<option value="${o.id}" data-saldo="${o.saldo}" data-ncuotas="${o.n}" data-contact="${o.contactId}" data-moneda="${o.moneda}" data-tc="${o.tipoCambio}">${_esc(o.label)}</option>`
+      `<option value="${o.id}" data-saldo="${o.saldo}" data-ncuotas="${o.n}" data-contact="${o.contactId}" data-moneda="${o.moneda}" data-tc="${o.tipoCambio}" data-titulo="${_esc(o.titulo)}" data-sub="${_esc(o.sub)}">${_esc(o.label)}</option>`
     ).join('')
     refrescarBuscador('letCuota')
     _letFilas = []; _letPintar()
@@ -3584,20 +3594,37 @@ window.onCambiarTipoLetra = function () {
     document.getElementById('letCuotaAviso').textContent = docs.length ? '' : 'No hay documentos con saldo pendiente para este tipo.'
     return
   }
+  // Una cuota sin su cabecera es de OTRA empresa: cuotas_cobrar y cuotas_pagar
+  // no tienen empresa_id, así que el wrapper de `from` no las filtra y llegan
+  // las de todo el tenant; las cabeceras sí se filtran. Sin este descarte
+  // salían como "ID undefined — - — Cuota 1".
+  const _cabDe = q => tipo === 'emitida'
+    ? _cxcList.find(c => c.id === q.cxc_id)
+    : _cxpList.find(c => c.id === q.cxp_id)
+
   const opciones = fuente
-    .filter(q => saldoCuota(q) > 0.01 && q.estado !== 'anulado' && _saldoDocDeCuota(tipo, q) > 0.01)
+    .filter(q => saldoCuota(q) > 0.01 && q.estado !== 'anulado'
+              && _saldoDocDeCuota(tipo, q) > 0.01 && !!_cabDe(q))
     .map(q => {
-      const cabecera = tipo === 'emitida'
-        ? _cxcList.find(c => c.id === q.cxc_id)
-        : _cxpList.find(c => c.id === q.cxp_id)
+      const cabecera = _cabDe(q)
       const saldo = Math.min(saldoCuota(q), _saldoDocDeCuota(tipo, q))
-      const label = `${_nombreContacto(cabecera?.contact_id)} — ${cabecera?.tipo_comprobante || ''} ${cabecera?.serie || ''}-${numComp(cabecera?.numero_comprobante)} — Cuota ${q.numero_cuota} — Saldo ${formatNumber(saldo)} ${cabecera?.moneda || 'PEN'}`
-      return { id: q.id, label, saldo, contactId: cabecera?.contact_id || '', moneda: cabecera?.moneda || 'PEN', tipoCambio: cabecera?.tipo_cambio || 1 }
+      const mon = cabecera?.moneda || 'PEN'
+      // Dos líneas: el cliente manda, el resto es detalle. En una sola línea
+      // el saldo quedaba cortado por los puntos suspensivos.
+      const titulo = _nombreContacto(cabecera?.contact_id)
+      const sub = [
+        `${cabecera?.tipo_comprobante || ''} ${cabecera?.serie || ''}-${numComp(cabecera?.numero_comprobante)}`.trim(),
+        `Cuota ${q.numero_cuota}`,
+        q.fecha_vencimiento ? `vence ${fechaDMY(q.fecha_vencimiento)}` : '',
+        `Saldo ${formatNumber(saldo)} ${mon}`
+      ].filter(Boolean).join(' · ')
+      return { id: q.id, titulo, sub, label: `${titulo} — ${sub}`, saldo,
+               contactId: cabecera?.contact_id || '', moneda: mon, tipoCambio: cabecera?.tipo_cambio || 1 }
     })
     .sort((a, b) => a.label.localeCompare(b.label))
 
   sel.innerHTML = '<option value="">-- Selecciona --</option>' + opciones.map(o =>
-    `<option value="${o.id}" data-saldo="${o.saldo}" data-contact="${o.contactId}" data-moneda="${o.moneda}" data-tc="${o.tipoCambio}">${_esc(o.label)}</option>`
+    `<option value="${o.id}" data-saldo="${o.saldo}" data-contact="${o.contactId}" data-moneda="${o.moneda}" data-tc="${o.tipoCambio}" data-titulo="${_esc(o.titulo)}" data-sub="${_esc(o.sub)}">${_esc(o.label)}</option>`
   ).join('')
   refrescarBuscador('letCuota')
 
@@ -4239,7 +4266,7 @@ const _descDocCP = d => `${d?.tipo_comprobante || ''} ${d?.serie || ''}-${numCom
 // Para reactivar: poner true.
 // ============================================================================
 // El interruptor vive en config-asientos-auto.js junto con los demás.
-import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=48'
+import { ASIENTOS_AUTO_COBRANZAS_ACTIVO } from './config-asientos-auto.js?v=67'
 const ASIENTOS_COBRANZAS = ASIENTOS_AUTO_COBRANZAS_ACTIVO
 
 // ============================================================================
@@ -4270,7 +4297,7 @@ async function _aplicarEfectosCobro(cobro, cxc, opts = {}) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoCobroCliente, del motor de plantillas).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=48')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=67')
     const r = await contabilizarDocumento({
       origenTipo: 'cobro', origenId: cobro.id,
       doc: { ...cobro, moneda: cxc.moneda || cobro.moneda || 'PEN', contact_id: cxc.contact_id },
@@ -4313,7 +4340,7 @@ async function _aplicarEfectosPago(pago, cxp) {
   let asientoId = null
   // Motor C1 (reemplaza a generarAsientoPagoProveedor).
   {
-    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=48')
+    const { contabilizarDocumento } = await import('./contabilidad/motor-asientos.js?v=67')
     const r = await contabilizarDocumento({
       origenTipo: 'pago_proveedor', origenId: pago.id,
       doc: { ...pago, moneda: cxp.moneda || pago.moneda || 'PEN', contact_id: cxp.contact_id },
@@ -6480,7 +6507,7 @@ async function _movDeLetra(l) {
 
 async function _numeroAsiento(asId) {
   if (!asId) return '—'
-  const { supabase } = await import('./supabase-client.js?v=48')
+  const { supabase } = await import('./supabase-client.js?v=67')
   const { data } = await supabase.from('journal_entries').select('numero_asiento').eq('id', asId).maybeSingle()
   return data?.numero_asiento || `#${asId}`
 }
@@ -6496,8 +6523,19 @@ window.verDetalleLetra = async function (id) {
     const abierta = _letraAbierta(l)
     const mon = l.moneda || 'PEN'
     const sinAbonos = _n(l.monto_pagado) <= 0
-    let abonos = [], refinOrigen = null, refinCierre = null
+    let abonos = [], refinOrigen = null, refinCierre = null, refact = null
     try { abonos = await _abonosDeLetra(id) } catch (_) {}
+    // Refacturación (SQL 214): la letra se canjeó por una factura nueva. El
+    // monto canjeado vive dentro de monto_pagado, así que sin este bloque el
+    // modal dice "PAGADO 3,723" sin explicar de dónde salió (2026-12-31).
+    try {
+      const ori = await _sb(supabase.from('refacturacion_origen').select('*').eq('letra_id', id))
+      if (ori?.length) {
+        const cab = await _sb(supabase.from('refacturaciones').select('*').in('id', ori.map(o => o.refacturacion_id)))
+        const vtas = cab.length ? await _sb(supabase.from('ventas').select('id, numero, serie, correlativo, total, moneda, fecha_emision, estado').in('id', cab.map(c => c.venta_id).filter(Boolean))) : []
+        refact = { ori, cab, vtaPorId: new Map(vtas.map(v => [v.id, v])) }
+      }
+    } catch (e) { console.warn('detalle refacturación:', e.message) }
     try {
       if (l.refinanciacion_id) {
         const [ref, ori, hermanas] = await Promise.all([
@@ -6565,6 +6603,15 @@ window.verDetalleLetra = async function (id) {
         ${fila('Banco', _esc(l.banco_id ? (_bancosMap[l.banco_id]?.nombre || l.banco_id) : '—'))}
         ${mon === 'USD' ? fila('T.C. de la letra', parseFloat(l.tipo_cambio || 1).toFixed(4)) : ''}
         ${fila(l.refinanciacion_id ? 'Asiento de refinanciación' : 'Asiento de canje', asCanje)}
+        ${refact ? fila('Desglose de «Pagado»', (() => {
+          // "PAGADO" incluye el saldo canjeado, que NO es plata que entró.
+          // Separarlo evita que alguien lea 3,723 cobrados cuando solo
+          // ingresaron 2,881.84 (2026-12-31).
+          const canje = refact.ori.reduce((t, o) => t + _n(o.monto_refacturado), 0)
+          const real = _n(_n(l.monto_pagado) - canje)
+          return `Cobrado en efectivo/banco: <b>${_fm(real, mon)}</b><br>
+                  <span style="color:var(--text-secondary);">Canjeado por refacturación: ${_fm(canje, mon)} — no ingresó dinero</span>`
+        })()) : ''}
         ${fila('Observaciones', _esc(l.observaciones || '—'))}
         ${fila('📎 Archivos adjuntos', _htmlAdjuntos('letra', id, adjLetra, false))}
       </table>
@@ -6578,6 +6625,24 @@ window.verDetalleLetra = async function (id) {
         </div>` : ''}
       ${refinCierre ? `<h4 style="margin:16px 0 6px;">🔗 ${refinCierre.ref.modalidad === 'renovacion' ? 'Renovada' : 'Unificada'} en #${refinCierre.ref.id} (${fechaDMY(refinCierre.ref.fecha)})</h4>
         <div style="font-size:0.85rem;">Letras nuevas: ${listaLetras(refinCierre.nuevas)}</div>` : ''}
+
+      ${refact ? refact.ori.map(o => {
+        const c = refact.cab.find(x => x.id === o.refacturacion_id) || {}
+        const v = refact.vtaPorId.get(c.venta_id)
+        const doc = v ? (v.numero || `${v.serie}-${v.correlativo}`) : (c.venta_id ? `venta #${c.venta_id}` : '—')
+        return `<h4 style="margin:16px 0 6px;">🔄 Refacturada en ${_esc(doc)} (${fechaDMY(c.fecha)})</h4>
+        <div style="padding:10px 12px; background:var(--bg-secondary); border-radius:var(--radius-md); border-left:3px solid var(--color-info); font-size:0.85rem; line-height:1.7;">
+          <div>Saldo canjeado: <b>${_fm(o.monto_refacturado, mon)}</b> — no es un cobro: la deuda pasó a ${_esc(doc)}${v ? ` por ${_fm(v.total, v.moneda || mon)}` : ''}.</div>
+          <div style="color:var(--text-secondary);">Antes del canje: saldo ${_fm(o.saldo_previo, mon)} · cobrado ${_fm(o.canjeado_previo, mon)} · estado «${_esc(o.estado_previo || '—')}»</div>
+          ${v ? `<div style="margin-top:4px;">
+            <a href="ventas.html?buscar=${encodeURIComponent(doc)}" target="_blank" rel="noopener">Ver ${_esc(doc)} en Ventas ↗</a>
+            <small style="color:var(--text-secondary);">· ${_esc(v.estado || '')} · ${fechaDMY(v.fecha_emision)}</small></div>` : ''}
+          <div style="margin-top:7px;">
+            <button class="btn btn-small btn-danger" onclick="window.deshacerRefacturacion(${c.id})"
+                    title="Restaura este documento al estado que tenía antes del canje">↩ Deshacer refacturación</button>
+            ${v && v.estado !== 'anulada' ? `<small style="margin-left:7px; color:var(--text-secondary);">Requiere anular ${_esc(doc)} primero.</small>` : ''}
+          </div>
+        </div>` }).join('') : ''}
 
       <h4 style="margin:16px 0 6px;">💵 Abonos ${emitida ? '/ cobros' : '/ pagos'} (${abonos.length})</h4>
       ${abonos.length ? tabla(
@@ -7105,6 +7170,38 @@ function _convMoneda(monto, de, a, tc) {
   return de === 'USD' ? monto * t : monto / t
 }
 
+// ── DIFERENCIA AL LIQUIDAR: redondeo vs. diferencia de cambio ───────────────
+// Criterio contable (no cosmético), documentado en assets/sql/248:
+//  • Documento en PEN cobrado/pagado en otra moneda → la partida monetaria está
+//    en la moneda funcional: NO hay exposición cambiaria. El residuo es
+//    REDONDEO DE CONVERSIÓN → 759911 (ingreso) / 659311 (gasto).
+//  • Documento en moneda extranjera → partida monetaria en ME. Si el T.C. de
+//    liquidación difiere del de emisión hay DIFERENCIA DE CAMBIO real
+//    (NIC 21 p.28 / art. 61 LIR) → 776111 (ganancia) / 676111 (pérdida).
+// Devuelve { monto, cuenta, etiqueta } con monto > 0 = ganancia.
+window._difAlLiquidar = function (monDoc, montoRecibido, monedaMov, tc, montoAplicado, tipo = 'cobro') {
+  const movEnDoc = _r2(_convMoneda(montoRecibido, monedaMov, monDoc, tc))
+  // Convención única: + = GANANCIA.
+  //   COBRO: entra más de lo que cancela  → ganancia → (movimiento - aplicado)
+  //   PAGO:  sale menos de lo que cancela → ganancia → (aplicado - movimiento)
+  // Sin este giro, pagar de más se registraría como ingreso.
+  const dif = tipo === 'pago'
+    ? _r2(_r2(montoAplicado) - movEnDoc)
+    : _r2(movEnDoc - _r2(montoAplicado))
+  if (!dif) return { monto: 0, cuenta: null, etiqueta: '' }
+  const esME = String(monDoc || 'PEN').toUpperCase() !== 'PEN'
+  const cuenta = esME
+    ? (dif > 0 ? '776111' : '676111')
+    : (dif > 0 ? '759911' : '659311')
+  return {
+    monto: dif,
+    cuenta,
+    etiqueta: esME
+      ? (dif > 0 ? 'Ganancia por diferencia de cambio' : 'Pérdida por diferencia de cambio')
+      : (dif > 0 ? 'Redondeo de conversión (ingreso)' : 'Redondeo de conversión (gasto)')
+  }
+}
+
 const _CP_IDS = {
   cobro: { sel: 'cobroSelectCxC', banco: 'cobroBanco', moneda: 'cobroMonedaCobro', tc: 'cobroTipoCambio', tcGroup: 'cobroTCGroup',
            mov: 'cobroMontoRecibido', apl: 'cobroMonto', aplGroup: 'cobroAplicadoGroup', lblMov: 'cobroLblRecibido', lblApl: 'cobroLblAplicado',
@@ -7136,17 +7233,12 @@ window._cpRecalc = function (tipo, origen) {
   const monMov = $(k.moneda).value || monDoc
   const distinta = monMov !== monDoc
 
-  // Editar el importe recibido/pagado recalcula el T.C. (el importe aplicado a
-  // la factura se mantiene): T.C. = soles ÷ dólares. Así los 3 campos quedan
-  // ligados en ambos sentidos — T.C. o aplicado → recalcula el recibido;
-  // recibido → recalcula el T.C. Si aún no hay importe aplicado, se usa el T.C.
-  const aplPrevio = parseFloat($(k.apl).value) || 0
-  const movNuevo  = parseFloat($(k.mov).value) || 0
-  if (origen === 'recibido' && distinta && aplPrevio > 0 && movNuevo > 0) {
-    const tcCalc = monMov === 'PEN' ? movNuevo / aplPrevio : aplPrevio / movNuevo
-    $(k.tc).value = tcCalc.toFixed(4)
-    origen = 'tc-calculado'
-  }
+  // 2027-01-01 — EL T.C. MANDA (antes se despejaba para que cuadrara exacto).
+  // Despejarlo guardaba un T.C. inventado (3.50299625 en vez de 3.503) y hacía
+  // desaparecer el residuo. El art. 61 de la LIR exige el T.C. publicado por
+  // SBS/SUNAT y la NIC 21 (p.28) exige reconocer ese residuo en resultados.
+  // Ahora: T.C. fijo + importe recibido real → la diferencia se muestra y se
+  // contabiliza. El importe aplicado queda anclado al saldo del documento.
   const tc = parseFloat($(k.tc).value) || 0
 
   $(k.tcGroup).style.visibility = (distinta || monDoc === 'USD' || monMov === 'USD') ? 'visible' : 'hidden'
@@ -7156,9 +7248,12 @@ window._cpRecalc = function (tipo, origen) {
 
   if (distinta && !(tc > 0)) { $(k.resumen).innerHTML = '<span style="grid-column:1/-1; color:var(--color-warning);">Ingresa el tipo de cambio</span>'; return }
 
-  // Recalcular el importe que NO se está digitando
-  if (origen === 'tc-calculado') {
-    // el T.C. ya se derivó de los dos importes: no se toca ninguno
+  // Recalcular el importe que NO se está digitando.
+  // 'recibido' ya NO toca el aplicado cuando las monedas difieren: el aplicado
+  // es lo que cancela la factura y el recibido es el dato real del voucher.
+  // La brecha entre ambos es justamente la diferencia que hay que contabilizar.
+  if (origen === 'recibido' && distinta) {
+    // no se toca el aplicado: el residuo se calcula más abajo
   } else if (origen === 'recibido') {
     $(k.apl).value = $(k.mov).value === '' ? '' : _r2(_convMoneda($(k.mov).value, monMov, monDoc, tc)).toFixed(2)
   } else {
@@ -7172,10 +7267,24 @@ window._cpRecalc = function (tipo, origen) {
   const ret = tipo === 'cobro' && $('cobroAplicarRetencion')?.checked && _cobroRetencionPendiente > 0 ? _retParaCobro(apl, pend) : 0
   const queda = _r2(pend - apl - ret)
   const celda = (lbl, val, color = 'var(--text-primary)') => `<div><div style="font-size:11px; color:var(--text-secondary);">${lbl}</div><div style="font-size:16px; font-weight:600; color:${color};">${val}</div></div>`
+  // Residuo al liquidar: se muestra con su cuenta destino para que se vea
+  // adónde va antes de guardar.
+  const d = distinta && mov > 0 && tc > 0
+    ? window._difAlLiquidar(monDoc, mov, monMov, tc, apl, tipo)
+    : { monto: 0, cuenta: null, etiqueta: '' }
+  $(k.resumen).dataset.dif = d.monto || 0
+  $(k.resumen).dataset.difCuenta = d.cuenta || ''
+
   $(k.resumen).innerHTML = doc
     ? celda(tipo === 'cobro' ? 'Entra al banco' : 'Sale del banco', `${monMov} ${formatNumber(mov)}`)
       + celda('Se aplica a la factura', `${monDoc} ${formatNumber(apl + ret)}${ret ? ` <small style="font-size:11px;">(incl. ret. ${formatNumber(ret)})</small>` : ''}`)
       + celda('Saldo después', `${monDoc} ${formatNumber(queda)}`, queda < -0.01 ? 'var(--color-danger)' : (queda <= 0.01 ? 'var(--color-success)' : 'var(--color-warning)'))
+      + (d.monto
+          ? `<div style="grid-column:1/-1; margin-top:6px; padding:7px 10px; border-radius:var(--radius-md); background:${d.monto > 0 ? 'rgba(16,185,129,.10)' : 'rgba(245,158,11,.10)'}; font-size:0.82rem;">
+               ${d.monto > 0 ? '▲' : '▼'} ${_esc(d.etiqueta)}: <b>${monDoc} ${formatNumber(Math.abs(d.monto))}</b>
+               <span style="color:var(--text-secondary);">→ cuenta ${d.cuenta}</span>
+             </div>`
+          : '')
     : '<span style="grid-column:1/-1; color:var(--text-secondary);">Selecciona el documento</span>'
 }
 
@@ -7317,6 +7426,14 @@ window.quitarAdjunto = async function (entidad, id, adjId) {
  * deriva de los dos importes (recibido ÷ aplicado) con 8 decimales, para que
  * el movimiento bancario reproduzca exacto el importe del voucher.
  */
+/** Lee el residuo que _cpRecalc dejó calculado en el resumen del modal. */
+function _difCP(tipo) {
+  const el = document.getElementById(_CP_IDS[tipo].resumen)
+  const monto = parseFloat(el?.dataset?.dif || 0) || 0
+  const cuenta = el?.dataset?.difCuenta || null
+  return { monto, cuenta: monto ? cuenta : null }
+}
+
 function _tcEfectivoCP(tipo) {
   const k = _CP_IDS[tipo]
   const $ = id => document.getElementById(id)
@@ -7325,19 +7442,48 @@ function _tcEfectivoCP(tipo) {
   const monMov = $(k.moneda).value || monDoc
   const apl = parseFloat($(k.apl).value) || 0
   const mov = parseFloat($(k.mov).value) || 0
-  let tc = parseFloat($(k.tc).value) || parseFloat(doc?.tipo_cambio) || 1
-  if (monMov !== monDoc && apl > 0 && mov > 0) tc = monMov === 'PEN' ? mov / apl : apl / mov
+  // 2027-01-01 — Ya NO se despeja el T.C. a partir de los dos importes.
+  // Despejarlo producía valores como 3.50299625 en vez del 3.503 publicado,
+  // y así el residuo nunca se reconocía. Se guarda el T.C. tal cual se digitó
+  // (el oficial de SBS/SUNAT) y el residuo va a diferencia_cambio.
+  const tc = parseFloat($(k.tc).value) || parseFloat(doc?.tipo_cambio) || 1
   return Math.round(tc * 1e8) / 1e8
 }
 
 /**
  * T.C. por defecto al elegir documento o cambiar la fecha: el de SUNAT del día
- * guardado en caché (sin gastar crédito de Decolecta) con el mismo criterio
- * del documento (cobros → venta, pagos → compra). Si no hay, el T.C. de la
- * factura → mismo día y mismo T.C. = sin diferencia de cambio.
+ * guardado en caché (sin gastar crédito de Decolecta).
+ *
+ * CRITERIO — T.C. VENTA por defecto en cobros y pagos (2027-01-02).
+ *
+ * Son tres momentos distintos y conviene no confundirlos:
+ *   1. EMISIÓN de la factura (nace el IGV) → T.C. VENTA
+ *      (num. 17 art. 5 del Reglamento de la Ley del IGV).
+ *   2. SALDOS AL CIERRE del balance → activo COMPRA, pasivo VENTA
+ *      (art. 34 del Reglamento de la LIR). Esto es para el cierre anual,
+ *      no para cada cobro del día.
+ *   3. CANCELACIÓN (este caso) → se usa el MISMO lado que la emisión.
+ *
+ * Por qué el mismo lado: si se emite al T.C. venta y se cobra al T.C. compra,
+ * aparece una diferencia artificial por el spread (~0.3%) aunque el mercado no
+ * se haya movido — una factura emitida y cobrada el mismo día mostraría
+ * "pérdida". La diferencia de cambio debe nacer del movimiento del mercado
+ * entre dos fechas, no de cruzar los dos lados del spread.
+ *
+ * Configurable en ⚙ Configuración → Cobranzas: `ladoTCCobranza` ('venta' por
+ * defecto, 'normativo' para activo=compra / pasivo=venta).
+ * Si no hay T.C. del día, se usa el de la factura → mismo T.C. = sin diferencia.
  */
-/** Botón "⟳ T.C. del día": consulta la tabla de tipo de cambio con la fecha del cobro/pago
- *  (cobro → venta, pago → compra) y lo aplica. */
+/** Lado del T.C. a usar según el criterio configurado. */
+function _ladoTC(tipo) {
+  let modo = 'venta'
+  try { modo = String(getModuloConfig('cobranzas')?.ladoTCCobranza || 'venta').toLowerCase() } catch (_) {}
+  if (modo === 'normativo') return tipo === 'cobro' ? 'compra' : 'venta'
+  return 'venta'
+}
+
+/** Botón "⟳ T.C. del día": consulta la tabla de tipo de cambio con la fecha del
+ *  cobro/pago y lo aplica, con el lado que manda _ladoTC(). */
 window._consultarTCCP = async function (tipo, btn) {
   const $ = id => document.getElementById(id)
   const fecha = $(tipo === 'cobro' ? 'cobroFecha' : 'pagoFecha')?.value
@@ -7346,14 +7492,15 @@ window._consultarTCCP = async function (tipo, btn) {
   if (btn) { btn.disabled = true; btn.textContent = '⟳ …' }
   try {
     const r = await getTipoCambioDia(fecha, { permitirApi: false })
-    const v = tipo === 'cobro' ? r?.venta : r?.compra
+    const lado = _ladoTC(tipo)
+    const v = lado === 'compra' ? r?.compra : r?.venta
     if (!(v > 0)) { showToast(`No hay T.C. registrado para el ${fechaDMY(fecha)}`, 'warning'); return }
     const inp = $(_CP_IDS[tipo].tc)
     inp.value = v
-    inp.title = `SUNAT ${tipo === 'cobro' ? 'venta' : 'compra'} del ${fechaDMY(fecha)}`
+    inp.title = `SUNAT ${lado} del ${fechaDMY(fecha)} — mismo lado que la emisión`
     window._cpRecalc(tipo, 'tc')
     inp.style.borderColor = 'var(--color-success)'; setTimeout(() => { inp.style.borderColor = '' }, 1200)
-    showToast(`T.C. ${tipo === 'cobro' ? 'venta' : 'compra'} ${fechaDMY(fecha)}: ${v}`, 'success', 2500)
+    showToast(`T.C. ${lado} ${fechaDMY(fecha)}: ${v}`, 'success', 2500)
   } catch (e) { showToast('No se pudo consultar el T.C.: ' + e.message, 'danger') }
   finally { if (btn) { btn.disabled = false; btn.textContent = txt } }
 }
@@ -7652,7 +7799,7 @@ function _initCobroMasivo() {
       if (document.getElementById('tab-letras')?.classList.contains('active')) await window.cargarLetras()
     }
   })
-  convertirVarios([{ id: 'cmCliente', placeholder: 'Escribe el cliente...', sinResultados: 'Sin clientes con deuda pendiente' }])
+  convertirVarios([{ id: 'cmCliente', contactos: true, placeholder: 'Escribe el cliente...', sinResultados: 'Sin clientes con deuda pendiente' }])
 }
 
 // Comprobante de Retención Electrónico (CRE) — retencion-cre.js (SQL 156)
@@ -7671,7 +7818,7 @@ function _initRetencionCRE() {
       if (document.getElementById('tab-retenciones')?.classList.contains('active')) await window.cargarRetenciones()
     }
   })
-  convertirVarios([{ id: 'creCliente', placeholder: 'Escribe el cliente...', sinResultados: 'Sin clientes agentes de retención' }])
+  convertirVarios([{ id: 'creCliente', contactos: true, placeholder: 'Escribe el cliente...', sinResultados: 'Sin clientes agentes de retención' }])
 }
 
 // Ver detalle de un cobro de lote: pinta la sección del lote cuando aparece el contenedor

@@ -2,11 +2,11 @@
 // inventario/importar-traslados.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getItems, getLotes, getAlmacenes, getUbicaciones, getStockUbicaciones, addStockUbicacion, updateStockUbicacion, deleteStockUbicacion, addKardexMovimiento } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=48'
-import { _generarNumeroDocumentoTraslado } from './historial-movimientos.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getItems, getLotes, getAlmacenes, getUbicaciones, getStockUbicaciones, addStockUbicacion, updateStockUbicacion, deleteStockUbicacion, addKardexMovimiento } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { mostrarCarga, actualizarCarga, ocultarCarga } from '../animaciones/index.js?v=67'
+import { _generarNumeroDocumentoTraslado } from './historial-movimientos.js?v=67'
 
 // ============================================================================
 // IMPORTAR TRASLADOS INTERNOS MASIVOS (desde Excel/CSV)

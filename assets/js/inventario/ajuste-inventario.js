@@ -2,15 +2,15 @@
 // inventario/ajuste-inventario.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento, addLote, deleteLote, getMarcas, getPartidas, getSuppliers, ultimoErrorInsert, getKardexById, getKardexByLote, deleteKardexMovimiento, ultimoErrorDelete, obtenerSiguienteNumeroSecuencia, getKardex } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { renderKardex, _fechaDDMMAAAA } from './kardex.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getItems, getLotes, getLoteById, getAlmacenes, getUbicaciones, getStockUbicacionesByLote, addKardexMovimiento, addLote, deleteLote, getMarcas, getPartidas, getSuppliers, ultimoErrorInsert, getKardexById, getKardexByLote, deleteKardexMovimiento, ultimoErrorDelete, obtenerSiguienteNumeroSecuencia, getKardex } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { renderKardex, _fechaDDMMAAAA } from './kardex.js?v=67'
 // Saldos del kardex: simular antes de tocar, y reescribir las fotos despues.
-import { lineaDeTiempo, recalcularSaldosLote } from './saldos-kardex.js?v=48'
-import { supabase as supabaseCli } from '../supabase-client.js?v=48'
-import { _repInvListos } from './reportes.js?v=48'
-import { registrarAuditoria } from '../auditoria-log.js?v=48'
+import { lineaDeTiempo, recalcularSaldosLote } from './saldos-kardex.js?v=67'
+import { supabase as supabaseCli } from '../supabase-client.js?v=67'
+import { _repInvListos } from './reportes.js?v=67'
+import { registrarAuditoria } from '../auditoria-log.js?v=67'
 
 // ============================================================================
 // AJUSTE DE INVENTARIO (KARDEX) — botón que estaba sin implementar
@@ -261,7 +261,7 @@ window.abrirSubmodalLineaAjuste = function (linea = null) {
 function _vincularTCLineaAjuste() {
   const tcNL = document.getElementById('ajusteKardexNLTC')
   if (!tcNL) return
-  import('../shared/tc-fecha.js?v=48').then(({ vincularTCaFecha, tcDelDia }) => {
+  import('../shared/tc-fecha.js?v=67').then(({ vincularTCaFecha, tcDelDia }) => {
     vincularTCaFecha({
       fecha: 'ajusteKardexFecha', tc: 'ajusteKardexNLTC', lado: 'compra',
       cuando: () => (document.getElementById('ajusteKardexNLMoneda')?.value || 'PEN') !== 'PEN'
@@ -660,7 +660,7 @@ window.guardarAjusteKardex = async function () {
 }
 
 function _invalidarCacheInventario() {
-  import('../data-cache.js?v=48').then(({ invalidarVarios }) => {
+  import('../data-cache.js?v=67').then(({ invalidarVarios }) => {
     invalidarVarios(['lotes', 'kardex', 'stock_ubicaciones', 'items'])
   }).catch(() => {})
   Object.keys(_repInvListos).forEach(k => { _repInvListos[k] = false })

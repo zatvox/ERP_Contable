@@ -18,11 +18,11 @@
 //   · Solo se refactura el SALDO: lo ya cobrado se queda en la NV01.
 //   · La guía GN01 no se toca: sigue colgada de su NV01.
 // ============================================================================
-import { S } from './state.js?v=48'
-import { supabase, insert, update, ultimoErrorInsert } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getCuentaCobrarById, updateCuentaCobrar } from '../supabase-data.js?v=48'
-import { showToast, formatNumber } from '../helpers.js?v=48'
+import { S } from './state.js?v=67'
+import { supabase, insert, update, ultimoErrorInsert } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getCuentaCobrarById, updateCuentaCobrar } from '../supabase-data.js?v=67'
+import { showToast, formatNumber } from '../helpers.js?v=67'
 
 const LS = 'zv_refacturar_pendiente'
 const n = v => parseFloat(v) || 0
@@ -89,11 +89,61 @@ function _pintarAviso() {
     av.style.cssText = 'margin:10px 20px 0; padding:9px 12px; border-radius:var(--radius-md); background:rgba(168,85,247,.14); color:#c084fc; font-size:0.85rem; line-height:1.45;'
     cab.after(av)
   }
-  const lista = ctx.docs.map(d => `${d.documento} (${ctx.moneda} ${formatNumber(d.saldo)})`).join(' · ')
-  av.innerHTML = `🔄 <strong>Refacturación</strong> de ${ctx.docs.length} documento(s): ${lista}<br>
-    Tope: <strong>${ctx.moneda} ${formatNumber(ctx.totalOrigen)}</strong> · la fecha no puede ser anterior al ${ctx.fechaMin ? ctx.fechaMin.split('-').reverse().join('/') : '—'}.
-    Al guardar se saldan esos documentos por canje. <strong>No mueve stock</strong>: la guía la emites después como siempre.`
+  const nvs    = ctx.docs.filter(d => d.tipo === 'nv')
+  const letras = ctx.docs.filter(d => d.tipo === 'letra')
+  const suma   = arr => arr.reduce((t, d) => t + n(d.saldo), 0)
+  const mix    = nvs.length && letras.length
+  const parte  = (arr, etq) => arr.length ? `${arr.length} ${etq} (${ctx.moneda} ${formatNumber(suma(arr))})` : ''
+
+  // Cada documento con su saldo: con un combinado de 5-6 orígenes, una línea
+  // corrida no deja verificar nada (2026-12-31).
+  const filas = ctx.docs.slice()
+    .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'nv' ? -1 : 1) || String(a.fecha_emision || '').localeCompare(String(b.fecha_emision || '')))
+    .map(d => `<tr>
+      <td style="padding:1px 10px 1px 0; white-space:nowrap;">${d.tipo === 'letra' ? '📄' : '🧾'} ${d.documento}</td>
+      <td style="padding:1px 0; text-align:right; white-space:nowrap;"><b>${formatNumber(d.saldo)}</b></td>
+    </tr>`).join('')
+
+  av.innerHTML = `
+    <div style="display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; align-items:baseline;">
+      <div><strong>🔄 Refacturación${mix ? ' combinada' : ''}</strong> — ${[parte(nvs, 'NV01'), parte(letras, 'letra(s)')].filter(Boolean).join(' + ')}</div>
+      <div style="text-align:right;">
+        <div style="font-size:0.72rem; opacity:.8; text-transform:uppercase; letter-spacing:.4px;">Monto a cubrir</div>
+        <div style="font-size:1.3rem; font-weight:700; line-height:1.15;">${ctx.moneda} ${formatNumber(ctx.totalOrigen)}</div>
+      </div>
+    </div>
+    <table style="margin:6px 0 4px; border-collapse:collapse; font-size:0.82rem;">${filas}
+      <tr><td style="padding:3px 10px 0 0; border-top:1px solid rgba(192,132,252,.4);">Total combinado</td>
+          <td style="padding:3px 0 0; text-align:right; border-top:1px solid rgba(192,132,252,.4);"><b>${ctx.moneda} ${formatNumber(ctx.totalOrigen)}</b></td></tr>
+    </table>
+    ${ctx.prorrateado ? `<div style="font-size:0.8rem; margin:2px 0 4px; padding:5px 8px; background:rgba(0,0,0,.18); border-radius:5px;">
+      ⚖️ Las líneas se <b>prorratearon</b> de ${formatNumber(ctx.prorrateado.de)} a ${formatNumber(ctx.prorrateado.a)}:
+      el origen se refactura solo en parte. Revisa cantidades y precios antes de guardar.</div>` : ''}
+    <div id="ventaRefactProgreso" style="font-size:0.82rem; margin-bottom:3px;"></div>
+    <div style="font-size:0.8rem; opacity:.9;">La fecha no puede ser anterior al <b>${ctx.fechaMin ? ctx.fechaMin.split('-').reverse().join('/') : '—'}</b>.
+      Al guardar se saldan por canje. <strong>No mueve stock</strong>: la guía la emites después como siempre.</div>`
+  _pintarProgreso()
 }
+
+/**
+ * Cuánto del combinado lleva cubierto la factura que se está armando.
+ * Se repinta solo mientras el usuario agrega líneas: es la forma de saber si
+ * ya llegó al monto o se pasó, sin tener que calcularlo a mano (2026-12-31).
+ */
+function _pintarProgreso() {
+  const ctx = S._refacturacion
+  const el = document.getElementById('ventaRefactProgreso')
+  if (!ctx || !el) return
+  const total = parseFloat(String(document.getElementById('ventaTotalFinal')?.textContent || '0').replace(/,/g, '')) || 0
+  const falta = r2(ctx.totalOrigen - total)
+  if (total <= 0.009) { el.innerHTML = `<span style="opacity:.85;">Aún no hay líneas: falta cubrir ${ctx.moneda} ${formatNumber(ctx.totalOrigen)}.</span>`; return }
+  if (Math.abs(falta) <= 0.01) { el.innerHTML = `<b style="color:#4ade80;">✓ Cubre exactamente el combinado.</b>`; return }
+  if (falta > 0) { el.innerHTML = `Lleva <b>${ctx.moneda} ${formatNumber(total)}</b> · falta <b>${ctx.moneda} ${formatNumber(falta)}</b> <span style="opacity:.8;">(el resto queda pendiente y se puede refacturar luego)</span>`; return }
+  el.innerHTML = `<b style="color:#fca5a5;">Se pasa por ${ctx.moneda} ${formatNumber(Math.abs(falta))}</b> — no se puede guardar: baja el importe o agrega otro documento de origen.`
+}
+
+/** La llama el recálculo de totales de Nueva Venta. */
+export function refrescarProgresoRefacturacion() { _pintarProgreso() }
 
 // ── Validación antes de guardar (la llama guardarNuevaVenta) ────────────────
 export function validarRefacturacion() {
@@ -117,6 +167,35 @@ export function validarRefacturacion() {
  * más nuevo (igual que el cobro masivo): si se refactura menos que el total,
  * lo viejo se cancela primero y el resto queda pendiente en el documento.
  */
+/**
+ * CANDADO (2026-12-31, regla de Luis): **las FFFI no se refacturan, nunca.**
+ * Solo entran NV01 con saldo y letras nacidas de una NV01 — que es justo lo
+ * que devuelve `v_refacturables`.
+ *
+ * La vista ya filtra al elegir, pero este chequeo corre JUSTO ANTES de
+ * escribir: entre abrir el modal y guardar pueden pasar minutos, el documento
+ * pudo cobrarse o canjearse, y el payload viaja por sessionStorage, que es
+ * editable. Una regla prohibida se bloquea donde se escribe, no solo donde se
+ * elige.
+ *
+ * Devuelve { ok, docs, rechazados }.
+ */
+async function _revalidarOrigenes(docs) {
+  const { data, error } = await supabase.from('v_refacturables')
+    .select('tipo, cxc_id, letra_id, saldo, documento')
+  if (error) throw new Error('No se pudo verificar los documentos de origen: ' + error.message)
+  const vivos = new Map((data || []).map(r => [`${r.tipo}:${r.tipo === 'letra' ? r.letra_id : r.cxc_id}`, r]))
+  const ok = [], rechazados = []
+  for (const d of docs) {
+    const k = `${d.tipo}:${d.tipo === 'letra' ? d.letra_id : d.cxc_id}`
+    const v = vivos.get(k)
+    if (!v) { rechazados.push(`${d.documento}: ya no es refacturable (cobrado, canjeado, anulado o no es una NV01)`); continue }
+    // El saldo manda el de la BD, no el que viajó en el payload.
+    ok.push({ ...d, saldo: Math.min(n(d.saldo), n(v.saldo)) })
+  }
+  return { ok, rechazados }
+}
+
 export async function aplicarRefacturacion(venta) {
   const ctx = S._refacturacion
   if (!ctx || !venta?.id) return null
@@ -124,7 +203,13 @@ export async function aplicarRefacturacion(venta) {
   const user = getCurrentUser()
   const totalFact = r2(n(venta.total))
 
-  const orden = [...ctx.docs].sort((a, b) => String(a.fecha_emision || '').localeCompare(String(b.fecha_emision || '')))
+  // Candado: ningún documento se salda sin volver a comprobarlo contra
+  // v_refacturables. Si una FFFI se colara por aquí, saldría rechazada.
+  const { ok: docsOk, rechazados } = await _revalidarOrigenes(ctx.docs)
+  if (rechazados.length) showToast('⚠️ Documentos omitidos — ' + rechazados.join(' · '), 'warning', 12000)
+  if (!docsOk.length) throw new Error('Ninguno de los documentos de origen sigue siendo refacturable. La factura se creó, pero no se canjeó nada.')
+
+  const orden = [...docsOk].sort((a, b) => String(a.fecha_emision || '').localeCompare(String(b.fecha_emision || '')))
   let resta = totalFact
   const aplicados = []
   for (const d of orden) {

@@ -1,25 +1,26 @@
-import { fechaDMY } from '../helpers.js?v=48'
+import { textoAsociado } from '../shared/contacto-asociado.js?v=67'
+import { fechaDMY } from '../helpers.js?v=67'
 // ============================================================================
 // ventas/guias-despacho-lista.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=48'
-import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=48'
-import { registrarColumnas, colStyle } from '../col-menu.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
-import { supabase } from '../supabase-client.js?v=48'
-import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=48'
-import { formatQty } from '../helpers.js?v=48'
-import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { menuAccionesFila } from '../main.js?v=48'
-import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=48'
-import { _invalidarCacheVentas } from './anulacion.js?v=48'
-import '../shared/despacho-viaje.js?v=48'
-import { _esc } from './init.js?v=48'
-import { _guiaEstaVigente } from './ventas-editar.js?v=48'
-import { reduccionDespachoPorNC } from './despacho-nc.js?v=48'
-import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=48'
+import { S } from './state.js?v=67'
+import { badgeEmpresa, textoEmpresa } from '../empresa.js?v=67'
+import { registrarColumnas, colStyle } from '../col-menu.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=67'
+import { supabase } from '../supabase-client.js?v=67'
+import { getAlmacenes, getUbicaciones } from '../supabase-data.js?v=67'
+import { formatQty } from '../helpers.js?v=67'
+import { getCustomers, getLoteById, getVentas, updateVenta, getDetalleVentas, ultimoErrorDelete, getKardexByVenta, deleteKardexMovimiento, getGuiasDespachoVenta, getGuiaDespachoVentaById, deleteGuiaDespachoVenta, getDetalleGuiasDespachoVenta, getDetalleGuiasDespachoVentaByVenta, invalidateGuiasDespachoVentaCache, recalcularLoteDesdeBultos, revertirBultosDeDetalleGuiaDespacho, borrarKardexDeGuiaEstricto } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { menuAccionesFila } from '../main.js?v=67'
+import { estaAnulado, badgeAnulado, ESTILO_FILA_ANULADA } from '../anulacion.js?v=67'
+import { _invalidarCacheVentas } from './anulacion.js?v=67'
+import '../shared/despacho-viaje.js?v=67'
+import { _esc } from './init.js?v=67'
+import { _guiaEstaVigente } from './ventas-editar.js?v=67'
+import { reduccionDespachoPorNC } from './despacho-nc.js?v=67'
+import { _compararValoresOrdenVentas, _devolverAUnaZona, renderVentas } from './ventas-lista.js?v=67'
 
 /** Compara lo despachado (detalle_guias_despacho_venta) contra lo vendido (detalle_ventas) y actualiza ventas.estado_despacho. */
 export async function _recalcularEstadoDespachoVenta(ventaId) {
@@ -280,7 +281,7 @@ function _testFiltroGuia(g, key) {
 }
 
 function _textoBusquedaGuia(g) {
-  return `${g.numero_guia || ''} ${textoEmpresa(g.empresa_id)} ${g.clienteNombre || ''} ${g.ventaNumero || ''} ${g._origen || ''} ${g._destino || ''} ${g.observaciones || ''}`.toLowerCase()
+  return `${g.numero_guia || ''} ${textoEmpresa(g.empresa_id)} ${g.clienteNombre || ''}${textoAsociado(g.contact_id)} ${g.ventaNumero || ''} ${g._origen || ''} ${g._destino || ''} ${g.observaciones || ''}`.toLowerCase()
 }
 
 function _montarBuscadorGuias() {

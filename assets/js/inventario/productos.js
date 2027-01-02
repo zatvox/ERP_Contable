@@ -2,15 +2,15 @@
 // inventario/productos.js — parte de inventario.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { empresaTrabajoCtx } from '../supabase-client.js?v=48'
-import { nombreEmpresa } from '../empresa.js?v=48'
-import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { cargarProductosSelect } from './formularios.js?v=48'
-import { renderLotes } from './lotes.js?v=48'
-import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=48'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { empresaTrabajoCtx } from '../supabase-client.js?v=67'
+import { nombreEmpresa } from '../empresa.js?v=67'
+import { getItems, addItem, updateItem, deleteItem, getItemById, getLotes, getCategorias, getMarcas } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { cargarProductosSelect } from './formularios.js?v=67'
+import { renderLotes } from './lotes.js?v=67'
+import { montarBuscadorOdoo, estadoBuscador, aplicarFiltros } from '../shared/buscador-odoo.js?v=67'
 
 // ============================================================================
 // PRODUCTOS

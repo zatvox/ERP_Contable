@@ -15,8 +15,8 @@
 // filtrada por las empresas activas del chip.
 // ============================================================================
 
-import { query } from '../supabase-client.js?v=48'
-import { formatNumber } from '../helpers.js?v=48'
+import { query } from '../supabase-client.js?v=67'
+import { formatNumber } from '../helpers.js?v=67'
 
 const n2 = v => formatNumber(parseFloat(v) || 0, 2)
 

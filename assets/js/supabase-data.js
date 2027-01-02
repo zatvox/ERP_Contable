@@ -2,7 +2,7 @@
 // SUPABASE-DATA.JS - Gestión de datos con Supabase
 // ============================================================================
 
-import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=48'
+import { supabase, getAll, getById, insert, update, deleteRecord, query, ultimoErrorDelete, ultimoErrorInsert  , empresaTrabajoCtx, fromSinFiltro } from './supabase-client.js?v=67'
 
 // Se re-exporta para que los módulos puedan explicar en pantalla por qué
 // falló un borrado (qué tabla sigue referenciando el registro).
@@ -695,9 +695,13 @@ export async function getAccountByCode(code, empresaId = null) {
   // C0 (SQL 195): el plan de cuentas es POR EMPRESA. El mismo código "1212"
   // existe en las 3 empresas, así que SIEMPRE hay que decir de quién es.
   // Sin empresa explícita se usa la empresa de trabajo del switch.
+  // Si el llamador nombra la empresa, es deliberado: se lee SIN el filtro del
+  // switch. Con from() normal, una empresa no marcada en el switch devuelve 0
+  // filas y el motor concluye que la cuenta "no existe" — cuando sí está.
   const codeStr = String(code).trim()
   const emp = empresaId ?? empresaTrabajoCtx()
-  let q = supabase.from('plan_cuentas').select('*').eq('codigo', codeStr)
+  const tabla = empresaId ? fromSinFiltro('plan_cuentas') : supabase.from('plan_cuentas')
+  let q = tabla.select('*').eq('codigo', codeStr)
   if (emp) q = q.eq('empresa_id', emp)
   const { data, error } = await q.limit(1)
   if (!error && data?.length) return data[0]
@@ -710,9 +714,19 @@ export async function getAccountByCode(code, empresaId = null) {
 export async function getAccountsDeEmpresa(empresaId = null) {
   const emp = empresaId ?? empresaTrabajoCtx()
   if (!emp) return await getAccounts()
-  const { data, error } = await supabase.from('plan_cuentas').select('*').eq('empresa_id', emp)
-  if (error) { console.error('getAccountsDeEmpresa:', error); return [] }
-  return data || []
+  // Misma razón que en getAccountByCode: empresa nombrada = sin filtro de switch.
+  // Y paginado: PostgREST corta en 1.000 y el plan nuevo tiene 3.800+. Sin esto
+  // el buscador de cuentas muestra un cuarto del plan y no avisa de nada.
+  const todo = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await fromSinFiltro('plan_cuentas')
+      .select('*').eq('empresa_id', emp).order('id').range(desde, desde + 999)
+    if (error) { console.error('getAccountsDeEmpresa:', error); return todo }
+    todo.push(...(data || []))
+    if (!data || data.length < 1000) break
+    if (desde > 100000) break
+  }
+  return todo
 }
 
 export async function getAccountsByTipo(tipo) {
@@ -2999,7 +3013,7 @@ export async function generarAsientoVenta(ventaId, userId) {
 //   pago : debe CxP   (USD × T.C. compra) vs  haber banco (USD × T.C. pago)
 // La diferencia va a 776111 (ganancia) o 6761111 (pérdida). Mismo T.C. → nada.
 // Cuentas del módulo Cobranzas, editables en ⚙️ Configuración (2026-10-07).
-import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=48'
+import { getModuloConfig as _cfgModulo } from './config-modulo.js?v=67'
 export function ctaCob(key, porDefecto) {
   try { return String(_cfgModulo('cobranzas')?.[key] || porDefecto || '').trim() || porDefecto } catch (_) { return porDefecto }
 }

@@ -12,8 +12,8 @@
 //   2. volver a escribir las fotos ya corregidas después del cambio.
 // ============================================================================
 
-import { getKardexByLote } from '../supabase-data.js?v=48'
-import { supabase } from '../supabase-client.js?v=48'
+import { getKardexByLote } from '../supabase-data.js?v=67'
+import { supabase } from '../supabase-client.js?v=67'
 
 /** Orden canónico del kardex de un lote: por fecha y, a igual fecha, por id. */
 function _ordenar(movs) {

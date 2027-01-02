@@ -3,8 +3,8 @@
 // Ruta: assets/js/cotizar-web.js
 // ============================================================================
 
-import { initCtx, getCtx, carritoKey, calcularTotalesCarrito, formatCurrency, validarRUC, getClienteByRuc, subirComprobante } from './web-data.js?v=48'
-import { recuperarCarrito, eliminarDelCarrito, procesarCotizacion } from './products-web.js?v=48'
+import { initCtx, getCtx, carritoKey, calcularTotalesCarrito, formatCurrency, validarRUC, getClienteByRuc, subirComprobante } from './web-data.js?v=67'
+import { recuperarCarrito, eliminarDelCarrito, procesarCotizacion } from './products-web.js?v=67'
 
 // ============================================================================
 // ESTADO LOCAL

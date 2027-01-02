@@ -40,6 +40,11 @@ export function convertirEnBuscador(selector, opciones = {}) {
 
   const placeholder = opciones.placeholder || 'Escribe para buscar...'
   const sinResultados = opciones.sinResultados || 'Sin coincidencias'
+  // `contactos: true` → cada opción muestra y hace buscable a su contacto
+  // asociado (contacts.contacto_asociado_id). Es opt-in porque este componente
+  // también se usa para productos, lotes y zonas, donde un id que coincide por
+  // casualidad con un contacto pintaría un subtítulo ajeno (2026-12-31).
+  const esContactos = !!opciones.contactos
 
   // ── Estructura
   const caja = document.createElement('div')
@@ -109,14 +114,21 @@ export function convertirEnBuscador(selector, opciones = {}) {
     limpiar.style.display = texto ? '' : 'none'
   }
 
+  // Nombre de la persona de contacto de ese cliente/proveedor, si la tiene.
+  // El Map lo arma getContacts() en supabase-data.js (window.__asocContactos).
+  function _asociado(valor) {
+    if (!esContactos) return ''
+    try { return window.__asocContactos?.get(String(valor)) || '' } catch (_) { return '' }
+  }
+
   // ── Construir la lista filtrada
   function pintarLista(filtro = '') {
-    const q = filtro.trim().toLowerCase()
+    const q = _normTxt(filtro)
     // Se ignoran las opciones "placeholder" (value vacío): ya está el
     // placeholder del input haciendo ese trabajo.
     const todas = Array.from(select.options).filter(o => o.value !== '')
     visibles = q
-      ? todas.filter(o => (o.textContent + ' ' + (o.dataset.buscar || '')).toLowerCase().includes(q))
+      ? todas.filter(o => _normTxt(`${o.textContent} ${o.dataset.buscar || ''} ${_asociado(o.value)}`).includes(q))
       : todas
 
     lista.innerHTML = ''
@@ -130,7 +142,12 @@ export function convertirEnBuscador(selector, opciones = {}) {
         const item = document.createElement('div')
         item.className = 'bsq-item' + (o.value === select.value ? ' elegido' : '')
         item.dataset.valor = o.value
-        item.innerHTML = _resaltar(o.textContent.trim(), q) + (o.dataset.sub ? ` <small style="color:var(--text-secondary);">${o.dataset.sub}</small>` : '')
+        // El asociado va en su propia línea y más chico: es un dato de apoyo,
+        // no debe competir con la razón social.
+        const asoc = _asociado(o.value)
+        const subs = [o.dataset.sub || '', asoc ? `Contacto: ${_escHtml(asoc)}` : ''].filter(Boolean)
+        item.innerHTML = _resaltar(o.textContent.trim(), q) +
+          (subs.length ? `<div style="font-size:0.72rem; color:var(--text-secondary); line-height:1.25; margin-top:1px;">${subs.join(' · ')}</div>` : '')
         item.addEventListener('mousedown', (e) => { e.preventDefault(); elegir(o.value) })
         item.addEventListener('mouseenter', () => { indiceActivo = i; marcarActivo() })
         lista.appendChild(item)
@@ -201,7 +218,11 @@ export function convertirEnBuscador(selector, opciones = {}) {
     // antes copiaba el ancho exacto y nombres largos (lotes) se cortaban.
     lista.style.minWidth = `${r.width}px`
     lista.style.width = 'max-content'
-    lista.style.maxWidth = `${Math.min(window.innerWidth - r.left - 16, 460)}px`
+    // Con el contacto asociado debajo, 460px apretaba el nombre de la empresa
+    // y la persona en dos líneas cortadas (2026-12-31).
+    const tope = esContactos ? 620 : 460
+    lista.style.minWidth = `${Math.max(r.width, esContactos ? Math.min(r.width + 120, tope) : r.width)}px`
+    lista.style.maxWidth = `${Math.min(window.innerWidth - r.left - 16, tope)}px`
     lista.style.left = `${r.left}px`
     lista.style.top = (espacioAbajo < alto + 10 && r.top > alto + 10)
       ? `${r.top - alto - 3}px`
@@ -261,10 +282,16 @@ export function convertirVarios(defs = []) {
   })
 }
 
+const _escHtml = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
 function _resaltar(texto, q) {
   const seguro = _esc(texto)
   if (!q) return seguro
-  const i = texto.toLowerCase().indexOf(q)
+  // Normalizar el texto entero cambiaría su longitud (NFD descompone las
+  // tildes) y los índices dejarían de calzar. Se normaliza carácter por
+  // carácter, que preserva posiciones (2026-12-31).
+  const plano = [...texto].map(c => c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') || c).join('')
+  const i = plano.length === texto.length ? plano.indexOf(q) : texto.toLowerCase().indexOf(q)
   if (i < 0) return seguro
   return _esc(texto.slice(0, i)) + '<mark>' + _esc(texto.slice(i, i + q.length)) + '</mark>' + _esc(texto.slice(i + q.length))
 }

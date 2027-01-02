@@ -2,24 +2,25 @@
 // ventas/ventas-editar.js — parte de ventas.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { S } from './state.js?v=48'
-import { declararEmpresaModal } from '../empresa.js?v=48'
-import { montarConexiones } from '../shared/detalle-conectado.js?v=48'
-import { getCustomers, getContactsByType, getVentas, getVentaById, updateVenta, getDetalleVentas, updateDetalleVenta, getCuentasCobrarByVenta, updateCuentaCobrar, getCuotasCobrarByCxC, deleteCuotaCobrar, getGuiasDespachoVenta } from '../supabase-data.js?v=48'
-import { showToast, formatNumber } from '../helpers.js?v=48'
-import { estaAnulado } from '../anulacion.js?v=48'
-import { TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=48'
-import { renderEditorCronograma, actualizarCronograma, leerCronograma, cargarCuotasExistentes } from '../cronograma.js?v=48'
-import { _invalidarCacheVentas } from './anulacion.js?v=48'
-import { _poblarSelectClientes, _poblarSelectVendedores, calcLineaIGV, tipoIGVUI, precioUI } from './helpers.js?v=48'
-import { _esc } from './init.js?v=48'
-import { _guardarCuotasDeCxC } from './venta-nueva.js?v=48'
-import { _ventasListaEnriquecida, renderVentas } from './ventas-lista.js?v=48'
-import { getSeries, seriesDeTipo, getSerie, siguienteCorrelativo, NOMBRE_TIPO_SERIE, poblarSelectSeries, esClienteDNI } from '../series.js?v=48'
-import { generarNumeroVenta, getContactById } from '../supabase-data.js?v=48'
-import { supabase } from '../supabase-client.js?v=48'
-import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, habilitarSeccion, leerPkDespacho, validarPkDespacho, resolverPkEscrito } from './venta-pk-despacho.js?v=48'
+import { S } from './state.js?v=67'
+import { declararEmpresaModal } from '../empresa.js?v=67'
+import { montarConexiones } from '../shared/detalle-conectado.js?v=67'
+import { getCustomers, getContactsByType, getVentas, getVentaById, updateVenta, getDetalleVentas, updateDetalleVenta, getCuentasCobrarByVenta, updateCuentaCobrar, getCuotasCobrarByCxC, deleteCuotaCobrar, getGuiasDespachoVenta } from '../supabase-data.js?v=67'
+import { showToast, formatNumber } from '../helpers.js?v=67'
+import { estaAnulado } from '../anulacion.js?v=67'
+import { TIPO_NC, TIPO_ND, esNota, nombreTipoComprobante } from '../notas.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from '../buscador-select.js?v=67'
+import { renderEditorCronograma, actualizarCronograma, leerCronograma, cargarCuotasExistentes } from '../cronograma.js?v=67'
+import { _invalidarCacheVentas } from './anulacion.js?v=67'
+import { getTipoCambioDia } from '../sunat-api.js?v=67'
+import { _poblarSelectClientes, _poblarSelectVendedores, calcLineaIGV, tipoIGVUI, precioUI } from './helpers.js?v=67'
+import { _esc } from './init.js?v=67'
+import { _guardarCuotasDeCxC } from './venta-nueva.js?v=67'
+import { _ventasListaEnriquecida, renderVentas } from './ventas-lista.js?v=67'
+import { getSeries, seriesDeTipo, getSerie, siguienteCorrelativo, NOMBRE_TIPO_SERIE, poblarSelectSeries, esClienteDNI } from '../series.js?v=67'
+import { generarNumeroVenta, getContactById } from '../supabase-data.js?v=67'
+import { supabase } from '../supabase-client.js?v=67'
+import { montarSeccionPkDespacho, cargarPKsCliente, modoPKFijo, setDespacho, habilitarSeccion, leerPkDespacho, validarPkDespacho, resolverPkEscrito } from './venta-pk-despacho.js?v=67'
 
 // ─── Editar Venta (solo cabecera: no se tocan líneas/stock ya descontado) ────
 
@@ -527,7 +528,44 @@ window.onCambiarFechaEmisionEdicion = function () {
   const per = document.getElementById('evPeriodo')
   if (per && per.readOnly) { per.value = fecha.slice(0, 7); per.dataset.valorAutomatico = per.value }
   if (!_evContexto?.bloqueos.cronograma) actualizarCronograma('ev-cronograma', { fechaEmision: fecha })
+  _autoTCEdicion()
 }
+
+/**
+ * Autocompleta el T.C. con el de SUNAT de la fecha de emisión (lado VENTA: la
+ * factura lleva IGV — num. 17 art. 5 del Reglamento de la Ley del IGV).
+ * Queda EDITABLE: solo se sobreescribe si el usuario no lo tocó a mano, lo que
+ * se marca con data-manual al escribir en el campo.
+ * 2027-01-02: antes Ventas nunca consultaba el T.C., así que las ventas en USD
+ * quedaban con el valor que trajera el importador. De ahí salió el 3.757 de
+ * FFFI-11, que no corresponde al 29/06/2026 (venta real: 3.415).
+ */
+async function _autoTCEdicion() {
+  const inp = document.getElementById('evTipoCambio')
+  const fecha = document.getElementById('evFechaEmision')?.value
+  const moneda = document.getElementById('evMoneda')?.value
+  if (!inp || !fecha) return
+  if (inp.dataset.manual === '1') return            // el usuario lo fijó a mano
+  if (String(moneda || 'PEN').toUpperCase() === 'PEN') return
+  try {
+    const r = await getTipoCambioDia(fecha, { permitirApi: false })
+    const v = parseFloat(r?.venta)
+    if (!(v > 0)) {
+      inp.title = `Sin T.C. registrado para esa fecha — escríbelo a mano`
+      return
+    }
+    inp.value = v
+    inp.title = `SUNAT venta del ${fecha} (IGV)`
+    inp.style.borderColor = 'var(--color-success)'
+    setTimeout(() => { inp.style.borderColor = '' }, 1200)
+    inp.dispatchEvent(new Event('change', { bubbles: true }))
+  } catch (_) { /* sin T.C. en caché: se deja el que haya */ }
+}
+
+// Escribir a mano en el T.C. lo marca como manual y deja de autocompletarse.
+document.addEventListener('input', e => {
+  if (e.target?.id === 'evTipoCambio') e.target.dataset.manual = '1'
+}, true)
 
 window.onCambiarMonedaEdicion = function () {
   const moneda = document.getElementById('evMoneda')?.value
@@ -542,6 +580,8 @@ window.onCambiarMonedaEdicion = function () {
   const selCli = document.getElementById('evContactId')
   if (selCli) selCli.disabled = !!_evContexto?.bloqueos.cliente
   if (aviso) aviso.textContent = _evContexto?.bloqueos.cliente ? 'Bloqueado: la venta ya tiene cobros o notas.' : ''
+  // Al pasar a moneda extranjera se trae el T.C. del día de la emisión.
+  if (String(moneda || 'PEN').toUpperCase() !== 'PEN') _autoTCEdicion()
 }
 
 /** Cambio Factura ↔ Boleta en Editar: si la serie actual no es del nuevo

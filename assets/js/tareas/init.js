@@ -1,8 +1,8 @@
 // init.js — arranque de tareas.html (usa el cliente y el contexto multiempresa reales del ERP).
-import { supabase, esperarContextoEmpresa, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { setClient } from './tareas-data.js?v=48'
-import { iniciar } from './tareas-ui.js?v=48'
+import { supabase, esperarContextoEmpresa, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { setClient } from './tareas-data.js?v=67'
+import { iniciar } from './tareas-ui.js?v=67'
 
 async function esperarUsuario() { for (let i = 0; i < 40 && !getCurrentUser(); i++) await new Promise(r => setTimeout(r, 150)); return getCurrentUser() }
 

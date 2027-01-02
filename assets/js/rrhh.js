@@ -12,17 +12,17 @@
 // Ningún porcentaje legal está en el código: viven en rrhh_parametros / rrhh_afp.
 // Todo el módulo es solo admin por ahora; cada tab declara su rol en data-rol.
 // ============================================================================
-import { supabase, insert, update, deleteRecord, fromSinFiltro, esperarContextoEmpresa } from './supabase-client.js?v=48'
-import { getCurrentUser } from './auth-supabase.js?v=48'
-import { getContacts, tiposDeContacto, updateContact, addContact } from './supabase-data.js?v=48'
-import { showToast, fechaDMY } from './helpers.js?v=48'
-import { initModuleNavDropdowns } from './main.js?v=48'
-import { empresasDisponibles, empresaTrabajo, badgeEmpresa } from './empresa.js?v=48'
-import { montarTabla, confirmarPequeno, esc as _esc } from './rrhh/tabla.js?v=48'
-import { montarSelectorCargos } from './rrhh/cargos.js?v=48'
-import { abrirModalMarcar } from './shared/asistencia-boton.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from './buscador-select.js?v=48'
-import './usuarios.js?v=48'
+import { supabase, insert, update, deleteRecord, fromSinFiltro, esperarContextoEmpresa } from './supabase-client.js?v=67'
+import { getCurrentUser } from './auth-supabase.js?v=67'
+import { getContacts, tiposDeContacto, updateContact, addContact } from './supabase-data.js?v=67'
+import { showToast, fechaDMY } from './helpers.js?v=67'
+import { initModuleNavDropdowns } from './main.js?v=67'
+import { empresasDisponibles, empresaTrabajo, badgeEmpresa } from './empresa.js?v=67'
+import { montarTabla, confirmarPequeno, esc as _esc } from './rrhh/tabla.js?v=67'
+import { montarSelectorCargos } from './rrhh/cargos.js?v=67'
+import { abrirModalMarcar } from './shared/asistencia-boton.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from './buscador-select.js?v=67'
+import './usuarios.js?v=67'
 
 const $ = id => document.getElementById(id)
 const _money = n => 'S/ ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -217,7 +217,7 @@ function _llenarSelects() {
   sel('empAfp', '<option value="">—</option>' + _afps.map(a => `<option value="${a.id}">${_esc(a.nombre)} (flujo ${a.comision_flujo_pct}%)</option>`).join(''))
   const cargos = [...new Set(_empleados.flatMap(e => String(e.cargo || '').split(',').map(x => x.trim()).filter(Boolean)))]
   montarSelectorCargos('empCargo', cargos)
-  const bp = convertirEnBuscador('empContacto', { placeholder: 'Escribe el nombre o documento…', sinResultados: 'Ninguna persona coincide', alCrearNuevo: { label: 'Crear persona nueva', onClick: () => window.empNuevaPersona() } })
+  const bp = convertirEnBuscador('empContacto', { contactos: true, placeholder: 'Escribe el nombre o documento…', sinResultados: 'Ninguna persona coincide', alCrearNuevo: { label: 'Crear persona nueva', onClick: () => window.empNuevaPersona() } })
   refrescarBuscador('empContacto')
 }
 function _llenarUsuarios(actualId) {
@@ -489,7 +489,7 @@ window.empResumen = function () {
 }
 
 window.empNuevaPersona = async function () {
-  const { abrirModalContacto } = await import('./shared/contacto-modal.js?v=48')
+  const { abrirModalContacto } = await import('./shared/contacto-modal.js?v=67')
   const alGuardar = async ev => {
     window.removeEventListener('contacto-guardado', alGuardar)
     _contactos = await getContacts(true)

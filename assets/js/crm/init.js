@@ -1,10 +1,10 @@
 // CAPA 3 · FLUJO — pestañas, estado y eventos del módulo CRM.
-import { showToast } from '../helpers.js?v=48'
-import { initModuleNavDropdowns } from '../main.js?v=48'
-import { empresaTrabajo, contextoEmpresaListo } from '../empresa.js?v=48'
-import { empresasActivasCtx, supabase } from '../supabase-client.js?v=48'
-import * as D from './crm-data.js?v=48'
-import * as U from './crm-ui.js?v=48'
+import { showToast } from '../helpers.js?v=67'
+import { initModuleNavDropdowns } from '../main.js?v=67'
+import { empresaTrabajo, contextoEmpresaListo } from '../empresa.js?v=67'
+import { empresasActivasCtx, supabase } from '../supabase-client.js?v=67'
+import * as D from './crm-data.js?v=67'
+import * as U from './crm-ui.js?v=67'
 
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -270,7 +270,7 @@ async function tMapa() {
   abrirFilas(v)
   try {
     if (!ent) throw new Error('Corre el SQL 140 para activar el mapa.')
-    const { renderMapaEntregas } = await import('./mapa-entregas.js?v=48')
+    const { renderMapaEntregas } = await import('./mapa-entregas.js?v=67')
     await renderMapaEntregas(document.getElementById('mp-card'), { rows: ent, dias: DIAS, empresas: orgs.map(([id, o]) => ({ id, codigo: o && o.empresa_codigo, color: o && o.empresa_color })), origenes: Object.fromEntries(orgs.map(([e, o]) => [e, o || {}])), alRefrescar: () => tMapa() })
   } catch (e) { document.getElementById('mp-card').innerHTML = U.err(e.message) }
 }
@@ -278,7 +278,7 @@ async function tMapa() {
 // ---------- DOCUMENTOS (Orden de Producción · Solicitud de Línea de Crédito) ----------
 async function tDoc() {
   const v = vista('doc'); v.innerHTML = U.skel()
-  const { renderDocumentos } = await import('./documentos-formato.js?v=48')
+  const { renderDocumentos } = await import('./documentos-formato.js?v=67')
   await renderDocumentos(v, { emp })
 }
 

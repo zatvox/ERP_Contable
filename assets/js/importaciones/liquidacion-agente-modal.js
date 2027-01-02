@@ -10,17 +10,17 @@
 // importacion_costos.liquidacion_agente_id.
 // Uso: window.abrirLiquidacionAgente() · bloque de la hoja: window.renderEtapa4Liquidacion()
 // ============================================================================
-import { query, insert, update, deleteRecord, ultimoErrorInsert, ultimoErrorDelete, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=48'
-import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=48'
-import { declararEmpresaModal } from '../empresa.js?v=48'
-import { getTipoCambioDia } from '../sunat-api.js?v=48'
-import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../supabase-data.js?v=48'
-import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=48'
-import { abrirModalContacto } from '../shared/contacto-modal.js?v=48'
-import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=48'
-import './gasto-factura.js?v=48'
+import { query, insert, update, deleteRecord, ultimoErrorInsert, ultimoErrorDelete, esperarContextoEmpresa, supabase } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { showToast, formatNumber, fechaDMY } from '../helpers.js?v=67'
+import { aplicarModoVerEditar } from '../shared/ver-editar.js?v=67'
+import { declararEmpresaModal } from '../empresa.js?v=67'
+import { getTipoCambioDia } from '../sunat-api.js?v=67'
+import { subirAdjuntos, getAdjuntos, getContacts, eliminarAdjunto } from '../supabase-data.js?v=67'
+import { convertirEnBuscador, refrescarBuscador } from '../shared/buscador-vivo.js?v=67'
+import { abrirModalContacto } from '../shared/contacto-modal.js?v=67'
+import { CONCEPTOS_COSTO, crearLineaCosto } from './costos-ledger.js?v=67'
+import './gasto-factura.js?v=67'
 
 const $ = id => document.getElementById(id)
 const v = id => ($(id)?.value ?? '').toString().trim()
@@ -662,7 +662,7 @@ function _ponerAgente(valor) {
 function _montarBuscadorAg() {
   const sel = $('laAgente'); if (!sel || sel.dataset.bus) return
   sel.dataset.bus = '1'
-  convertirEnBuscador(sel, { placeholder: 'Escribe el nombre o RUC del agente...', sinResultados: 'Ningún contacto coincide',
+  convertirEnBuscador(sel, { contactos: true, placeholder: 'Escribe el nombre o RUC del agente...', sinResultados: 'Ningún contacto coincide',
     alCrearNuevo: { label: 'Agregar agente (contacto nuevo, con búsqueda por RUC)', onClick: () => { _pendienteAg = true; abrirModalContacto({ roles: ['proveedor'] }) } } })
   sel.addEventListener('change', () => { _textosAgente(); const h = $('laAgHint'); if (h) h.textContent = ''; window.laReclasificar?.() })
 }

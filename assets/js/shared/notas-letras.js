@@ -30,9 +30,9 @@
 //                                / H 12131 Letras por cobrar  (asientoNCaLetras)
 //     La NC en sí (Ventas):      D 70x + D 40111 / H 1212 (registro de ventas)
 // ============================================================================
-import { supabase } from '../supabase-client.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { crearAsientoMultiME, ctaCob } from '../supabase-data.js?v=48'
+import { supabase } from '../supabase-client.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { crearAsientoMultiME, ctaCob } from '../supabase-data.js?v=67'
 
 // Mismo interruptor que ASIENTOS_COBRANZAS (cobranzas.js). NO activar por separado.
 export const ASIENTOS_NOTAS_LETRAS = false

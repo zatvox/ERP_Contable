@@ -17,10 +17,10 @@
 // · Solo asientos confirmados (los reversados y sus reversiones se ocultan);
 //   hay casilla para incluirlos cuando se está auditando.
 // ============================================================================
-import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=48'
-import { empresaById, empresasDisponibles } from '../empresa.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=48'
+import { supabase, empresasActivasCtx, empresaTrabajoCtx } from '../supabase-client.js?v=67'
+import { empresaById, empresasDisponibles } from '../empresa.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { filtrosVivos, cssFiltrosVivos } from './filtros-vivos.js?v=67'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
 const n   = x => parseFloat(x) || 0
@@ -54,11 +54,15 @@ async function _traerRemoto({ hasta, empresas, incluirReversados }) {
   // Se trae TODO hasta la fecha final: lo anterior al período arma el balance
   // inicial y lo del período arma el detalle. Una sola consulta, no dos.
   let q = supabase.from('v_libro_mayor')
-    .select('empresa_id,fecha,numero_asiento,descripcion,glosa_linea,cuenta_codigo,cuenta_nombre,contacto,debe,haber,moneda,importe_original,status,referencia_doc')
+    .select('empresa_id,fecha,numero_asiento,descripcion,glosa_linea,cuenta_codigo,cuenta_nombre,contacto,debe,haber,moneda,importe_original,status,referencia_doc,asiento_origen_id,subdiario')
     .lte('fecha', hasta)
     .order('cuenta_codigo').order('fecha').order('numero_asiento')
   if (empresas?.length) q = q.in('empresa_id', empresas)
-  if (!incluirReversados) q = q.eq('status', 'confirmado')
+  // Una reversión solo tiene sentido al lado de su original: o entran las dos,
+  // o ninguna. El original queda fuera por su status ('reversado'), así que la
+  // reversión tiene que quedar fuera también — si no, resta sin que nada la
+  // compense y un documento regenerado da saldo CERO. Ver SQL 245.
+  if (!incluirReversados) q = q.eq('status', 'confirmado').is('asiento_origen_id', null)
   const { data, error } = await q
   if (error) throw new Error(error.message)
   return data || []
@@ -309,7 +313,7 @@ export async function exportarLibroMayorExcel() {
   if (!_ultimo?.secciones?.length) { showToast('Primero genera el libro', 'warning'); return }
   const { desde, hasta, secciones } = _ultimo
   try {
-    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=48')
+    const { excelDesdeModelo } = await import('../shared/reporte-estilo.js?v=67')
     const columnas = [
       { h: 'Código', w: 12 }, { h: 'Nombre de la cuenta', w: 34 }, { h: 'Asiento', w: 14 },
       { h: 'Fecha', w: 11 }, { h: 'Comunicación', w: 42 }, { h: 'Contacto', w: 28 },

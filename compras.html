@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JHIRO ERP - Compras</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=48">
-  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=48">
+  <link rel="stylesheet" href="assets/css/styles.css?v=67">
+  <link rel="stylesheet" href="assets/css/modal-moderno.css?v=67">
 </head>
 <body class="ui-moderna">
   <div class="app-container">
@@ -907,6 +907,16 @@
             <label style="font-size:0.8rem;">Descripción</label>
             <input type="text" id="newDetalleCompraGlosa" placeholder="Opcional: por defecto el nombre del producto">
           </div>
+          <!-- Familia comercial (SQL 250, 2027-01-01): al elegirla, el selector
+               de producto se acota a los items que ya están en esa familia, y
+               los lotes que nazcan de esta línea entrarán solos a ella cuando
+               se registre la guía de ingreso. -->
+          <div style="flex:1 1 230px;">
+            <label style="font-size:0.8rem;" title="Los lotes de esta línea se asociarán a esta familia al registrar la guía, y heredarán su precio de lista">Familia <small style="color:var(--text-secondary); font-weight:400;">(publicidad)</small></label>
+            <select id="newDetalleCompraFamilia" onchange="window._famCompraFiltrarItems()">
+              <option value="">— sin familia —</option>
+            </select>
+          </div>
         </div>
 
         <!-- Fila 2: todo lo que define el importe de ESTA línea. -->
@@ -1271,8 +1281,8 @@
         </div>
         
         <div class="form-group">
-          <label>SKU *</label>
-          <input type="text" id="prodSKU" placeholder="Ej: SPUN-10-1-RW" required>
+          <label>SKU</label>
+          <input type="text" id="prodSKU" placeholder="Automático · o escribe uno propio">
         </div>
 
         <div class="form-group">
@@ -1385,14 +1395,14 @@
   </div>
   -->
 
-  <script type="module" src="assets/js/config.js?v=48"></script>
-  <script type="module" src="assets/js/supabase-client.js?v=48"></script>
-  <script type="module" src="assets/js/auth-supabase.js?v=48"></script>
-  <script type="module" src="assets/js/auth-init.js?v=48"></script>
-  <script type="module" src="assets/js/supabase-data.js?v=48"></script>
-  <script type="module" src="assets/js/helpers.js?v=48"></script>
-  <script type="module" src="assets/js/main.js?v=48"></script>
-  <script type="module" src="assets/js/shared/reportar-problema.js?v=48"></script>
-  <script type="module" src="assets/js/compras.js?v=48"></script>
+  <script type="module" src="assets/js/config.js?v=67"></script>
+  <script type="module" src="assets/js/supabase-client.js?v=67"></script>
+  <script type="module" src="assets/js/auth-supabase.js?v=67"></script>
+  <script type="module" src="assets/js/auth-init.js?v=67"></script>
+  <script type="module" src="assets/js/supabase-data.js?v=67"></script>
+  <script type="module" src="assets/js/helpers.js?v=67"></script>
+  <script type="module" src="assets/js/main.js?v=67"></script>
+  <script type="module" src="assets/js/shared/reportar-problema.js?v=67"></script>
+  <script type="module" src="assets/js/compras.js?v=67"></script>
 </body>
 </html>

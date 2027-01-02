@@ -2,23 +2,23 @@
 // compras/compra-servicio-anticipo.js — parte de compras.js (reorganizado 2026-09-25, sin cambios de lógica)
 // Mapa completo de funciones: Claude outputs/glosario_funciones_erp.md
 // ============================================================================
-import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=48'
-import { esSoloServicio, nombreComprobante, avisoComprobante } from '../shared/tipos-comprobante.js?v=48'
-import { getCurrentUser } from '../auth-supabase.js?v=48'
-import { getItems, getCuentasGasto, getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js?v=48'
-import { showToast } from '../helpers.js?v=48'
-import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js?v=48'
-import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js?v=48'
-import { query as _qRH } from '../supabase-client.js?v=48'
-import { estaAnulado } from '../anulacion.js?v=48'
-import { _escCompras } from './buscadores.js?v=48'
-import { crearItemRapido, etiquetaItem, normTxt } from '../shared/producto-rapido.js?v=48'
-import { refrescarBuscador } from '../buscador-select.js?v=48'
-import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=48'
-import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js?v=48'
-import { renderCompras } from './compras-lista.js?v=48'
-import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=48'
-import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.js?v=48'
+import { validarPerfilContacto } from '../shared/perfil-contacto.js?v=67'
+import { esSoloServicio, nombreComprobante, avisoComprobante } from '../shared/tipos-comprobante.js?v=67'
+import { getCurrentUser } from '../auth-supabase.js?v=67'
+import { getItems, getCuentasGasto, getCompras, addCompra, addCompraDetalle, getContactById, updateCuentaPagar, getTodosComprasAnticiposAplicados, addCompraAnticipoAplicado, subirAdjuntoCompra } from '../supabase-data.js?v=67'
+import { showToast } from '../helpers.js?v=67'
+import { supabase as _sbOS, empresaTrabajoCtx as _empOS } from '../supabase-client.js?v=67'
+import { alVincularFactura as _osAlVincular, resumenEnviadoOS as _osEnviado } from './os-logica.js?v=67'
+import { query as _qRH } from '../supabase-client.js?v=67'
+import { estaAnulado } from '../anulacion.js?v=67'
+import { _escCompras } from './buscadores.js?v=67'
+import { crearItemRapido, etiquetaItem, normTxt } from '../shared/producto-rapido.js?v=67'
+import { refrescarBuscador } from '../buscador-select.js?v=67'
+import { opcionesIGVHtml } from '../shared/igv-tipos.js?v=67'
+import { _detallesCompraEnCreacion, _tipoCompraActual } from './compra-nueva.js?v=67'
+import { renderCompras } from './compras-lista.js?v=67'
+import { _crearCuentaPagarSiFactura } from './ordenes-compra.js?v=67'
+import { montarDetraccion, guardarDetraccionCompra } from '../shared/detraccion.js?v=67'
 
 // ============================================================================
 // COMPRA DE SERVICIO / GASTO (sin producto, sin stock — ej: transporte, luz)
@@ -661,7 +661,7 @@ window.abrirCompraServicioParaOS = async function (osId) {
   window.abrirModalNuevaCompra()
   window.cambiarTipoCompra('servicio')
   const prov = document.getElementById('nqProveedor')
-  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js?v=48'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
+  if (prov) { prov.value = String(o.proveedor_id); const { refrescarBuscador } = await import('../buscador-select.js?v=67'); refrescarBuscador('nqProveedor'); window.onCambiarProveedorCompra?.() }
   await window._csOSCargar(); const sel = document.getElementById('csOS'); if (sel) sel.value = String(osId)
   window._csOSCambio()
 }

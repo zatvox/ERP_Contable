@@ -1,9 +1,9 @@
-import { fechaDMY } from './helpers.js?v=48'
+import { fechaDMY } from './helpers.js?v=67'
 // ============================================================================
 // CONTABILIDAD.JS - Módulo Contabilidad (Versión Async/Await)
 // ============================================================================
 
-import { getCurrentUser } from './auth-supabase.js?v=48'
+import { getCurrentUser } from './auth-supabase.js?v=67'
 import {
   getJournalEntries, getJournalEntryById, getAccounts, getAccountsDeEmpresa, getAccountByCode, calcularBalancesCuentas,
   getJournalEntryLinesByEntry, agregarLineaManualAsiento, eliminarLineaAsiento, cerrarPeriodoContable,
@@ -28,21 +28,21 @@ import {
   getRegistroVentas,
   generarNumeroAsiento,
   asegurarPeriodoAbierto
-} from './supabase-data.js?v=48'
-import { showToast, formatNumber } from './helpers.js?v=48'
-import { initModuleNavDropdowns, initSubtabs } from './main.js?v=48'
-import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=48'
-import { cacheado, invalidarTodo } from './data-cache.js?v=48'
-import { crearReporte, nombreMes, mesActual } from './reportes.js?v=48'
-import { renderPDT621 } from './pdt621.js?v=48'
+} from './supabase-data.js?v=67'
+import { showToast, formatNumber } from './helpers.js?v=67'
+import { initModuleNavDropdowns, initSubtabs } from './main.js?v=67'
+import { renderConfiguracionTab, aplicarPreferenciasVista, getModuloConfig } from './config-modulo.js?v=67'
+import { cacheado, invalidarTodo } from './data-cache.js?v=67'
+import { crearReporte, nombreMes, mesActual } from './reportes.js?v=67'
+import { renderPDT621 } from './pdt621.js?v=67'
 // C0/C1 (2026-12-03): configuración contable por empresa, generador de
 // asientos y cierre/reapertura asistida de períodos.
 import { renderCuentasPorModulo, renderCuentasPorSerie,
-         renderGeneradorAsientos, renderPanelPeriodos } from './contabilidad/panel-contable.js?v=48'
-import { renderLibroMayorContable } from './contabilidad/libro-mayor.js?v=48'
-import { renderPlanCuentasArbol } from './contabilidad/plan-cuentas-arbol.js?v=48'
-import { renderModelosContables } from './contabilidad/modelos-contables.js?v=48'
-import { renderLibrosTributarios } from './contabilidad/libros-tributarios.js?v=48'
+         renderGeneradorAsientos, renderPanelPeriodos } from './contabilidad/panel-contable.js?v=67'
+import { renderLibroMayorContable } from './contabilidad/libro-mayor.js?v=67'
+import { renderPlanCuentasArbol } from './contabilidad/plan-cuentas-arbol.js?v=67'
+import { renderModelosContables } from './contabilidad/modelos-contables.js?v=67'
+import { renderLibrosTributarios } from './contabilidad/libros-tributarios.js?v=67'
 
 const MODULO_CONTA = 'contabilidad'
 let _cfgConta = getModuloConfig(MODULO_CONTA)
@@ -145,14 +145,36 @@ async function construirReporteConta(panelId) {
 
     const asientoMap = {}
     ;(asientos || []).forEach(a => { asientoMap[a.id] = a })
-    const cuentaMap = {}
-    ;(cuentas || []).forEach(c => { cuentaMap[c.codigo] = c; cuentaMap[c.id] = c })
+    // DOS mapas, no uno. Las claves de un objeto son strings, así que meter
+    // códigos e ids en el mismo índice los hace colisionar: la cuenta cuyo
+    // CÓDIGO es "4891" pisaba a la cuenta cuyo ID es 4891 (la 121212), y el
+    // reporte la clasificaba en el elemento 4 en vez del 1. Con 3.949 cuentas
+    // de 4 a 6 dígitos e ids en ese mismo rango, pasa muchas veces.
+    const porCodigo = new Map()
+    const porId     = new Map()
+    ;(cuentas || []).forEach(c => { porCodigo.set(String(c.codigo), c); porId.set(Number(c.id), c) })
+
+    // Una reversión solo tiene sentido al lado de su original: o entran las
+    // dos, o ninguna. El original queda fuera por su status ('reversado'), así
+    // que la reversión también tiene que salir — si no, resta sin que nada la
+    // compense y un documento regenerado aporta CERO. Mismo criterio que el
+    // Libro Mayor y el Balance (SQL 244, bloque 2), pero acá hay que aplicarlo
+    // a mano porque este reporte no pasa por esas vistas.
+    const vivo = a => a && a.status !== 'reversado' && !a.asiento_origen_id
 
     // Normaliza cada línea a una fila plana con su asiento y su cuenta.
-    const filas = (lineas || []).map(l => {
+    const filas = (lineas || []).filter(l => {
+      const a = asientoMap[l.asiento_id || l.entry_id || l.journal_entry_id]
+      return !a || vivo(a)          // sin asiento conocido, no se descarta
+    }).map(l => {
       const a  = asientoMap[l.asiento_id || l.entry_id || l.journal_entry_id] || {}
-      const cod = l.cuenta_codigo || l.codigo_cuenta || cuentaMap[l.cuenta_id]?.codigo || ''
-      const cta = cuentaMap[cod] || cuentaMap[l.cuenta_id] || {}
+      // journal_entry_lines guarda la cuenta en account_id — no en cuenta_id ni
+      // cuenta_codigo. Sin este campo el código salía vacío y TODAS las filas
+      // caían en "(sin clasificar)", que parecía un problema del plan de
+      // cuentas y no lo era.
+      const ctaPorId = porId.get(Number(l.account_id ?? l.cuenta_id))
+      const cod = l.cuenta_codigo || l.codigo_cuenta || ctaPorId?.codigo || ''
+      const cta = porCodigo.get(String(cod)) || ctaPorId || {}
       const debe  = parseFloat(l.debe  ?? l.monto_debe  ?? 0) || 0
       const haber = parseFloat(l.haber ?? l.monto_haber ?? 0) || 0
       const fecha = a.fecha || l.fecha || ''
